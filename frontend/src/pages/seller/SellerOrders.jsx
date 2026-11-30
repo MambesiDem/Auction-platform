@@ -1,5 +1,10 @@
 import { latestPayment, useAuctionSync } from '../../utils/auctionLifecycle';
 import OrderTools from '../../components/OrderTools';
+import {
+    LocationSelect,
+    savePickup,
+    useCollectionLocations,
+} from '../../components/DeliveryAddressUi';
 import { getAllPages } from '../../api/transactions';
 import { useEffect, useState, useCallback } from 'react';
 import axiosInstance from '../../api/axiosInstance';
@@ -749,6 +754,9 @@ function BookCollectionDialog({ target, onClose, onBooked }) {
     const [confirmed, setConfirmed] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const isOrder = target.kind === 'order';
+    const { locations, loaded: locationsLoaded } = useCollectionLocations(isOrder);
+    const [locationId, setLocationId] = useState('');
 
     const trimmed = evidence.trim();
     const valid = confirmed && trimmed.length >= 10;
@@ -769,6 +777,10 @@ function BookCollectionDialog({ target, onClose, onBooked }) {
         setError('');
 
         try {
+            if (isOrder && locationId) {
+                await savePickup(target.targetId, locationId);
+            }
+
             await axiosInstance.post(
                 '/api/deliveries',
                 target.kind === 'order'
@@ -809,6 +821,16 @@ function BookCollectionDialog({ target, onClose, onBooked }) {
                         Before a driver collects this parcel, confirm the item
                         matches the listing and record how it is packed.
                     </p>
+
+                    {isOrder && (
+                        <LocationSelect
+                            locations={locations}
+                            loaded={locationsLoaded}
+                            value={locationId}
+                            onChange={setLocationId}
+                            disabled={busy}
+                        />
+                    )}
 
                     <label className={extras.fieldLabel} htmlFor="prep-evidence">
                         Condition, packaging and photo reference

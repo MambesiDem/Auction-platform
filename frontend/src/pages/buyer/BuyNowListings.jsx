@@ -4,6 +4,11 @@ import browse from './BuyerBrowse.module.css';
 import styles from './BuyNowListings.module.css';
 import { useNavigate } from 'react-router-dom';
 import { auctionDate } from '../../utils/auctionLifecycle';
+import {
+    AddressSelect,
+    saveDropoff,
+    useSavedAddresses,
+} from '../../components/DeliveryAddressUi';
 
 const PAGE_SIZE = 24;
 const LOW_STOCK = 5;
@@ -345,6 +350,8 @@ function BuyDialog({ listing, onClose, onChanged }) {
     const [paying, setPaying] = useState(false);
     const [payError, setPayError] = useState('');
     const [now, setNow] = useState(() => Date.now());
+    const { addresses, loaded: addressesLoaded } = useSavedAddresses();
+    const [addressId, setAddressId] = useState('');
 
     const busy = submitting || paying;
     // Once an order exists, the dialog is left on purpose, not by an accidental click.
@@ -439,6 +446,14 @@ function BuyDialog({ listing, onClose, onChanged }) {
 
             setDone(reserved);
             onChanged();
+
+            if (addressId) {
+                try {
+                    await saveDropoff(reserved.orderId, addressId);
+                } catch {
+                    // The order is reserved. The address can be added on the Orders page.
+                }
+            }
         } catch (err) {
             setError(
                 err.response?.data?.message ||
@@ -650,6 +665,16 @@ function BuyDialog({ listing, onClose, onChanged }) {
                             time while you pay. If the order is not paid in time,
                             it is cancelled and the items are released.
                         </p>
+
+                        {!soldOut && (
+                            <AddressSelect
+                                addresses={addresses}
+                                loaded={addressesLoaded}
+                                value={addressId}
+                                onChange={setAddressId}
+                                disabled={busy}
+                            />
+                        )}
 
                         {error && (
                             <div className={styles.dialogError} role="alert">

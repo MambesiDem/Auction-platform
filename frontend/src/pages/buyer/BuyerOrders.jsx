@@ -1,4 +1,5 @@
 import OrderTools from '../../components/OrderTools';
+import { OrderDropoff } from '../../components/DeliveryAddressUi';
 import RunnerUpOffers from '../../components/RunnerUpOffers';
 import { latestPayment, auctionDate, useAuctionSync, canPayForAuction } from '../../utils/auctionLifecycle';
 import { useEffect, useState, useCallback } from 'react';
@@ -94,6 +95,7 @@ export default function BuyerOrders() {
                     isBuyNow: o.saleFormat === 'BUY_NOW',
                     quantity: o.quantity,
                     unitPrice: o.unitPrice,
+                    dropoffAddress: o.dropoffAddress,
                 };
             }));
             setPayments(paymentsRes.data);
@@ -423,6 +425,19 @@ export default function BuyerOrders() {
                                                     Give this code to the driver only after you have received your
                                                     parcel and checked it. Do not share it earlier or by message.
                                                 </p>
+                                            </div>
+                                        )}
+
+                                        {auction.orderStatus !== 'CANCELLED' && (
+                                            <div style={{ margin: '8px 0' }}>
+                                                <OrderDropoff
+                                                    order={{
+                                                        orderId: auction.orderId,
+                                                        status: auction.orderStatus,
+                                                        dropoffAddress: auction.dropoffAddress,
+                                                    }}
+                                                    onSaved={fetchData}
+                                                />
                                             </div>
                                         )}
 

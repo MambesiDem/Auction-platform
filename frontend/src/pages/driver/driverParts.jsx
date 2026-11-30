@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import Sidebar from '../../components/Sidebar';
 import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
+import { formatAddress } from '../../components/AddressFields';
 import styles from './DriverUi.module.css';
 
 export const ACTIVE_STATUSES = ['ACCEPTED', 'PICKED_UP', 'IN_TRANSIT'];
@@ -101,8 +102,9 @@ function jobFacts(job) {
 
     if (job.payout !== undefined && job.payout !== null) facts.push(`Pay ${rand(job.payout)}`);
     if (job.distanceKm !== undefined && job.distanceKm !== null) facts.push(`${job.distanceKm} km`);
-    if (job.pickupArea) facts.push(`Pickup: ${job.pickupArea}`);
-    if (job.dropoffArea) facts.push(`Drop-off: ${job.dropoffArea}`);
+    // Once full addresses are shown, the area chips would only repeat them.
+    if (job.pickupArea && !job.pickupAddress) facts.push(`Pickup: ${job.pickupArea}`);
+    if (job.dropoffArea && !job.dropoffAddress) facts.push(`Drop-off: ${job.dropoffArea}`);
     if (job.parcelSize) facts.push(`Size: ${job.parcelSize}`);
 
     return facts;
@@ -180,7 +182,7 @@ export function JobCard({ job, onAccept, accepting }) {
 
                     <p className={styles.cardMeta}>
                         {posted ? `Posted ${posted} · ` : ''}
-                        Seller and buyer details are shown after you accept.
+                        Exact addresses and contact details are shown after you accept.
                     </p>
 
                     {facts.length > 0 && (
@@ -228,6 +230,22 @@ export function DeliveryCard({ delivery, onStep }) {
                         {delivery.sellerEmail && delivery.buyerEmail && ' · '}
                         {delivery.buyerEmail && <>Buyer: {delivery.buyerEmail}</>}
                     </p>
+
+                    {delivery.pickupAddress && (
+                        <p className={styles.cardMeta}>
+                            Pick up{delivery.pickupLocationName ? ` at ${delivery.pickupLocationName}` : ''}:{' '}
+                            {formatAddress(delivery.pickupAddress)}
+                            {delivery.pickupPhone ? ` · ${delivery.pickupPhone}` : ''}
+                        </p>
+                    )}
+
+                    {delivery.dropoffAddress && (
+                        <p className={styles.cardMeta}>
+                            Deliver to{delivery.dropoffRecipientName ? ` ${delivery.dropoffRecipientName}` : ''}:{' '}
+                            {formatAddress(delivery.dropoffAddress)}
+                            {delivery.dropoffPhone ? ` · ${delivery.dropoffPhone}` : ''}
+                        </p>
+                    )}
 
                     {facts.length > 0 && (
                         <div className={styles.cardFacts}>

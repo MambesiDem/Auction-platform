@@ -52,7 +52,11 @@ public class OrderController {
             UUID productListingId,
             String saleFormat,
             Integer quantity,
-            BigDecimal unitPrice
+            BigDecimal unitPrice,
+            String dropoffArea,
+            com.mambesi.action.location.Addresses.View dropoffAddress,
+            String dropoffRecipientName,
+            UUID pickupLocationId
     ) {}
 
     @Transactional(readOnly = true)
@@ -75,7 +79,7 @@ public class OrderController {
         };
 
         return result.stream()
-                .map(this::view)
+                .map(o -> view(o, user))
                 .toList();
     }
 
@@ -98,7 +102,49 @@ public class OrderController {
         return events.findByOrderIdOrderByRecordedAtAsc(id);
     }
 
+//    private View view(Order order) {
+//        var auction = order.getAuctionItem();
+//        var product = order.getProductListing();
+//
+//        // An order must identify exactly one source listing.
+//        if ((auction == null) == (product == null)) {
+//            throw new IllegalStateException(
+//                    "Order listing reference requires support review."
+//            );
+//        }
+//
+//        User seller = order.getSeller();
+//
+//        if (seller == null) {
+//            throw new IllegalStateException(
+//                    "Order seller reference requires support review."
+//            );
+//        }
+//
+//        return new View(
+//                order.getId(),
+//                auction != null ? auction.getId() : null,
+//                order.getListingTitle(),
+//                order.getListingDescription(),
+//                order.getBuyer().getEmail(),
+//                seller.getEmail(),
+//                order.getStatus().name(),
+//                order.getAgreedPrice(),
+//                order.getCommissionRate(),
+//                order.getPaymentDeadline(),
+//                product != null ? product.getId() : null,
+//                auction != null ? "AUCTION" : "BUY_NOW",
+//                order.getQuantity(),
+//                order.getUnitPrice()
+//        );
+//    }
+
     private View view(Order order) {
+        return view(order, null);
+    }
+
+    private View view(Order order, User viewer) {
+
         var auction = order.getAuctionItem();
         var product = order.getProductListing();
 
@@ -117,6 +163,9 @@ public class OrderController {
             );
         }
 
+        var drop = order.getDropoffAddress();
+        boolean isBuyer = viewer != null && order.getBuyer().getId().equals(viewer.getId());
+
         return new View(
                 order.getId(),
                 auction != null ? auction.getId() : null,
@@ -131,7 +180,11 @@ public class OrderController {
                 product != null ? product.getId() : null,
                 auction != null ? "AUCTION" : "BUY_NOW",
                 order.getQuantity(),
-                order.getUnitPrice()
+                order.getUnitPrice(),
+                drop == null ? null : drop.getSuburb() + ", " + drop.getCity(),
+                isBuyer && drop != null ? com.mambesi.action.location.Addresses.view(drop) : null,
+                isBuyer ? order.getDropoffRecipientName() : null,
+                order.getPickupLocation() != null ? order.getPickupLocation().getId() : null
         );
     }
 }

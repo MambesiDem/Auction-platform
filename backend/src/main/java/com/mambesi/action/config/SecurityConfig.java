@@ -96,6 +96,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/addresses",
                                 "/api/addresses/**").hasAnyAuthority("BUYER", "SELLER")
 
+                        .requestMatchers(HttpMethod.PUT,
+                                "/api/orders/*/dropoff-address").hasAnyRole("BUYER", "SELLER")
+                        .requestMatchers(HttpMethod.PUT,
+                                "/api/orders/*/pickup-location").hasRole("SELLER")
+
                         .anyRequest().denyAll())
                 .addFilterBefore(filter,UsernamePasswordAuthenticationFilter.class).build();
     }

@@ -7,6 +7,8 @@ import com.mambesi.action.listing.ProductListing;
 import com.mambesi.action.seller.SellerProfile;
 import com.mambesi.action.user.User;
 import jakarta.persistence.*;
+import com.mambesi.action.location.Address;
+import com.mambesi.action.location.StoreLocation;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -86,6 +88,31 @@ public class Order {
 
     @Column(length = 6000)
     private String lastReason;
+
+    // The buyer's chosen drop-off, kept as this order's own copy.
+    @ManyToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    @JoinColumn(name = "dropoff_address_id")
+    private Address dropoffAddress;
+
+    @Column(length = 120)
+    private String dropoffRecipientName;
+
+    @Column(length = 20)
+    private String dropoffPhone;
+
+    // The store location the seller will hand over from. Empty means "use the default".
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pickup_location_id")
+    private StoreLocation pickupLocation;
+
+    public Address getDropoffAddress() { return dropoffAddress; }
+    public void setDropoffAddress(Address v) { this.dropoffAddress = v; }
+    public String getDropoffRecipientName() { return dropoffRecipientName; }
+    public void setDropoffRecipientName(String v) { this.dropoffRecipientName = v; }
+    public String getDropoffPhone() { return dropoffPhone; }
+    public void setDropoffPhone(String v) { this.dropoffPhone = v; }
+    public StoreLocation getPickupLocation() { return pickupLocation; }
+    public void setPickupLocation(StoreLocation v) { this.pickupLocation = v; }
 
     public Order() {}
 

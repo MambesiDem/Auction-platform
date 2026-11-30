@@ -6,6 +6,7 @@ import com.mambesi.action.security.JwtService;
 import com.mambesi.action.user.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
@@ -20,6 +21,9 @@ public class DeliveryController {
 
     private final DeliveryService deliveryService;
     private final JwtService jwtService;
+
+    @Autowired
+    private DeliveryAddressService deliveryAddresses;
 
     public DeliveryController(DeliveryService deliveryService, JwtService jwtService) {
         this.deliveryService = deliveryService;
@@ -169,6 +173,18 @@ public class DeliveryController {
         response.setListingTitle(listingTitle);
 
         String viewer = getAuthenticatedEmail();
+
+        boolean admin = org.springframework.security.core.context.SecurityContextHolder
+                .getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(g -> "ROLE_ADMIN".equals(g.getAuthority()));
+        boolean assignedDriver = delivery.getDriver() != null
+                && delivery.getDriver().getEmail().equalsIgnoreCase(viewer);
+        boolean sellerSide = deliveryService.isSellerSide(delivery, viewer);
+        boolean buyerSide = delivery.getBuyer().getEmail().equalsIgnoreCase(viewer);
+
+        deliveryAddresses.decorate(response, delivery,
+                admin || sellerSide || assignedDriver,
+                admin || buyerSide || assignedDriver);
 
         // Only the seller receives the pickup code, after driver acceptance.
         if (delivery.getStatus() == DeliveryStatus.ACCEPTED

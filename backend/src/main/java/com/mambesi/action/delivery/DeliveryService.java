@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.mambesi.action.seller.SellerAccess;
 import com.mambesi.action.seller.SellerProfile;
+import org.springframework.beans.factory.annotation.Autowired;
+
 
 import java.util.*;
 
@@ -19,11 +21,13 @@ public class DeliveryService {
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     private OrderEventRepository audit;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     private SellerAccess sellerAccess;
+
+    @Autowired private DeliveryAddressService deliveryAddresses;
 
     private final DeliveryRepository deliveries;
     private final AuctionRepository auctions;
@@ -98,6 +102,8 @@ public class DeliveryService {
         delivery.setDeliveryCode(code());
         delivery.setStatus(DeliveryStatus.PENDING);
 
+        deliveryAddresses.snapshot(delivery, order);
+
         deliveries.save(delivery);
 
         orders.transitionStatus(
@@ -163,6 +169,8 @@ public class DeliveryService {
         delivery.setPickupCode(code());
         delivery.setDeliveryCode(code());
         delivery.setStatus(DeliveryStatus.PENDING);
+
+        deliveryAddresses.snapshot(delivery, order);
 
         deliveries.save(delivery);
 
@@ -365,6 +373,10 @@ public class DeliveryService {
                             + " attempt(s) remain before support review."
             );
         }
+    }
+
+    public void requireFulfiller(com.mambesi.action.order.Order order, String email) {
+        requireFulfilment(order.getSellerProfile(), order.getSeller(), email);
     }
 
     @Transactional

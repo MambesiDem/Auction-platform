@@ -78,7 +78,15 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/product-listings/*/publish").hasAuthority("SELLER")
                         .requestMatchers(HttpMethod.GET,
-                                "/api/product-listings/mine").hasAuthority("SELLER")
+                                "/api/product-listings/mine/**").hasAuthority("SELLER")
+                        .requestMatchers(HttpMethod.PUT,
+                                "/api/product-listings/*").hasAuthority("SELLER")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/product-listings/*/unpublish").hasAuthority("SELLER")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/product-listings/*/stock-adjustments").hasAuthority("SELLER")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/product-listings/*/stocktake").hasAuthority("SELLER")
                         .requestMatchers(HttpMethod.GET,
                                 "/api/product-listings").permitAll()
                         .requestMatchers(HttpMethod.GET,

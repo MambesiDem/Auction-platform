@@ -8,20 +8,26 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import java.math.BigDecimal;
+import com.mambesi.action.listing.StockMovement;
+import com.mambesi.action.listing.StockService;
+
+
 @Service
 public class OrderService {
 
     private final OrderRepository orders;
     private final OrderEventRepository events;
+    private final StockService stock;
     @Value("${platform.commission}")
     private double platformCommission;
 
     @Value("${buynow.reservation-minutes:10}")
     private int reservationMinutes;
 
-    public OrderService(OrderRepository orders,OrderEventRepository events){
+    public OrderService(OrderRepository orders, OrderEventRepository events, StockService stock){
         this.orders=orders;
         this.events=events;
+        this.stock=stock;
     }
     @Transactional
     public Order createOrderForAuctionWin(AuctionItem auction, User buyer,int minutes) {
@@ -95,6 +101,8 @@ public class OrderService {
         o.setLastReason("Buy Now order created");
         orders.save(o);
         events.save(new OrderEvent(o, null, o.getStatus(), "system", o.getLastReason()));
+        stock.record(listing, -quantity, StockMovement.Reason.ONLINE_SALE,
+                "Reserved for a Buy Now order", buyer.getEmail(), o.getId());
         return o;
     }
     @Transactional

@@ -59,6 +59,18 @@ public class OrderController {
             UUID pickupLocationId
     ) {}
 
+
+    // Orders this account bought. Sellers who shop see their purchases here, not their sales.
+    @Transactional(readOnly = true)
+    @GetMapping("/purchases")
+    public List<View> purchases(Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+
+        return orders.findByBuyerId(user.getId()).stream()
+                .map(order -> view(order, user))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     @GetMapping("/mine")
     public List<View> mine(Authentication authentication) {

@@ -176,7 +176,7 @@ public class DeliveryController {
 
         boolean admin = org.springframework.security.core.context.SecurityContextHolder
                 .getContext().getAuthentication().getAuthorities().stream()
-                .anyMatch(g -> "ROLE_ADMIN".equals(g.getAuthority()));
+                .anyMatch(g -> "ADMIN".equals(g.getAuthority()));
         boolean assignedDriver = delivery.getDriver() != null
                 && delivery.getDriver().getEmail().equalsIgnoreCase(viewer);
         boolean sellerSide = deliveryService.isSellerSide(delivery, viewer);

@@ -56,6 +56,11 @@ public class OrderService {
     public Order createOrderForBuyNow(ProductListing listing, User buyer,
                                       int quantity) {
 
+        if (listing.getSeller() != null
+                && listing.getSeller().getId().equals(buyer.getId())) {
+            throw new IllegalArgumentException("You cannot buy your own listing.");
+        }
+
         if (orders.existsByBuyerIdAndProductListingIdAndStatus(
                 buyer.getId(), listing.getId(), OrderStatus.AWAITING_PAYMENT)) {
             throw new IllegalStateException(

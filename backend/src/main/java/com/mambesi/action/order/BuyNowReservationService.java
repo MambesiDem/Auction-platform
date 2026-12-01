@@ -14,6 +14,8 @@ import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.mambesi.action.listing.StockMovement;
+import com.mambesi.action.listing.StockService;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -39,6 +41,7 @@ public class BuyNowReservationService {
     private final ProductListingRepository listings;
     private final OrderService orders;
     private final EmailService email;
+    private final StockService stock;
 
     @Value("${buynow.payment-grace-minutes:5}")
     private int graceMinutes;
@@ -46,11 +49,13 @@ public class BuyNowReservationService {
     public BuyNowReservationService(PaymentRepository payments,
                                     ProductListingRepository listings,
                                     OrderService orders,
-                                    EmailService email) {
+                                    EmailService email,
+                                    StockService stock) {
         this.payments = payments;
         this.listings = listings;
         this.orders = orders;
         this.email = email;
+        this.stock = stock;
     }
 
     /**
@@ -102,6 +107,8 @@ public class BuyNowReservationService {
 
         listing.setStockQuantity(listing.getStockQuantity() + order.getQuantity());
         listings.save(listing);
+        stock.record(listing, order.getQuantity(), StockMovement.Reason.RESERVATION_RELEASED,
+                "Payment window expired", "system", order.getId());
 
         orders.transitionStatus(
                 order.getId(),

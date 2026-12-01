@@ -25,4 +25,26 @@ public interface ProductListingRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from ProductListing p where p.id = :id")
     Optional<ProductListing> findByIdForUpdate(@Param("id") UUID id);
+
+    Page<ProductListing> findBySellerProfileIdInAndStatus(
+            Collection<UUID> profileIds, ProductListing.Status status, Pageable pageable);
+
+    long countBySellerProfileIdInAndStatus(
+            Collection<UUID> profileIds, ProductListing.Status status);
+
+    @Query(value = "select p from ProductListing p where p.sellerProfile.id in :ids "
+            + "and p.status = :status and p.stockQuantity <= :threshold",
+            countQuery = "select count(p) from ProductListing p where p.sellerProfile.id in :ids "
+                    + "and p.status = :status and p.stockQuantity <= :threshold")
+    Page<ProductListing> findLowStock(@Param("ids") Collection<UUID> ids,
+                                      @Param("status") ProductListing.Status status,
+                                      @Param("threshold") int threshold,
+                                      Pageable pageable);
+
+    @Query("select count(p) from ProductListing p where p.sellerProfile.id in :ids "
+            + "and p.status = :status and p.stockQuantity <= :threshold")
+    long countLowStock(@Param("ids") Collection<UUID> ids,
+                       @Param("status") ProductListing.Status status,
+                       @Param("threshold") int threshold);
+
 }

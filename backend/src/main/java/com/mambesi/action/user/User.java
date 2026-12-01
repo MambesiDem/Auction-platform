@@ -82,6 +82,13 @@ public class User {
     }
 
     public Collection<? extends GrantedAuthority> getAuthorities() {
+        if (role == Role.SELLER) {
+            // A seller can also shop and bid, so a seller holds both permissions.
+            return List.of(
+                    new SimpleGrantedAuthority("SELLER"),
+                    new SimpleGrantedAuthority("BUYER")
+            );
+        }
         return List.of(new SimpleGrantedAuthority(role.name()));
     }
 

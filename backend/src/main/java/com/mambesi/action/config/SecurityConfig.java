@@ -46,6 +46,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,"/api/users/create-admin").hasAuthority("ADMIN")
                         .requestMatchers(HttpMethod.PUT,"/api/users/*/ban","/api/users/*/unban").hasAuthority("ADMIN")
                         .requestMatchers("/api/users/me").authenticated()
+                        .requestMatchers(HttpMethod.POST,"/api/users/me/start-selling").hasAuthority("BUYER")
 
                         .requestMatchers(HttpMethod.POST,"/api/bids/**").hasAuthority("BUYER")
                         .requestMatchers(HttpMethod.GET,"/api/bids/**").authenticated()
@@ -97,9 +98,9 @@ public class SecurityConfig {
                                 "/api/addresses/**").hasAnyAuthority("BUYER", "SELLER")
 
                         .requestMatchers(HttpMethod.PUT,
-                                "/api/orders/*/dropoff-address").hasAnyRole("BUYER", "SELLER")
+                                "/api/orders/*/dropoff-address").hasAnyAuthority("BUYER", "SELLER")
                         .requestMatchers(HttpMethod.PUT,
-                                "/api/orders/*/pickup-location").hasRole("SELLER")
+                                "/api/orders/*/pickup-location").hasAuthority("SELLER")
 
                         .anyRequest().denyAll())
                 .addFilterBefore(filter,UsernamePasswordAuthenticationFilter.class).build();

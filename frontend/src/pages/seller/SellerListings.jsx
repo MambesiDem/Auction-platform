@@ -8,7 +8,7 @@ import Sidebar from '../../components/Sidebar';
 import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import styles from './SellerListings.module.css';
-import SellerBuyNowDrafts from './SellerBuyNowDrafts';
+import { Link } from 'react-router-dom';
 
 const EMPTY_FORM = {
     title: '',
@@ -368,17 +368,18 @@ export default function SellerListings() {
                     )}
                     <SellerBuyNowDrafts />
                     {/* Tabs */}
-                    <div className={styles.tabs}>
-                        {TABS.map(tab => (
-                            <button
-                                key={tab}
-                                className={`${styles.tab} ${activeTab === tab ? styles.tabActive : ''}`}
-                                onClick={() => setActiveTab(tab)}
-                            >
-                                {tab}
-                                <span className={styles.tabCount}>{tabCount(tab)}</span>
-                            </button>
-                        ))}
+                    <div className={styles.formCard}>
+                        <h2 className={styles.formTitle}>Buy Now products</h2>
+                        <p className={styles.pageSubtitle}>
+                            Prices, stock and Buy Now listings now live on the Products page.
+                        </p>
+                        <Link
+                            to="/seller/products"
+                            className={styles.createBtn}
+                            style={{ display: 'inline-block', marginTop: 12, textDecoration: 'none' }}
+                        >
+                            Open Products
+                        </Link>
                     </div>
 
                     {/* Listings */}

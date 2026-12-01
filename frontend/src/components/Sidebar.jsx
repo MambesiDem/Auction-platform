@@ -19,9 +19,10 @@ export const buyerLinks = [
 ];
 
 export const sellerLinks = [
-    { to: '/seller/dashboard', icon: '🏠', label: 'Home' },
-    { to: '/seller/listings', icon: '🏷️', label: 'Listings' },
+    { to: '/seller/dashboard', icon: '🏠', label: 'Overview' },
     { to: '/seller/orders', icon: '📦', label: 'Orders' },
+    { to: '/seller/products', icon: '🛍️', label: 'Products' },
+    { to: '/seller/listings', icon: '🏷️', label: 'Auctions' },
     { to: '/seller/analytics', icon: '📊', label: 'Analytics' },
     { to: '/seller/messages', icon: '✉️', label: 'Messages', showBadge: true },
     { to: '/seller/payments', icon: '💳', label: 'Payments' },
@@ -56,9 +57,10 @@ export default function Sidebar({ role }) {
     }, []);
 
     const links = menuFor(role, pathname);
+    const business = role === 'SELLER' && !isShopPath(pathname);
 
     return (
-        <aside className={styles.sidebar}>
+        <aside className={`${styles.sidebar} ${business ? styles.business : ''}`}>
             <div className={styles.logo}>
                 <div className={styles.logoIcon}>C</div>
                 <div>
@@ -66,6 +68,10 @@ export default function Sidebar({ role }) {
                     <div className={styles.logoTagline}>Buy. Bid. Sell. Deliver.</div>
                 </div>
             </div>
+
+            {business && (
+                <div className={styles.businessTag}>Business Management</div>
+            )}
 
             <nav className={styles.nav}>
                 {links.map(link => (

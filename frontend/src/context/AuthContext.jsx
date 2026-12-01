@@ -14,13 +14,22 @@ export function AuthProvider({ children }) {
         setUser(userData);
     };
 
+    // Changes part of the signed-in user, for example the role after "Start selling".
+    const updateUser = (changes) => {
+        setUser(current => {
+            const next = { ...current, ...changes };
+            localStorage.setItem('user', JSON.stringify(next));
+            return next;
+        });
+    };
+
     const logout = () => {
         localStorage.clear();
         setUser(null);
     };
 
     return (
-        <AuthContext.Provider value={{ user, login, logout }}>
+        <AuthContext.Provider value={{ user, login, logout, updateUser }}>
             {children}
         </AuthContext.Provider>
     );

@@ -6,6 +6,9 @@ export default function TopBar({ onSearch }) {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
 
+    // Only people who can shop have a shop to search. Drivers and admins do not.
+    const canShop = user?.role === 'BUYER' || user?.role === 'SELLER';
+
     const initials = user?.fullName
         ?.split(' ')
         .map(n => n[0])
@@ -15,20 +18,24 @@ export default function TopBar({ onSearch }) {
 
     return (
         <header className={styles.topbar}>
-            <div className={styles.search}>
-                <span className={styles.searchIcon}>🔍</span>
-                <input
-                    type="text"
-                    placeholder="Search for items, categories or sellers..."
-                    className={styles.searchInput}
-                    onChange={e => {
-                        if (onSearch) onSearch(e.target.value);
-                        if (e.target.value.trim()) {
-                            navigate(`/buyer/browse?q=${encodeURIComponent(e.target.value)}`);
-                        }
-                    }}
-                />
-            </div>
+            {canShop ? (
+                <div className={styles.search}>
+                    <span className={styles.searchIcon}>🔍</span>
+                    <input
+                        type="text"
+                        placeholder="Search for items, categories or sellers..."
+                        className={styles.searchInput}
+                        onChange={e => {
+                            if (onSearch) onSearch(e.target.value);
+                            if (e.target.value.trim()) {
+                                navigate(`/buyer/browse?q=${encodeURIComponent(e.target.value)}`);
+                            }
+                        }}
+                    />
+                </div>
+            ) : (
+                <div style={{ flex: 1 }} />
+            )}
 
             <div className={styles.right}>
                 <div className={styles.location}>

@@ -366,7 +366,6 @@ export default function SellerListings() {
                             </form>
                         </div>
                     )}
-                    <SellerBuyNowDrafts />
                     {/* Tabs */}
                     <div className={styles.formCard}>
                         <h2 className={styles.formTitle}>Buy Now products</h2>

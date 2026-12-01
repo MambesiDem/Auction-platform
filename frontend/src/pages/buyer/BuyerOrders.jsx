@@ -75,7 +75,7 @@ export default function BuyerOrders() {
                 getAllPages('/api/auctions/my-wins'),
                 axiosInstance.get('/api/payments/my-payments'),
                 axiosInstance.get('/api/deliveries/my-purchases'),
-                axiosInstance.get('/api/orders/mine'),
+                axiosInstance.get('/api/orders/purchases'),
             ]);
             setWins(orderRecordsRes.data.map(o => {
                 const current = winsRes.data.find(a => a.orderId === o.id);

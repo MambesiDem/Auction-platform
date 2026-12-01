@@ -1,4 +1,5 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
+import { isShopPath } from './ModeSwitch';
 import styles from './BottomNav.module.css';
 
 const buyerItems = [
@@ -9,11 +10,21 @@ const buyerItems = [
     { to: '/buyer/profile', icon: '👤', label: 'Profile' },
 ];
 
+// A seller who is shopping gets a way back to the business in the last slot.
+const sellerShoppingItems = [
+    { to: '/buyer/dashboard', icon: '🏠', label: 'Home' },
+    { to: '/buyer/browse', icon: '🔍', label: 'Browse' },
+    { to: '/buyer/bids', icon: '⚡', label: 'Bids' },
+    { to: '/buyer/orders', icon: '📦', label: 'Orders' },
+    { to: '/seller/dashboard', icon: '🏪', label: 'Business' },
+];
+
+// In the business menu, the Messages slot becomes the way into the shop.
 const sellerItems = [
     { to: '/seller/dashboard', icon: '🏠', label: 'Home' },
     { to: '/seller/listings', icon: '🏷️', label: 'Listings' },
     { to: '/seller/orders', icon: '📦', label: 'Orders' },
-    { to: '/seller/messages', icon: '✉️', label: 'Messages' },
+    { to: '/buyer/dashboard', icon: '🛍️', label: 'Shop' },
     { to: '/seller/profile', icon: '👤', label: 'Profile' },
 ];
 
@@ -26,9 +37,11 @@ const driverItems = [
 ];
 
 export default function BottomNav({ role }) {
-    const items = role === 'SELLER' ? sellerItems
-               : role === 'DRIVER' ? driverItems
-               : buyerItems;
+    const { pathname } = useLocation();
+
+    let items = buyerItems;
+    if (role === 'DRIVER') items = driverItems;
+    else if (role === 'SELLER') items = isShopPath(pathname) ? sellerShoppingItems : sellerItems;
 
     return (
         <nav className={styles.nav}>

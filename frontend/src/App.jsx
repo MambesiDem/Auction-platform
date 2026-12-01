@@ -25,6 +25,10 @@ import DriverDeliveries from './pages/driver/DriverDeliveries';
 import DriverSoon from './pages/driver/DriverSoon';
 import SellerProfilePage from './pages/seller/SellerProfilePage';
 import BuyerAddresses from './pages/buyer/BuyerAddresses';
+import StartSelling from './pages/buyer/StartSelling';
+
+// Buyers and sellers can both use the shop.
+const SHOPPERS = ['BUYER', 'SELLER'];
 
 // const BuyerDashboard = lazy(() => import('./pages/buyer/BuyerDashboard'));
 //const SellerDashboard = lazy(() => import('./pages/seller/SellerDashboard'));
@@ -55,59 +59,66 @@ export default function App() {
 
                         {/* Buyer only */}
                         <Route path="/buyer/dashboard" element={
-                            <ProtectedRoute allowedRoles={['BUYER']}>
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <BuyerHome />
                             </ProtectedRoute>
                         } />
 
                         <Route path="/buyer/browse" element={
-                            <ProtectedRoute allowedRoles={['BUYER']}>
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <BuyerBrowse />
                             </ProtectedRoute>
                         } />
                         <Route path="/buyer/bids" element={
-                            <ProtectedRoute allowedRoles={['BUYER']}>
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <BuyerBids />
                             </ProtectedRoute>
                         } />
                         <Route path="/buyer/watchlist" element={
-                            <ProtectedRoute allowedRoles={['BUYER']}>
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <BuyerWatchlist />
                             </ProtectedRoute>
                         } />
                         <Route path="/buyer/orders" element={
-                            <ProtectedRoute allowedRoles={['BUYER']}>
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <BuyerOrders />
                             </ProtectedRoute>
                         } />
                         <Route path="/buyer/messages" element={
-                            <ProtectedRoute allowedRoles={['BUYER']}>
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <BuyerMessages />
                             </ProtectedRoute>
                         } />
                         <Route path="/buyer/profile" element={
-                            <ProtectedRoute allowedRoles={['BUYER']}>
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <BuyerProfile />
                             </ProtectedRoute>
                         } />
                         <Route path="/buyer/settings" element={
-                            <ProtectedRoute allowedRoles={['BUYER']}>
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <BuyerHome />
                             </ProtectedRoute>
                         } />
                         <Route path="/buyer/payments" element={
-                            <ProtectedRoute allowedRoles={['BUYER']}>
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <BuyerHome />
                             </ProtectedRoute>
                         } />
                         <Route path="/buyer/searches" element={
-                            <ProtectedRoute allowedRoles={['BUYER']}>
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <BuyerHome />
                             </ProtectedRoute>
                         } />
                         <Route path="/buyer/addresses" element={
-                            <ProtectedRoute allowedRoles={['BUYER']}>
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <BuyerAddresses />
+                            </ProtectedRoute>
+                        } />
+
+                        {/* A buyer opens a seller profile */}
+                        <Route path="/buyer/start-selling" element={
+                            <ProtectedRoute allowedRoles={['BUYER']}>
+                                <StartSelling />
                             </ProtectedRoute>
                         } />
 
@@ -195,17 +206,17 @@ export default function App() {
                         } />
 
                         <Route path="/payment/:auctionId" element={
-                            <ProtectedRoute allowedRoles={['BUYER']}>
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <PaymentPage />
                             </ProtectedRoute>
                         } />
                         <Route path="/payment/success" element={
-                            <ProtectedRoute allowedRoles={['BUYER']}>
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <PaymentSuccess />
                             </ProtectedRoute>
                         } />
                         <Route path="/payment/cancel" element={
-                            <ProtectedRoute allowedRoles={['BUYER']}>
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <PaymentCancel />
                             </ProtectedRoute>
                         } />

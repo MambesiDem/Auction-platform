@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import axiosInstance from '../api/axiosInstance';
+import ModeSwitch, { isShopPath } from './ModeSwitch';
 import styles from './Sidebar.module.css';
 
-const buyerLinks = [
+export const buyerLinks = [
     { to: '/buyer/dashboard', icon: '🏠', label: 'Home' },
     { to: '/buyer/browse', icon: '🔍', label: 'Browse' },
     { to: '/buyer/bids', icon: '⚡', label: 'My Bids' },
@@ -17,7 +18,7 @@ const buyerLinks = [
     { to: '/buyer/settings', icon: '⚙️', label: 'Settings' },
 ];
 
-const sellerLinks = [
+export const sellerLinks = [
     { to: '/seller/dashboard', icon: '🏠', label: 'Home' },
     { to: '/seller/listings', icon: '🏷️', label: 'Listings' },
     { to: '/seller/orders', icon: '📦', label: 'Orders' },
@@ -28,7 +29,7 @@ const sellerLinks = [
     { to: '/seller/settings', icon: '⚙️', label: 'Settings' },
 ];
 
-const driverLinks = [
+export const driverLinks = [
     { to: '/driver/dashboard', icon: '🏠', label: 'Home' },
     { to: '/driver/jobs', icon: '🚚', label: 'Available Jobs' },
     { to: '/driver/deliveries', icon: '📦', label: 'My Deliveries' },
@@ -37,8 +38,16 @@ const driverLinks = [
     { to: '/driver/settings', icon: '⚙️', label: 'Settings' },
 ];
 
+// One place decides which menu a person sees. A seller who is shopping sees the shop menu.
+export function menuFor(role, pathname) {
+    if (role === 'DRIVER') return driverLinks;
+    if (role === 'SELLER') return isShopPath(pathname) ? buyerLinks : sellerLinks;
+    return buyerLinks;
+}
+
 export default function Sidebar({ role }) {
     const [unread, setUnread] = useState(0);
+    const { pathname } = useLocation();
 
     useEffect(() => {
         axiosInstance.get('/api/messages/unread')
@@ -46,9 +55,7 @@ export default function Sidebar({ role }) {
             .catch(() => {});
     }, []);
 
-    const links = role === 'SELLER' ? sellerLinks
-                : role === 'DRIVER' ? driverLinks
-                : buyerLinks;
+    const links = menuFor(role, pathname);
 
     return (
         <aside className={styles.sidebar}>
@@ -77,6 +84,8 @@ export default function Sidebar({ role }) {
                     </NavLink>
                 ))}
             </nav>
+
+            <ModeSwitch role={role} />
 
             <div className={styles.bottom}>
                 <div className={styles.localBadge}>

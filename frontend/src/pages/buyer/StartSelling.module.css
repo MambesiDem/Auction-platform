@@ -1,0 +1,45 @@
+.panel {
+    max-width: 640px;
+    background: #fff;
+    border: 1px solid #e1e6f0;
+    border-radius: 14px;
+    padding: 22px;
+}
+
+.keep {
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #eef6ff;
+    color: #27437a;
+    font-size: 13px;
+}
+
+.actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.cancel {
+    padding: 11px 18px;
+    border: 1px solid #cfd6e4;
+    border-radius: 10px;
+    background: #fff;
+    color: #1A2B4A;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.go {
+    flex: 1;
+    padding: 11px 18px;
+    border: 0;
+    border-radius: 10px;
+    background: #00C853;
+    color: #06280f;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.go:disabled { opacity: 0.6; cursor: not-allowed; }

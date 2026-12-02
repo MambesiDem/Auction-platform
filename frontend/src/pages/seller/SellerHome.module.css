@@ -555,3 +555,42 @@
     .stats { grid-template-columns: repeat(2, 1fr); }
     .quickActions { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* Low stock warning and create buttons */
+.alertWarn {
+    background: #FEF3C7;
+    border: 0.5px solid #FDE68A;
+    color: #92400E;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    margin-bottom: 16px;
+}
+
+.linkBtn {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--navy);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.ctaRow {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.ctaRow .createCta {
+    flex: 1;
+    min-width: 200px;
+    width: auto;
+    margin-bottom: 0;
+}
+
+.createCtaSecondary { background: var(--navy); }
+.createCtaSecondary:hover { background: var(--navy-light); }

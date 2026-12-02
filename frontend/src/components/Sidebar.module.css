@@ -145,3 +145,51 @@
         display: none;
     }
 }
+
+/* Business Management look: cooler, calmer, more formal than the shop menu. */
+.business {
+    background: #F4F6FA;
+    border-right-color: #D5DCE8;
+}
+
+.business .logo {
+    background: var(--white);
+    border-bottom-color: #D5DCE8;
+}
+
+.businessTag {
+    margin: 12px 12px 0;
+    padding: 6px 10px;
+    background: var(--navy);
+    color: white;
+    border-radius: var(--radius-sm);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: center;
+}
+
+.business .navLink {
+    color: #4A5568;
+}
+
+.business .navLink:hover {
+    background: #E6EBF3;
+    color: var(--navy);
+}
+
+.business .navLinkActive {
+    background: var(--navy);
+    color: white;
+    font-weight: 600;
+}
+
+.business .navLinkActive:hover {
+    background: var(--navy);
+    color: white;
+}
+
+.business .bottom {
+    border-top-color: #D5DCE8;
+}

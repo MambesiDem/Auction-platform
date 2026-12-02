@@ -17,6 +17,7 @@ import BuyerWatchlist from './pages/buyer/BuyerWatchlist';
 import BuyerMessages from './pages/buyer/BuyerMessages';
 import SellerHome from './pages/seller/SellerHome';
 import SellerListings from './pages/seller/SellerListings';
+import SellerProducts from './pages/seller/SellerProducts';
 import SellerOrders from './pages/seller/SellerOrders';
 import SellerAnalytics from './pages/seller/SellerAnalytics';
 import DriverHome from './pages/driver/DriverHome';
@@ -137,6 +138,11 @@ export default function App() {
                         <Route path="/seller/orders" element={
                             <ProtectedRoute allowedRoles={['SELLER']}>
                                 <SellerOrders />
+                            </ProtectedRoute>
+                        } />
+                        <Route path="/seller/products" element={
+                            <ProtectedRoute allowedRoles={['SELLER']}>
+                                <SellerProducts />
                             </ProtectedRoute>
                         } />
                         <Route path="/seller/analytics" element={

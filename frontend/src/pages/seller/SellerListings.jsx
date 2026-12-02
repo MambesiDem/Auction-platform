@@ -366,7 +366,7 @@ export default function SellerListings() {
                             </form>
                         </div>
                     )}
-                    {/* Tabs */}
+                    {/* Link to the Products page */}
                     <div className={styles.formCard}>
                         <h2 className={styles.formTitle}>Buy Now products</h2>
                         <p className={styles.pageSubtitle}>
@@ -379,6 +379,20 @@ export default function SellerListings() {
                         >
                             Open Products
                         </Link>
+                    </div>
+
+                    {/* Tabs */}
+                    <div className={styles.tabs}>
+                        {TABS.map(tab => (
+                            <button
+                                key={tab}
+                                className={`${styles.tab} ${activeTab === tab ? styles.tabActive : ''}`}
+                                onClick={() => setActiveTab(tab)}
+                            >
+                                {tab}
+                                <span className={styles.tabCount}>{tabCount(tab)}</span>
+                            </button>
+                        ))}
                     </div>
 
                     {/* Listings */}

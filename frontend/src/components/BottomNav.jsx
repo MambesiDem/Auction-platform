@@ -20,11 +20,13 @@ const sellerShoppingItems = [
 ];
 
 // In the business menu, the Messages slot becomes the way into the shop.
+// Branches are reached from the Profile page on a phone.
 const sellerItems = [
     { to: '/seller/dashboard', icon: '🏠', label: 'Home' },
-    { to: '/seller/listings', icon: '🏷️', label: 'Listings' },
     { to: '/seller/orders', icon: '📦', label: 'Orders' },
-    { to: '/buyer/dashboard', icon: '🛍️', label: 'Shop' },
+    { to: '/seller/products', icon: '🛍️', label: 'Products' },
+    { to: '/seller/listings', icon: '🏷️', label: 'Auctions' },
+    { to: '/buyer/dashboard', icon: '🛒', label: 'Shop' },
     { to: '/seller/profile', icon: '👤', label: 'Profile' },
 ];
 

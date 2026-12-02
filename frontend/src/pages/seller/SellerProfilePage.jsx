@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { useAuth } from '../../context/AuthContext';
 import Sidebar from '../../components/Sidebar';
@@ -244,7 +245,33 @@ export default function SellerProfilePage() {
                                     onSaved={handleSaved}
                                     onNotice={setNotice}
                                 />
-                                <SellerLocations profile={profile} />
+                                {profile.sellerType === 'INDIVIDUAL' ? (
+                                    <SellerLocations profile={profile} />
+                                ) : (
+                                    <div className={styles.card}>
+                                        <h3 className={styles.soonTitle}>Branches and stock</h3>
+                                        <p className={styles.note}>
+                                            Your branches, your main branch and the stock in each one
+                                            are managed on the Branches page.
+                                        </p>
+                                        <Link
+                                            to="/seller/branches"
+                                            style={{
+                                                display: 'inline-block',
+                                                marginTop: '10px',
+                                                background: 'var(--navy)',
+                                                color: 'white',
+                                                padding: '9px 20px',
+                                                borderRadius: '20px',
+                                                fontSize: '13px',
+                                                fontWeight: 600,
+                                                textDecoration: 'none',
+                                            }}
+                                        >
+                                            Manage branches
+                                        </Link>
+                                    </div>
+                                )}
                             </div>
                         ))
                     )}

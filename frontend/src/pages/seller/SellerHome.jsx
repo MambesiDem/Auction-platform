@@ -15,19 +15,23 @@ export default function SellerHome() {
     const [auctions, setAuctions] = useState([]);
     const [deliveries, setDeliveries] = useState([]);
     const [payments, setPayments] = useState([]);
+    const [productSummary, setProductSummary] = useState(null);
     const [loading, setLoading] = useState(true);
 
     const fetchData = useCallback(async () => {
-        try {
-            const [auctionsRes, deliveriesRes, paymentsRes] = await Promise.all([
+            try {
+            const [auctionsRes, deliveriesRes, paymentsRes, summaryRes] = await Promise.all([
                 getAllPages('/api/auctions/my-listings'),
                 axiosInstance.get('/api/deliveries/my-sales'),
                 axiosInstance.get('/api/payments/my-earnings'),
+                // The Overview still works if the product summary is unavailable.
+                axiosInstance.get('/api/product-listings/mine/summary').catch(() => ({ data: null })),
             ]);
             const mine = auctionsRes.data;
             setAuctions(mine);
             setDeliveries(deliveriesRes.data);
             setPayments(paymentsRes.data);
+            setProductSummary(summaryRes.data);
         } catch (err) {
             console.error('Failed to load seller data', err);
         } finally {
@@ -127,9 +131,14 @@ export default function SellerHome() {
                         <div className={styles.statCard}>
                             <div className={styles.statIcon} style={{ background: '#E3F2FD' }}>🛒</div>
                             <div className={styles.statBody}>
-                                <p className={styles.statValue}>{activeAuctions.length}</p>
+                                <p className={styles.statValue}>
+                                    {activeAuctions.length + (productSummary?.published || 0)}
+                                </p>
                                 <p className={styles.statLabel}>Active Listings</p>
-                                <p className={styles.statSub}>{auctions.length} total</p>
+                                <p className={styles.statSub}>
+                                    {activeAuctions.length} auction{activeAuctions.length === 1 ? '' : 's'}
+                                    {productSummary ? ` · ${productSummary.published} product${productSummary.published === 1 ? '' : 's'}` : ''}
+                                </p>
                             </div>
                         </div>
                         <div className={styles.statCard}>
@@ -156,13 +165,36 @@ export default function SellerHome() {
                         </div>
                     </div>
 
-                    {/* Create listing CTA */}
-                    <button
-                        className={styles.createCta}
-                        onClick={() => navigate('/seller/listings')}
-                    >
-                        <span>+</span> Create Listing / Auction
-                    </button>
+                    {/* Low stock warning */}
+                    {productSummary && productSummary.lowStock > 0 && (
+                        <div className={styles.alertWarn}>
+                            {productSummary.lowStock} product{productSummary.lowStock === 1 ? ' is' : 's are'} low
+                            on stock ({productSummary.lowThreshold} or fewer).{' '}
+                            <button
+                                type="button"
+                                className={styles.linkBtn}
+                                onClick={() => navigate('/seller/products')}
+                            >
+                                Review stock
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Create buttons */}
+                    <div className={styles.ctaRow}>
+                        <button
+                            className={styles.createCta}
+                            onClick={() => navigate('/seller/products')}
+                        >
+                            <span>+</span> New product
+                        </button>
+                        <button
+                            className={`${styles.createCta} ${styles.createCtaSecondary}`}
+                            onClick={() => navigate('/seller/listings')}
+                        >
+                            <span>+</span> New auction
+                        </button>
+                    </div>
 
                     {/* Quick actions */}
                     <div className={styles.quickActions}>
@@ -170,7 +202,7 @@ export default function SellerHome() {
                             { icon: '🏷️', label: 'Create Auction', to: '/seller/listings' },
                             { icon: '📦', label: 'Manage Orders', to: '/seller/orders' },
                             { icon: '📊', label: 'View Analytics', to: '/seller/analytics' },
-                            { icon: '✉️', label: 'Messages', to: '/seller/messages' },
+                            { icon: '🛍️', label: 'Manage Products', to: '/seller/products' },
                         ].map(action => (
                             <button
                                 key={action.label}

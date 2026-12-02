@@ -22,6 +22,8 @@ export const sellerLinks = [
     { to: '/seller/dashboard', icon: '🏠', label: 'Overview' },
     { to: '/seller/orders', icon: '📦', label: 'Orders' },
     { to: '/seller/products', icon: '🛍️', label: 'Products' },
+    // Only shown to businesses. An individual seller has a single pickup location on their profile.
+    { to: '/seller/branches', icon: '🏬', label: 'Branches', businessOnly: true },
     { to: '/seller/listings', icon: '🏷️', label: 'Auctions' },
     { to: '/seller/analytics', icon: '📊', label: 'Analytics' },
     { to: '/seller/messages', icon: '✉️', label: 'Messages', showBadge: true },
@@ -40,14 +42,19 @@ export const driverLinks = [
 ];
 
 // One place decides which menu a person sees. A seller who is shopping sees the shop menu.
-export function menuFor(role, pathname) {
+// hasBranches: the seller runs a business, so the Branches page is shown.
+export function menuFor(role, pathname, { hasBranches = false } = {}) {
     if (role === 'DRIVER') return driverLinks;
-    if (role === 'SELLER') return isShopPath(pathname) ? buyerLinks : sellerLinks;
+    if (role === 'SELLER') {
+        if (isShopPath(pathname)) return buyerLinks;
+        return sellerLinks.filter(link => !link.businessOnly || hasBranches);
+    }
     return buyerLinks;
 }
 
 export default function Sidebar({ role }) {
     const [unread, setUnread] = useState(0);
+    const [hasBranches, setHasBranches] = useState(false);
     const { pathname } = useLocation();
 
     useEffect(() => {
@@ -56,7 +63,15 @@ export default function Sidebar({ role }) {
             .catch(() => {});
     }, []);
 
-    const links = menuFor(role, pathname);
+    // Businesses get a Branches page. Individual sellers do not.
+    useEffect(() => {
+        if (role !== 'SELLER') return;
+        axiosInstance.get('/api/seller-profiles/mine')
+            .then(res => setHasBranches(res.data.some(p => p.sellerType !== 'INDIVIDUAL')))
+            .catch(() => {});
+    }, [role]);
+
+    const links = menuFor(role, pathname, { hasBranches });
     const business = role === 'SELLER' && !isShopPath(pathname);
 
     return (

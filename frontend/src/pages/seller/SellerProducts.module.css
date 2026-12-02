@@ -160,3 +160,10 @@
     .actions { flex-direction: row; flex-wrap: wrap; border-left: none; border-top: 0.5px solid var(--border-light); min-width: unset; width: 100%; }
     .actionBtn, .ghostBtn { width: auto; flex: 1; }
 }
+
+.branchRow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.branchChip {
+    font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    background: var(--bg); color: var(--text-secondary); border: 1px solid var(--border-light);
+}
+.branchChipMain { background: var(--green-light); color: var(--green-dark); border-color: transparent; }

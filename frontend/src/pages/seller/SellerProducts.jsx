@@ -44,6 +44,8 @@ const REASON_LABELS = {
     STOCKTAKE: 'Stocktake',
     ONLINE_SALE: 'Online sale',
     RESERVATION_RELEASED: 'Reservation released',
+    TRANSFER_IN: 'Moved in',
+    TRANSFER_OUT: 'Moved out',
 };
 
 const EMPTY_FORM = {
@@ -281,7 +283,10 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
 
 /* ---------- Adjust stock dialog ---------- */
 
-function AdjustDialog({ listing, onClose, onDone }) {
+function AdjustDialog({ listing, branches, onClose, onDone }) {
+    const hasBranches = branches.length > 0;
+    const mainBranch = branches.find(branch => branch.main) || branches[0];
+    const [branchId, setBranchId] = useState(mainBranch ? mainBranch.id : '');
     const [mode, setMode] = useState('adjust');
     const [reason, setReason] = useState('RESTOCK');
     const [direction, setDirection] = useState(1);
@@ -296,9 +301,18 @@ function AdjustDialog({ listing, onClose, onDone }) {
     const amountNumber = Number(amount);
     const countNumber = Number(count);
 
+    // Stock at the chosen branch. Without branches it is the whole stock.
+    const bucket = hasBranches
+        ? (listing.branches || []).find(item => item.branchId === branchId)
+        : null;
+    const available = hasBranches ? (bucket ? bucket.quantity : 0) : listing.stockQuantity;
+    const branchName = hasBranches
+        ? (branches.find(branch => branch.id === branchId) || {}).name
+        : null;
+
     const preview = mode === 'adjust'
         ? (Number.isInteger(amountNumber) && amountNumber > 0
-            ? listing.stockQuantity + sign * amountNumber : null)
+            ? available + sign * amountNumber : null)
         : (count !== '' && Number.isInteger(countNumber) && countNumber >= 0 ? countNumber : null);
 
     const handleSubmit = async (event) => {
@@ -318,7 +332,7 @@ function AdjustDialog({ listing, onClose, onDone }) {
                 return;
             }
             if (preview < 0) {
-                setError(`Stock cannot go below zero. There are only ${listing.stockQuantity} in stock.`);
+                setError(`Stock cannot go below zero. There are only ${available} ${hasBranches ? 'at this branch' : 'in stock'}.`);
                 return;
             }
         } else {
@@ -337,10 +351,19 @@ function AdjustDialog({ listing, onClose, onDone }) {
             const response = mode === 'adjust'
                 ? await axiosInstance.post(
                     `/api/product-listings/${listing.id}/stock-adjustments`,
-                    { amount: sign * amountNumber, reason, note: trimmedNote || null })
+                    {
+                        branchId: hasBranches ? branchId : null,
+                        amount: sign * amountNumber,
+                        reason,
+                        note: trimmedNote || null,
+                    })
                 : await axiosInstance.post(
                     `/api/product-listings/${listing.id}/stocktake`,
-                    { quantity: countNumber, note: trimmedNote });
+                    {
+                        branchId: hasBranches ? branchId : null,
+                        quantity: countNumber,
+                        note: trimmedNote,
+                    });
             onDone(response.data);
         } catch (err) {
             setError(errorText(err, 'Could not change the stock. Refresh and try again.'));
@@ -355,6 +378,7 @@ function AdjustDialog({ listing, onClose, onDone }) {
                 <h2 className={styles.formTitle}>Adjust stock</h2>
                 <p className={styles.pageSubtitle}>
                     {listing.title} · {listing.stockQuantity} in stock now
+                    {hasBranches && branchName ? ` · ${available} at ${branchName}` : ''}
                 </p>
 
                 <div className={styles.modeSwitch}>
@@ -374,6 +398,20 @@ function AdjustDialog({ listing, onClose, onDone }) {
 
                 <form onSubmit={handleSubmit}>
                     <fieldset className={styles.fieldset} disabled={saving}>
+                        {hasBranches && (
+                            <div className={styles.field}>
+                                <label className={styles.label} htmlFor="adj-branch">Branch</label>
+                                <select id="adj-branch" className={styles.input} value={branchId}
+                                        onChange={(e) => setBranchId(e.target.value)}>
+                                    {branches.map(branch => (
+                                        <option key={branch.id} value={branch.id}>
+                                            {branch.name}{branch.main ? ' (main)' : ''}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+
                         {mode === 'adjust' ? (
                             <>
                                 <div className={styles.field}>
@@ -429,7 +467,8 @@ function AdjustDialog({ listing, onClose, onDone }) {
 
                         {preview !== null && (
                             <p className={styles.preview}>
-                                Stock will become <strong>{preview}</strong>
+                                {hasBranches ? `Stock at ${branchName} will become ` : 'Stock will become '}
+                                <strong>{preview}</strong>
                             </p>
                         )}
 
@@ -710,6 +749,7 @@ export default function SellerProducts() {
                                             <tr>
                                                 <th>When</th>
                                                 <th>Product</th>
+                                                <th>Branch</th>
                                                 <th>Reason</th>
                                                 <th>Change</th>
                                                 <th>Stock after</th>
@@ -722,6 +762,7 @@ export default function SellerProducts() {
                                                 <tr key={m.id}>
                                                     <td>{new Date(m.createdAt).toLocaleString('en-ZA')}</td>
                                                     <td>{m.listingTitle}</td>
+                                                    <td>{m.branchName || (m.branchId ? 'Archived branch' : 'Not in a branch')}</td>
                                                     <td>{REASON_LABELS[m.reason] || m.reason}</td>
                                                     <td className={m.delta > 0 ? styles.textGreen : styles.textRed}>
                                                         {m.delta > 0 ? `+${m.delta}` : m.delta}
@@ -802,6 +843,17 @@ export default function SellerProducts() {
                                                             </span>
                                                         </div>
                                                     </div>
+
+                                                    {listing.branches && listing.branches.length > 0 && (
+                                                        <div className={styles.branchRow}>
+                                                            {listing.branches.map(item => (
+                                                                <span key={item.branchId || 'none'}
+                                                                      className={`${styles.branchChip} ${item.main ? styles.branchChipMain : ''}`}>
+                                                                    {item.branchName}: {item.quantity}
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    )}
                                                 </div>
 
                                                 <div className={styles.actions}>
@@ -883,6 +935,7 @@ export default function SellerProducts() {
             {adjusting && (
                 <AdjustDialog
                     listing={adjusting}
+                    branches={(summary && summary.branches) || []}
                     onClose={() => setAdjusting(null)}
                     onDone={() => {
                         setAdjusting(null);

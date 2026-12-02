@@ -13,7 +13,7 @@ public class StockMovement {
 
     public enum Reason {
         INITIAL, RESTOCK, SOLD_IN_STORE, DAMAGED, CORRECTION, STOCKTAKE,
-        ONLINE_SALE, RESERVATION_RELEASED
+        ONLINE_SALE, RESERVATION_RELEASED, TRANSFER_IN, TRANSFER_OUT
     }
 
     @Id
@@ -24,12 +24,14 @@ public class StockMovement {
     @JoinColumn(name = "product_listing_id", nullable = false, updatable = false)
     private ProductListing productListing;
 
+    // Null means stock that is not in any branch yet.
     @Column(name = "branch_id", updatable = false)
     private UUID branchId;
 
     @Column(nullable = false, updatable = false)
     private int delta;
 
+    // Stock at that branch after this change.
     @Column(name = "quantity_after", nullable = false, updatable = false)
     private int quantityAfter;
 
@@ -51,9 +53,10 @@ public class StockMovement {
 
     protected StockMovement() {}
 
-    public StockMovement(ProductListing listing, int delta, int quantityAfter,
+    public StockMovement(ProductListing listing, UUID branchId, int delta, int quantityAfter,
                          Reason reason, String note, String actorEmail, UUID orderId) {
         this.productListing = listing;
+        this.branchId = branchId;
         this.delta = delta;
         this.quantityAfter = quantityAfter;
         this.reason = reason;

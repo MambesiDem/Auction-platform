@@ -1,5 +1,7 @@
 package com.mambesi.action.listing;
 
+import com.mambesi.action.location.StoreLocation;
+import com.mambesi.action.location.StoreLocationRepository;
 import com.mambesi.action.order.Order;
 import com.mambesi.action.order.OrderService;
 import com.mambesi.action.seller.SellerAccess;
@@ -17,8 +19,8 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/product-listings")
@@ -27,6 +29,7 @@ public class ProductListingController {
     private final ProductListingRepository listings;
     private final StockMovementRepository movements;
     private final StockService stock;
+    private final StoreLocationRepository locations;
     private final OrderService orders;
     private final SellerProfileService sellerProfiles;
     private final SellerAccess sellerAccess;
@@ -37,12 +40,14 @@ public class ProductListingController {
     public ProductListingController(ProductListingRepository listings,
                                     StockMovementRepository movements,
                                     StockService stock,
+                                    StoreLocationRepository locations,
                                     OrderService orders,
                                     SellerProfileService sellerProfiles,
                                     SellerAccess sellerAccess) {
         this.listings = listings;
         this.movements = movements;
         this.stock = stock;
+        this.locations = locations;
         this.orders = orders;
         this.sellerProfiles = sellerProfiles;
         this.sellerAccess = sellerAccess;
@@ -69,16 +74,19 @@ public class ProductListingController {
     ) {}
 
     public record AdjustRequest(
+            UUID branchId,
             @NotNull @Min(-1000000) @Max(1000000) Integer amount,
             @NotNull StockMovement.Reason reason,
             @Size(max = 500) String note
     ) {}
 
     public record StocktakeRequest(
+            UUID branchId,
             @NotNull @Min(0) @Max(1000000) Integer quantity,
             @NotBlank @Size(max = 500) String note
     ) {}
 
+    /** branches is filled for the owner's own lists and left null for public browsing. */
     public record View(
             UUID id,
             String saleFormat,
@@ -91,15 +99,21 @@ public class ProductListingController {
             String imageUrl,
             ProductListing.Status status,
             LocalDateTime createdAt,
-            boolean lowStock
+            boolean lowStock,
+            List<StockService.BucketView> branches
     ) {}
 
-    public record Summary(long total, long drafts, long published, long lowStock, int lowThreshold) {}
+    public record BranchOption(UUID id, String name, boolean main) {}
+
+    public record Summary(long total, long drafts, long published, long lowStock,
+                          int lowThreshold, List<BranchOption> branches) {}
 
     public record MovementView(
             UUID id,
             UUID listingId,
             String listingTitle,
+            UUID branchId,
+            String branchName,
             int delta,
             int quantityAfter,
             StockMovement.Reason reason,
@@ -160,9 +174,8 @@ public class ProductListingController {
         listing.setImageUrl(blankToNull(request.imageUrl()));
 
         ProductListing saved = listings.save(listing);
-        stock.record(saved, saved.getStockQuantity(), StockMovement.Reason.INITIAL,
-                "Listing created", seller.getEmail(), null);
-        return view(saved);
+        stock.recordInitial(saved, seller.getEmail());
+        return withBranches(saved);
     }
 
     @PutMapping("/{id}")
@@ -183,7 +196,7 @@ public class ProductListingController {
         if (request.imageUrl() != null) {
             listing.setImageUrl(blankToNull(request.imageUrl()));
         }
-        return view(listings.save(listing));
+        return withBranches(listings.save(listing));
     }
 
     @GetMapping("/mine")
@@ -215,7 +228,9 @@ public class ProductListingController {
         } else {
             result = listings.findBySellerProfileIdIn(profileIds, pageable);
         }
-        return result.map(this::view);
+
+        Map<UUID, List<StockService.BucketView>> branches = stock.breakdown(result.getContent());
+        return result.map(l -> view(l, branches.get(l.getId())));
     }
 
     @GetMapping("/mine/summary")
@@ -224,12 +239,24 @@ public class ProductListingController {
         User seller = (User) authentication.getPrincipal();
         Set<UUID> ids = sellerAccess.profileIds(seller);
         if (ids.isEmpty()) {
-            return new Summary(0, 0, 0, 0, lowThreshold);
+            return new Summary(0, 0, 0, 0, lowThreshold, List.of());
         }
+
         long drafts = listings.countBySellerProfileIdInAndStatus(ids, ProductListing.Status.DRAFT);
         long published = listings.countBySellerProfileIdInAndStatus(ids, ProductListing.Status.PUBLISHED);
         long low = listings.countLowStock(ids, ProductListing.Status.PUBLISHED, lowThreshold);
-        return new Summary(drafts + published, drafts, published, low, lowThreshold);
+
+        List<BranchOption> options = new ArrayList<>();
+        for (UUID profileId : ids) {
+            for (StoreLocation branch : locations
+                    .findBySellerProfileIdAndStatusOrderByDefaultLocationDescCreatedAtAsc(
+                            profileId, StoreLocation.Status.ACTIVE)) {
+                options.add(new BranchOption(branch.getId(), branch.getName(),
+                        branch.isDefaultLocation()));
+            }
+        }
+
+        return new Summary(drafts + published, drafts, published, low, lowThreshold, options);
     }
 
     @GetMapping("/mine/stock-movements")
@@ -244,6 +271,8 @@ public class ProductListingController {
         User user = (User) authentication.getPrincipal();
         Pageable pageable = PageRequest.of(page, size);
 
+        Page<StockMovement> result;
+
         if (listingId != null) {
             ProductListing listing = listings.findById(listingId)
                     .orElseThrow(() -> new IllegalArgumentException("Listing not found."));
@@ -253,14 +282,23 @@ public class ProductListingController {
             if (!allowed) {
                 throw new SecurityException("You do not have access to this listing.");
             }
-            return movements.findForListing(listingId, pageable).map(this::movementView);
+            result = movements.findForListing(listingId, pageable);
+        } else {
+            Set<UUID> ids = sellerAccess.profileIds(user);
+            if (ids.isEmpty()) {
+                return Page.empty(pageable);
+            }
+            result = movements.findForProfiles(ids, pageable);
         }
 
-        Set<UUID> ids = sellerAccess.profileIds(user);
-        if (ids.isEmpty()) {
-            return Page.empty(pageable);
-        }
-        return movements.findForProfiles(ids, pageable).map(this::movementView);
+        Set<UUID> branchIds = result.getContent().stream()
+                .map(StockMovement::getBranchId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<UUID, String> names = locations.findAllById(branchIds).stream()
+                .collect(Collectors.toMap(StoreLocation::getId, StoreLocation::getName));
+
+        return result.map(m -> movementView(m, names));
     }
 
     @PostMapping("/{id}/stock-adjustments")
@@ -271,7 +309,8 @@ public class ProductListingController {
             Authentication authentication
     ) {
         User user = (User) authentication.getPrincipal();
-        return view(stock.adjust(user, id, request.amount(), request.reason(), request.note()));
+        return withBranches(stock.adjust(user, id, request.branchId(), request.amount(),
+                request.reason(), request.note()));
     }
 
     @PostMapping("/{id}/stocktake")
@@ -282,7 +321,8 @@ public class ProductListingController {
             Authentication authentication
     ) {
         User user = (User) authentication.getPrincipal();
-        return view(stock.stocktake(user, id, request.quantity(), request.note()));
+        return withBranches(stock.stocktake(user, id, request.branchId(),
+                request.quantity(), request.note()));
     }
 
     @PostMapping("/{id}/publish")
@@ -291,10 +331,10 @@ public class ProductListingController {
         User user = (User) authentication.getPrincipal();
         ProductListing listing = lockOwned(id, user);
         if (listing.getStatus() == ProductListing.Status.PUBLISHED) {
-            return view(listing);
+            return withBranches(listing);
         }
         listing.setStatus(ProductListing.Status.PUBLISHED);
-        return view(listings.save(listing));
+        return withBranches(listings.save(listing));
     }
 
     @PostMapping("/{id}/unpublish")
@@ -303,11 +343,11 @@ public class ProductListingController {
         User user = (User) authentication.getPrincipal();
         ProductListing listing = lockOwned(id, user);
         if (listing.getStatus() == ProductListing.Status.DRAFT) {
-            return view(listing);
+            return withBranches(listing);
         }
         // Unpaid orders already placed keep their reserved stock and can still be paid.
         listing.setStatus(ProductListing.Status.DRAFT);
-        return view(listings.save(listing));
+        return withBranches(listings.save(listing));
     }
 
     @GetMapping
@@ -321,7 +361,7 @@ public class ProductListingController {
                 ProductListing.Status.PUBLISHED,
                 PageRequest.of(page, size,
                         Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")))
-        ).map(this::view);
+        ).map(l -> view(l, null));
     }
 
     // ---- helpers ----
@@ -348,7 +388,11 @@ public class ProductListingController {
         return s == null || s.isBlank() ? null : s.trim();
     }
 
-    private View view(ProductListing listing) {
+    private View withBranches(ProductListing listing) {
+        return view(listing, stock.breakdown(List.of(listing)).get(listing.getId()));
+    }
+
+    private View view(ProductListing listing, List<StockService.BucketView> branches) {
         boolean low = listing.getStatus() == ProductListing.Status.PUBLISHED
                 && listing.getStockQuantity() <= lowThreshold;
         return new View(
@@ -363,15 +407,18 @@ public class ProductListingController {
                 listing.getImageUrl(),
                 listing.getStatus(),
                 listing.getCreatedAt(),
-                low
+                low,
+                branches
         );
     }
 
-    private MovementView movementView(StockMovement m) {
+    private MovementView movementView(StockMovement m, Map<UUID, String> names) {
         return new MovementView(
                 m.getId(),
                 m.getProductListing().getId(),
                 m.getProductListing().getTitle(),
+                m.getBranchId(),
+                m.getBranchId() == null ? null : names.get(m.getBranchId()),
                 m.getDelta(),
                 m.getQuantityAfter(),
                 m.getReason(),

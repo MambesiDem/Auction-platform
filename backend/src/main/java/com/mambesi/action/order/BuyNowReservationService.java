@@ -14,7 +14,6 @@ import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.mambesi.action.listing.StockMovement;
 import com.mambesi.action.listing.StockService;
 
 import java.time.LocalDateTime;
@@ -107,8 +106,7 @@ public class BuyNowReservationService {
 
         listing.setStockQuantity(listing.getStockQuantity() + order.getQuantity());
         listings.save(listing);
-        stock.record(listing, order.getQuantity(), StockMovement.Reason.RESERVATION_RELEASED,
-                "Payment window expired", "system", order.getId());
+        stock.releaseReservation(listing, order.getId(), order.getQuantity());
 
         orders.transitionStatus(
                 order.getId(),

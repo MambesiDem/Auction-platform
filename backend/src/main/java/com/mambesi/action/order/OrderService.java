@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import java.math.BigDecimal;
-import com.mambesi.action.listing.StockMovement;
 import com.mambesi.action.listing.StockService;
 
 
@@ -101,8 +100,7 @@ public class OrderService {
         o.setLastReason("Buy Now order created");
         orders.save(o);
         events.save(new OrderEvent(o, null, o.getStatus(), "system", o.getLastReason()));
-        stock.record(listing, -quantity, StockMovement.Reason.ONLINE_SALE,
-                "Reserved for a Buy Now order", buyer.getEmail(), o.getId());
+        stock.recordOnlineSale(listing, quantity, buyer.getEmail(), o.getId());
         return o;
     }
     @Transactional

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import java.util.List;
 
 import java.util.Collection;
 import java.util.Optional;
@@ -47,4 +48,6 @@ public interface ProductListingRepository
                        @Param("status") ProductListing.Status status,
                        @Param("threshold") int threshold);
 
+    @Query("select p.id from ProductListing p where p.sellerProfile.id = :profileId")
+    List<UUID> findIdsBySellerProfileId(@Param("profileId") UUID profileId);
 }

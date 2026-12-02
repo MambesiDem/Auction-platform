@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 public interface StockMovementRepository extends JpaRepository<StockMovement, UUID> {
@@ -22,4 +23,6 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, UU
             countQuery = "select count(m) from StockMovement m "
                     + "where m.productListing.id = :listingId")
     Page<StockMovement> findForListing(@Param("listingId") UUID listingId, Pageable pageable);
+
+    List<StockMovement> findByOrderIdAndReason(UUID orderId, StockMovement.Reason reason);
 }

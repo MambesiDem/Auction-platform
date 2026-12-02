@@ -107,12 +107,10 @@ public class DeliveryAddressService {
         }
     }
 
+    // For now every collection starts from the main branch (the default location).
+    // When drivers are assigned automatically, this is where the fulfilling branch
+    // will be chosen. Any location picked earlier on the order is ignored.
     private StoreLocation resolvePickup(Order order) {
-        StoreLocation chosen = order.getPickupLocation();
-
-        if (chosen != null && chosen.getStatus() == StoreLocation.Status.ACTIVE) {
-            return chosen;
-        }
         if (order.getSellerProfile() == null) {
             return null;
         }

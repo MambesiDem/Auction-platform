@@ -1,5 +1,6 @@
 package com.mambesi.action.location;
 
+import com.mambesi.action.listing.StockService;
 import com.mambesi.action.seller.SellerAccess;
 import com.mambesi.action.seller.SellerProfile;
 import com.mambesi.action.seller.SellerProfileRepository;
@@ -40,6 +41,7 @@ public class StoreLocationService {
     private final StoreLocationRepository locations;
     private final SellerProfileRepository profiles;
     private final SellerAccess sellerAccess;
+    private final StockService stock;
 
     // Active locations allowed at each verification level. Level 0 is an unverified profile.
     @Value("${sellers.max-locations-by-level:1,3,20,100}")
@@ -47,10 +49,12 @@ public class StoreLocationService {
 
     public StoreLocationService(StoreLocationRepository locations,
                                 SellerProfileRepository profiles,
-                                SellerAccess sellerAccess) {
+                                SellerAccess sellerAccess,
+                                StockService stock) {
         this.locations = locations;
         this.profiles = profiles;
         this.sellerAccess = sellerAccess;
+        this.stock = stock;
     }
 
     @Transactional(readOnly = true)
@@ -95,7 +99,14 @@ public class StoreLocationService {
         applyDetails(location, input);
         location.setDefaultLocation(active == 0);
 
-        return view(locations.save(location));
+        StoreLocation saved = locations.save(location);
+
+        // The first branch is the main branch. Stock created before it existed moves in.
+        if (active == 0) {
+            stock.assignUnassignedToMain(profileId, saved.getId(), user.getEmail());
+        }
+
+        return view(saved);
     }
 
     @Transactional
@@ -151,6 +162,17 @@ public class StoreLocationService {
                         locations.save(next);
                     });
         }
+
+        // The archived branch's stock moves to the main branch, if one is left.
+        UUID mainId = locations
+                .findBySellerProfileIdAndStatusOrderByDefaultLocationDescCreatedAtAsc(
+                        profileId, StoreLocation.Status.ACTIVE)
+                .stream()
+                .findFirst()
+                .map(StoreLocation::getId)
+                .orElse(null);
+
+        stock.moveStockOnArchive(profileId, id, mainId, user.getEmail());
     }
 
     private StoreLocation activeLocation(UUID profileId, UUID id) {

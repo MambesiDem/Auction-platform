@@ -84,6 +84,10 @@ public class AuctionResponseMapper {
 
             r.setHasWinner(a.getWinner()!=null);
             r.setCommissionRate(a.getCommissionRate());
+            var sellerProfile=a.getSellerProfile();
+            if(sellerProfile!=null)
+                r.setSeller(sellerProfile.getId(),sellerProfile.getSlug(),sellerProfile.getDisplayName(),
+                        sellerProfile.getSellerType().name(),sellerProfile.getVerificationLevel()>0);
             r.setHasBids(has);
             r.setBidCount(stat==null?0:stat.getBidCount());
             r.setMyHighestBid(stat==null||stat.getMyHighestBid()==null?null:stat.getMyHighestBid().doubleValue());

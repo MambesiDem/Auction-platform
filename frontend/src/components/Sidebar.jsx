@@ -73,9 +73,14 @@ export default function Sidebar({ role }) {
 
     const links = menuFor(role, pathname, { hasBranches });
     const business = role === 'SELLER' && !isShopPath(pathname);
+    // The shop menu. The top bar hides this sidebar when it shows the top navigation instead.
+    const shopping = role === 'BUYER' || (role === 'SELLER' && isShopPath(pathname));
 
     return (
-        <aside className={`${styles.sidebar} ${business ? styles.business : ''}`}>
+        <aside
+            className={`${styles.sidebar} ${business ? styles.business : ''}`}
+            data-shop-sidebar={shopping ? 'true' : undefined}
+        >
             <div className={styles.logo}>
                 <div className={styles.logoIcon}>C</div>
                 <div>

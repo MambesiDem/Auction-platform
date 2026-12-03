@@ -6,6 +6,9 @@ import com.mambesi.action.order.Order;
 import com.mambesi.action.order.OrderRepository;
 import com.mambesi.action.order.OrderStatus;
 import com.mambesi.action.user.User;
+import com.mambesi.action.payment.PaymentRepository;
+import com.mambesi.action.payment.PaymentStatus;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -20,6 +23,9 @@ public class DeliveryAddressService {
     private final OrderRepository orders;
     private final UserAddressRepository userAddresses;
     private final StoreLocationRepository locations;
+
+    @Autowired
+    private PaymentRepository payments;
 
     @Value("${delivery.require-dropoff-address:false}")
     private boolean requireDropoff;
@@ -50,6 +56,7 @@ public class DeliveryAddressService {
             throw new AccessDeniedException("This is not your order.");
         }
         requireEditable(order);
+        requireQuoteNotLocked(order);
 
         UserAddress saved = userAddresses.findByIdAndUserId(userAddressId, buyer.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Address not found."));
@@ -57,6 +64,8 @@ public class DeliveryAddressService {
         order.setDropoffAddress(saved.getAddress().copy());
         order.setDropoffRecipientName(saved.getRecipientName());
         order.setDropoffPhone(saved.getPhone());
+        // The old price belonged to the old address. A new one is fixed when payment starts.
+        order.clearDeliveryQuote();
         orders.save(order);
 
         return Addresses.view(order.getDropoffAddress());
@@ -110,7 +119,7 @@ public class DeliveryAddressService {
     // For now every collection starts from the main branch (the default location).
     // When drivers are assigned automatically, this is where the fulfilling branch
     // will be chosen. Any location picked earlier on the order is ignored.
-    private StoreLocation resolvePickup(Order order) {
+    public StoreLocation resolvePickup(Order order) {
         if (order.getSellerProfile() == null) {
             return null;
         }
@@ -142,6 +151,23 @@ public class DeliveryAddressService {
 
     private static String area(Address a) {
         return a == null ? null : a.getSuburb() + ", " + a.getCity();
+    }
+
+    /** The delivery price is fixed once payment has started, so the address cannot move under it. */
+    private void requireQuoteNotLocked(Order order) {
+        if (order.getDeliveryFee() == null) {
+            return;
+        }
+
+        boolean locked = order.getStatus() != OrderStatus.AWAITING_PAYMENT
+                || payments.findFirstByOrderIdOrderByCreatedAtDescIdDesc(order.getId())
+                .map(payment -> payment.getStatus() == PaymentStatus.PENDING)
+                .orElse(false);
+
+        if (locked) {
+            throw new IllegalStateException(
+                    "Your delivery price is fixed once payment has started, so the address can no longer be changed.");
+        }
     }
 
     private static void requireEditable(Order order) {

@@ -3,6 +3,7 @@ package com.mambesi.action.delivery.dto;
 import com.mambesi.action.delivery.DeliveryStatus;
 import com.mambesi.action.location.Addresses;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -29,6 +30,19 @@ public class DeliveryResponse {
     private String pickupArea, dropoffArea;
     private String pickupLocationName, pickupPhone, dropoffRecipientName, dropoffPhone;
     private Addresses.View pickupAddress, dropoffAddress;
+
+    // Delivery money. The buyer only ever gets deliveryPrice.
+    // Drivers also get payout (their share), platformShare and distanceKm.
+    private BigDecimal deliveryPrice, payout, platformShare, distanceKm;
+
+    public BigDecimal getDeliveryPrice() { return deliveryPrice; }
+    public void setDeliveryPrice(BigDecimal v) { this.deliveryPrice = v; }
+    public BigDecimal getPayout() { return payout; }
+    public void setPayout(BigDecimal v) { this.payout = v; }
+    public BigDecimal getPlatformShare() { return platformShare; }
+    public void setPlatformShare(BigDecimal v) { this.platformShare = v; }
+    public BigDecimal getDistanceKm() { return distanceKm; }
+    public void setDistanceKm(BigDecimal v) { this.distanceKm = v; }
 
     public String getPickupArea() { return pickupArea; }
     public void setPickupArea(String v) { this.pickupArea = v; }

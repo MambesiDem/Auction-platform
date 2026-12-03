@@ -29,6 +29,8 @@ public class DeliveryService {
 
     @Autowired private DeliveryAddressService deliveryAddresses;
 
+    @Autowired private DriverEarningService driverEarnings;
+
     private final DeliveryRepository deliveries;
     private final AuctionRepository auctions;
     private final UserRepository users;
@@ -315,6 +317,7 @@ public class DeliveryService {
 
             // Schedule settlement eligibility for this delivery's exact order.
             settlement.scheduleReleaseForOrder(order.getId());
+            driverEarnings.record(delivery, order);
         }
 
         String title = deliveryTitle(delivery);

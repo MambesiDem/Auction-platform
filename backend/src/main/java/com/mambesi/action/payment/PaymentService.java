@@ -21,6 +21,9 @@ public class PaymentService {
     @org.springframework.beans.factory.annotation.Autowired
     private SellerAccess sellerAccess;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private DeliveryQuoteService quotes;
+
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;
 
@@ -114,7 +117,12 @@ public class PaymentService {
         payment.setBuyer(order.getBuyer());
         payment.setSeller(seller);
         payment.setSellerProfile(order.getSellerProfile());
-        payment.setTotalAmount(order.getAgreedPrice());
+        // The delivery price is fixed now and added to what the buyer pays.
+        // The item commission and the seller's amount stay worked out on the item price only.
+        var quote = quotes.lock(order);
+        payment.setDeliveryAmount(quote.price().doubleValue());
+        payment.setTotalAmount(
+                Money.value(order.getAgreedPrice()).add(quote.price()).doubleValue());
 
         var fee = Money.fee(order.getAgreedPrice(), order.getCommissionRate());
         payment.setCommissionAmount(fee.doubleValue());

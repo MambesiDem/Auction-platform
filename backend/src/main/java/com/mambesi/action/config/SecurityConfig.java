@@ -54,7 +54,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,"/api/deliveries").hasAuthority("SELLER")
                         .requestMatchers(HttpMethod.GET,"/api/deliveries/my-sales").hasAuthority("SELLER")
                         .requestMatchers(HttpMethod.GET,"/api/deliveries/my-purchases").hasAuthority("BUYER")
-                        .requestMatchers(HttpMethod.GET,"/api/deliveries/pending","/api/deliveries/my-deliveries").hasAuthority("DRIVER")
+                        .requestMatchers(HttpMethod.GET,"/api/deliveries/pending","/api/deliveries/my-deliveries","/api/deliveries/my-earnings").hasAuthority("DRIVER")
                         .requestMatchers(HttpMethod.GET,"/api/deliveries").hasAuthority("ADMIN")
                         .requestMatchers(HttpMethod.PUT,"/api/deliveries/*/reset-code").hasAuthority("ADMIN")
                         .requestMatchers(HttpMethod.PUT,"/api/deliveries/*/accept","/api/deliveries/*/status").hasAuthority("DRIVER")

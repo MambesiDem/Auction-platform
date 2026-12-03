@@ -47,6 +47,7 @@ public class DriverEarningService {
         if (order == null || order.getDeliveryFee() == null
                 || order.getDeliveryDriverAmount() == null
                 || order.getDeliveryPlatformAmount() == null
+                || order.getDeliveryFee().signum() == 0
                 || delivery.getDriver() == null) {
             return;
         }

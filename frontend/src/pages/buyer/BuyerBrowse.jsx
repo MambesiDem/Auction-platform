@@ -10,7 +10,7 @@ import BidModal from '../../components/BidModal';
 import BuyNowListings from './BuyNowListings';
 import styles from './BuyerBrowse.module.css';
 import buyNowStyles from './BuyNowListings.module.css';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 const CATEGORIES = ['All', 'Electronics', 'Fashion', 'Furniture', 'Vehicles', 'Art', 'Collectables', 'Other'];
 const SORT_OPTIONS = [
@@ -22,6 +22,7 @@ const SORT_OPTIONS = [
 ];
 
 export default function BuyerBrowse() {
+    const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     // Links such as /buyer/browse?mode=buy-now open the Buy Now tab.
     const [mode, setMode] = useState(() =>
@@ -66,7 +67,8 @@ export default function BuyerBrowse() {
             const q = search.trim().toLowerCase();
             result = result.filter(a =>
                 a.title?.toLowerCase().includes(q) ||
-                a.description?.toLowerCase().includes(q)
+                a.description?.toLowerCase().includes(q) ||
+                a.sellerName?.toLowerCase().includes(q)
             );
         }
 
@@ -299,7 +301,11 @@ export default function BuyerBrowse() {
                                         return (
                                             <div key={auction.id} className={styles.card}>
                                                 {/* Image */}
-                                                <div className={styles.cardImageWrap}>
+                                                <div
+                                                    className={styles.cardImageWrap}
+                                                    style={{ cursor: 'pointer' }}
+                                                    onClick={() => navigate(`/buyer/auction/${auction.id}`)}
+                                                >
                                                     {auction.imageUrl ? (
                                                         <img
                                                             src={auction.imageUrl}
@@ -338,7 +344,19 @@ export default function BuyerBrowse() {
 
                                                 {/* Card body */}
                                                 <div className={styles.cardBody}>
-                                                    <h3 className={styles.cardTitle}>{auction.title}</h3>
+                                                    <h3 className={styles.cardTitle}>
+                                                        <Link
+                                                            to={`/buyer/auction/${auction.id}`}
+                                                            style={{ color: 'inherit', textDecoration: 'none' }}
+                                                        >
+                                                            {auction.title}
+                                                        </Link>
+                                                    </h3>
+                                                    {auction.sellerName && (
+                                                        <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '0 0 6px' }}>
+                                                            by {auction.sellerName}{auction.sellerVerified ? ' ✓' : ''}
+                                                        </p>
+                                                    )}
                                                     <p className={styles.cardDesc}>{auction.description}</p>
 
                                                     <div className={styles.cardFooter}>

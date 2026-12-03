@@ -15,6 +15,8 @@ import BuyerOrders from './pages/buyer/BuyerOrders';
 import BuyerProfile from './pages/buyer/BuyerProfile';
 import BuyerWatchlist from './pages/buyer/BuyerWatchlist';
 import BuyerMessages from './pages/buyer/BuyerMessages';
+import AuctionDetail from './pages/buyer/AuctionDetail';
+import SellerPublicPage from './pages/buyer/SellerPublicPage';
 import SellerHome from './pages/seller/SellerHome';
 import SellerListings from './pages/seller/SellerListings';
 import SellerProducts from './pages/seller/SellerProducts';
@@ -72,6 +74,19 @@ export default function App() {
                                 <BuyerBrowse />
                             </ProtectedRoute>
                         } />
+
+                        {/* An auction item page, and a seller's public profile */}
+                        <Route path="/buyer/auction/:id" element={
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
+                                <AuctionDetail />
+                            </ProtectedRoute>
+                        } />
+                        <Route path="/buyer/seller/:slug" element={
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
+                                <SellerPublicPage />
+                            </ProtectedRoute>
+                        } />
+
                         <Route path="/buyer/bids" element={
                             <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <BuyerBids />

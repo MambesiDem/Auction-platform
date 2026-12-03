@@ -1,0 +1,157 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import axiosInstance from '../../api/axiosInstance';
+import { getAllPages } from '../../api/transactions';
+import { auctionState } from '../../utils/auctionLifecycle';
+import ItemShell from './ItemShell';
+import styles from './ItemPages.module.css';
+import browse from './BuyerBrowse.module.css';
+
+const TYPE_LABELS = {
+    INDIVIDUAL: 'Individual seller',
+    INFORMAL_BUSINESS: 'Informal business',
+    REGISTERED_BUSINESS: 'Registered business',
+};
+
+export default function SellerPublicPage() {
+    const { slug } = useParams();
+    const navigate = useNavigate();
+    const [card, setCard] = useState(null);
+    const [auctions, setAuctions] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [notFound, setNotFound] = useState(false);
+
+    useEffect(() => {
+        let cancelled = false;
+        setLoading(true);
+        setNotFound(false);
+
+        async function load() {
+            const [cardResult, auctionResult] = await Promise.allSettled([
+                axiosInstance.get(`/api/public/sellers/${encodeURIComponent(slug)}`),
+                getAllPages('/api/auctions', { activeOnly: true }),
+            ]);
+            if (cancelled) return;
+
+            if (cardResult.status === 'fulfilled') {
+                setCard(cardResult.value.data);
+            } else {
+                setCard(null);
+                setNotFound(true);
+            }
+
+            if (auctionResult.status === 'fulfilled') {
+                setAuctions(
+                    auctionResult.value.data.filter(
+                        a => a.sellerSlug === slug && auctionState(a) !== 'Closed'
+                    )
+                );
+            } else {
+                console.error('Could not load seller auctions', auctionResult.reason);
+            }
+            setLoading(false);
+        }
+
+        load();
+        return () => { cancelled = true; };
+    }, [slug]);
+
+    const back = (
+        <button type="button" className={styles.back} onClick={() => navigate(-1)}>
+            ← Back
+        </button>
+    );
+
+    if (loading) {
+        return (
+            <ItemShell>
+                <div className={styles.loading}>Loading...</div>
+            </ItemShell>
+        );
+    }
+
+    if (notFound || !card) {
+        return (
+            <ItemShell>
+                {back}
+                <div className={styles.errorBox} role="alert">
+                    This seller could not be found.
+                </div>
+            </ItemShell>
+        );
+    }
+
+    const since = card.memberSince
+        ? new Date(card.memberSince).toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' })
+        : null;
+
+    return (
+        <ItemShell>
+            {back}
+
+            <div className={styles.profileHead}>
+                <div className={styles.profileAvatar}>
+                    {card.displayName?.[0]?.toUpperCase() || 'S'}
+                </div>
+                <div>
+                    <h1 className={styles.profileName}>
+                        {card.displayName}
+                        {card.verified && <span className={styles.verified}>✓ Verified</span>}
+                    </h1>
+                    <p className={styles.sellerMeta}>
+                        {TYPE_LABELS[card.sellerType] || 'Seller'}
+                        {since && <> · Selling since {since}</>}
+                    </p>
+                    <div className={styles.profileStats}>
+                        <div>
+                            <p className={styles.statValue}>{card.liveAuctions}</p>
+                            <p className={styles.statLabel}>Live auctions</p>
+                        </div>
+                        <div>
+                            <p className={styles.statValue}>{card.liveListings}</p>
+                            <p className={styles.statLabel}>Buy Now items</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <h2 className={styles.sectionTitle}>Live auctions</h2>
+
+            {auctions.length === 0 ? (
+                <div className={styles.emptyBox}>This seller has no live auctions right now.</div>
+            ) : (
+                <div className={browse.grid}>
+                    {auctions.map(auction => (
+                        <div
+                            key={auction.id}
+                            className={browse.card}
+                            style={{ cursor: 'pointer' }}
+                            onClick={() => navigate(`/buyer/auction/${auction.id}`)}
+                        >
+                            <div className={browse.cardImageWrap}>
+                                {auction.imageUrl ? (
+                                    <img src={auction.imageUrl} alt={auction.title} className={browse.cardImage} />
+                                ) : (
+                                    <div className={browse.cardImagePlaceholder}><span>📦</span></div>
+                                )}
+                            </div>
+                            <div className={browse.cardBody}>
+                                <h3 className={browse.cardTitle}>{auction.title}</h3>
+                                <p className={browse.cardDesc}>{auction.description}</p>
+                                <div className={browse.cardFooter}>
+                                    <div>
+                                        <p className={browse.cardPriceLabel}>Current bid</p>
+                                        <p className={browse.cardPrice}>
+                                            R{auction.currentPrice?.toLocaleString()}
+                                        </p>
+                                    </div>
+                                    <button type="button" className={browse.bidBtn}>View</button>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </ItemShell>
+    );
+}

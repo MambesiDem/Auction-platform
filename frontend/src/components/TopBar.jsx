@@ -1,13 +1,52 @@
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import styles from './TopBar.module.css';
 
-export default function TopBar({ onSearch }) {
+const BROWSE = '/buyer/browse';
+
+export default function TopBar() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
+    const { pathname } = useLocation();
+    const [params] = useSearchParams();
+    const timer = useRef(null);
+
+    const onBrowse = pathname === BROWSE;
+    const urlQuery = params.get('q') || '';
+    const [text, setText] = useState(urlQuery);
 
     // Only people who can shop have a shop to search. Drivers and admins do not.
     const canShop = user?.role === 'BUYER' || user?.role === 'SELLER';
+
+    // Keep the box in step with the address (back button, "Clear filters").
+    useEffect(() => { setText(urlQuery); }, [urlQuery]);
+    useEffect(() => () => clearTimeout(timer.current), []);
+
+    const go = (value, replace) => {
+        const q = value.trim();
+        // On Browse keep the other settings (like the Buy Now tab); elsewhere start clean.
+        const next = new URLSearchParams(onBrowse ? params : undefined);
+        if (q) next.set('q', q); else next.delete('q');
+        const qs = next.toString();
+        navigate(qs ? `${BROWSE}?${qs}` : BROWSE, { replace });
+    };
+
+    const handleChange = e => {
+        const value = e.target.value;
+        setText(value);
+        // Live results only on the Browse page. Other pages wait for Enter.
+        if (onBrowse) {
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => go(value, true), 250);
+        }
+    };
+
+    const handleSubmit = e => {
+        e.preventDefault();
+        clearTimeout(timer.current);
+        go(text, onBrowse);
+    };
 
     const initials = user?.fullName
         ?.split(' ')
@@ -19,20 +58,17 @@ export default function TopBar({ onSearch }) {
     return (
         <header className={styles.topbar}>
             {canShop ? (
-                <div className={styles.search}>
+                <form className={styles.search} onSubmit={handleSubmit} role="search">
                     <span className={styles.searchIcon}>🔍</span>
                     <input
                         type="text"
-                        placeholder="Search for items, categories or sellers..."
+                        aria-label="Search"
+                        placeholder="Search for items or categories..."
                         className={styles.searchInput}
-                        onChange={e => {
-                            if (onSearch) onSearch(e.target.value);
-                            if (e.target.value.trim()) {
-                                navigate(`/buyer/browse?q=${encodeURIComponent(e.target.value)}`);
-                            }
-                        }}
+                        value={text}
+                        onChange={handleChange}
                     />
-                </div>
+                </form>
             ) : (
                 <div style={{ flex: 1 }} />
             )}

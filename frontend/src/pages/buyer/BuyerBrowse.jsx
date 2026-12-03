@@ -22,7 +22,7 @@ const SORT_OPTIONS = [
 ];
 
 export default function BuyerBrowse() {
-    const [searchParams] = useSearchParams();
+    const [searchParams, setSearchParams] = useSearchParams();
     // Links such as /buyer/browse?mode=buy-now open the Buy Now tab.
     const [mode, setMode] = useState(() =>
         searchParams.get('mode') === 'buy-now' ? 'buyNow' : 'auctions'
@@ -34,12 +34,14 @@ export default function BuyerBrowse() {
     const [loading, setLoading] = useState(true);
     const [selectedAuction, setSelectedAuction] = useState(null);
     const [timers, setTimers] = useState({});
-    const [search, setSearch] = useState('');
     const [category, setCategory] = useState('All');
     const [sort, setSort] = useState('ending');
     const [minPrice, setMinPrice] = useState('');
     const [maxPrice, setMaxPrice] = useState('');
     const [showFilters, setShowFilters] = useState(false);
+
+    // The search text lives in the address (?q=). The top bar writes it, this page reads it.
+    const search = searchParams.get('q') || '';
 
     const fetchData = useCallback(async () => {
         try {
@@ -55,22 +57,13 @@ export default function BuyerBrowse() {
     // WebSocket for live price updates
     const clock = useAuctionSync(fetchData, true, bid => { setAuctions(prev => applyBid(prev, bid)); });
 
-
-    useEffect(() => {
-        const q = searchParams.get('q');
-        if (q) {
-            setSearch(q);
-            setShowFilters(false);
-        }
-    }, [searchParams]);
-
     // Apply filters and sort
     useEffect(() => {
         let result = auctions.filter(a => auctionState(a, clock) !== 'Closed');
 
         // Search
         if (search.trim()) {
-            const q = search.toLowerCase();
+            const q = search.trim().toLowerCase();
             result = result.filter(a =>
                 a.title?.toLowerCase().includes(q) ||
                 a.description?.toLowerCase().includes(q)
@@ -153,7 +146,9 @@ export default function BuyerBrowse() {
     }, [auctions, clock]);
 
     const clearFilters = () => {
-        setSearch('');
+        const next = new URLSearchParams(searchParams);
+        next.delete('q');
+        setSearchParams(next, { replace: true });
         setCategory('All');
         setMinPrice('');
         setMaxPrice('');
@@ -167,7 +162,7 @@ export default function BuyerBrowse() {
             <Sidebar role={user?.role} />
 
             <div className={styles.main}>
-                <TopBar onSearch={setSearch} />
+                <TopBar />
 
                 <div className={styles.content}>
 
@@ -209,6 +204,7 @@ export default function BuyerBrowse() {
                                     <h1 className={styles.pageTitle}>Browse Auctions</h1>
                                     <p className={styles.pageSubtitle}>
                                         {filtered.length} auction{filtered.length !== 1 ? 's' : ''} available
+                                        {search.trim() && <> for “{search.trim()}”</>}
                                     </p>
                                 </div>
                                 <button

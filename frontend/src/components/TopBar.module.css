@@ -11,6 +11,70 @@
     z-index: 40;
 }
 
+/* Brand + main links (shoppers only) */
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    text-decoration: none;
+}
+
+.brandIcon {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--navy) 50%, var(--green) 100%);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 16px;
+}
+
+.brandText {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--navy);
+}
+
+.nav {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.navLink {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s;
+}
+
+.navLink:hover {
+    background: var(--bg);
+    color: var(--text-primary);
+}
+
+.navLinkActive {
+    background: var(--green-light);
+    color: var(--green-dark);
+    font-weight: 600;
+}
+
+.navIcon {
+    font-size: 14px;
+}
+
+/* Search */
 .search {
     flex: 1;
     max-width: 480px;
@@ -22,6 +86,11 @@
     border-radius: 24px;
     padding: 0 16px;
     height: 38px;
+    margin: 0;
+}
+
+.shopbar .search {
+    max-width: 380px;
 }
 
 .searchIcon {
@@ -31,6 +100,7 @@
 
 .searchInput {
     flex: 1;
+    min-width: 0;
     border: none;
     background: transparent;
     font-size: 13px;
@@ -42,6 +112,7 @@
     color: var(--text-muted);
 }
 
+/* Right side */
 .right {
     display: flex;
     align-items: center;
@@ -49,52 +120,58 @@
     margin-left: auto;
 }
 
-.location {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 13px;
-    color: var(--text-secondary);
-    cursor: pointer;
-}
-
-.locationText {
-    font-weight: 500;
-}
-
-.chevron {
-    font-size: 10px;
-}
-
-.notifBtn {
+.iconBtn {
     position: relative;
-    background: none;
-    border: none;
     font-size: 18px;
-    cursor: pointer;
     padding: 4px;
+    text-decoration: none;
+    line-height: 1;
 }
 
-.notifBadge {
+.badge {
     position: absolute;
-    top: 0;
-    right: 0;
+    top: -4px;
+    right: -6px;
     background: var(--red);
     color: white;
     font-size: 9px;
     font-weight: 700;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 3px;
+    border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
+.sellBtn {
+    padding: 7px 16px;
+    border: 1px solid var(--green);
+    border-radius: 20px;
+    color: var(--green-dark);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s;
+}
+
+.sellBtn:hover {
+    background: var(--green);
+    color: white;
+}
+
+/* Account menu */
+.account {
+    position: relative;
+}
+
 .avatar {
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
+    border: none;
     background: var(--navy);
     color: white;
     display: flex;
@@ -105,19 +182,96 @@
     cursor: pointer;
 }
 
-.userName {
+.menu {
+    position: absolute;
+    top: 44px;
+    right: 0;
+    width: 220px;
+    background: var(--white);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+    padding: 6px;
+    z-index: 60;
+}
+
+.menuHead {
+    padding: 8px 10px 10px;
+    border-bottom: 0.5px solid var(--border);
+    margin-bottom: 4px;
+}
+
+.menuName {
     font-size: 13px;
-    font-weight: 500;
+    font-weight: 600;
     color: var(--text-primary);
 }
 
-@media (max-width: 768px) {
-    .location,
-    .userName {
+.menuEmail {
+    font-size: 11px;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.menuItem {
+    display: block;
+    width: 100%;
+    padding: 9px 10px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: none;
+    font: inherit;
+    font-size: 13px;
+    color: var(--text-primary);
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.menuItem:hover {
+    background: var(--bg);
+}
+
+.menuDanger {
+    color: var(--red);
+}
+
+/* While the top navigation is showing, the old page sidebar steps aside and the page
+   uses the full width. Pages without this top bar keep their sidebar. */
+:global(body.has-shop-topbar) :global([data-shop-sidebar]) {
+    display: none;
+}
+
+:global(body.has-shop-topbar) :global([class*="_main__"]) {
+    margin-left: 0 !important;
+}
+
+@media (max-width: 1100px) {
+    .navLabel {
         display: none;
     }
 
+    .navLink {
+        padding: 8px 10px;
+    }
+}
+
+@media (max-width: 768px) {
     .topbar {
         padding: 0 16px;
+    }
+
+    /* On a phone the bottom bar does the navigation. */
+    .brandText,
+    .nav,
+    .iconBtn,
+    .sellBtn {
+        display: none;
+    }
+
+    .shopbar .search {
+        max-width: none;
     }
 }

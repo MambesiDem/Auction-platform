@@ -25,6 +25,7 @@ import DriverHome from './pages/driver/DriverHome';
 import DriverJobs from './pages/driver/DriverJobs';
 import DriverDeliveries from './pages/driver/DriverDeliveries';
 import DriverSoon from './pages/driver/DriverSoon';
+import DriverEarnings from './pages/driver/DriverEarnings';
 import SellerProfilePage from './pages/seller/SellerProfilePage';
 import BuyerAddresses from './pages/buyer/BuyerAddresses';
 import StartSelling from './pages/buyer/StartSelling';
@@ -190,10 +191,7 @@ export default function App() {
                         } />
                         <Route path="/driver/earnings" element={
                             <ProtectedRoute allowedRoles={['DRIVER']}>
-                                <DriverSoon
-                                    title="Earnings"
-                                    text="Driver pay is not part of this test version yet. Pay for each job will appear here once delivery pricing is set up."
-                                />
+                                <DriverEarnings />
                             </ProtectedRoute>
                         } />
                         <Route path="/driver/profile" element={

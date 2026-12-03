@@ -381,3 +381,34 @@
     .overlay { align-items: flex-end; padding: 0; }
     .dialog { max-width: none; border-radius: 16px 16px 0 0; padding: 24px 20px 28px; }
 }
+
+/* Delivery money: price, driver share, platform share */
+.money {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.moneyItem { display: flex; flex-direction: column; gap: 2px; }
+.moneyLabel { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.moneyValue { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+.moneyShare { color: var(--green-dark); }
+.moneyPlatform { color: var(--text-secondary); font-weight: 600; }
+
+/* Earnings totals. Same look as .stat but not clickable. */
+.statStatic {
+    background: var(--white);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    box-shadow: var(--shadow-sm);
+}
+
+@media (max-width: 768px) {
+    .stats { grid-template-columns: 1fr; }
+}

@@ -95,17 +95,38 @@ export function timeAgo(value) {
     return `${Math.round(hours / 24)} d ago`;
 }
 
-// Optional details. They appear automatically when the backend starts sending them.
+// Optional details. The money is shown in its own box, see DeliveryMoney.
 function jobFacts(job) {
     const facts = [];
 
-    if (job.payout !== undefined && job.payout !== null) facts.push(`Pay ${rand(job.payout)}`);
     if (job.distanceKm !== undefined && job.distanceKm !== null) facts.push(`${job.distanceKm} km`);
     if (job.pickupArea) facts.push(`Pickup: ${job.pickupArea}`);
     if (job.dropoffArea) facts.push(`Drop-off: ${job.dropoffArea}`);
     if (job.parcelSize) facts.push(`Size: ${job.parcelSize}`);
 
     return facts;
+}
+
+// The three amounts a driver sees: the delivery price, their share and the platform's share.
+export function DeliveryMoney({ job }) {
+    if (job.deliveryPrice === undefined || job.deliveryPrice === null) return null;
+
+    return (
+        <div className={styles.money}>
+            <div className={styles.moneyItem}>
+                <span className={styles.moneyLabel}>Delivery price</span>
+                <span className={styles.moneyValue}>{rand(job.deliveryPrice)}</span>
+            </div>
+            <div className={styles.moneyItem}>
+                <span className={styles.moneyLabel}>Your share</span>
+                <span className={`${styles.moneyValue} ${styles.moneyShare}`}>{rand(job.payout)}</span>
+            </div>
+            <div className={styles.moneyItem}>
+                <span className={styles.moneyLabel}>Platform share</span>
+                <span className={`${styles.moneyValue} ${styles.moneyPlatform}`}>{rand(job.platformShare)}</span>
+            </div>
+        </div>
+    );
 }
 
 export function DriverLayout({ loading, children }) {
@@ -183,6 +204,8 @@ export function JobCard({ job, onAccept, accepting }) {
                         Seller and buyer details are shown after you accept.
                     </p>
 
+                    <DeliveryMoney job={job} />
+
                     {facts.length > 0 && (
                         <div className={styles.cardFacts}>
                             {facts.map(fact => (
@@ -228,6 +251,8 @@ export function DeliveryCard({ delivery, onStep }) {
                         {delivery.sellerEmail && delivery.buyerEmail && ' · '}
                         {delivery.buyerEmail && <>Buyer: {delivery.buyerEmail}</>}
                     </p>
+
+                    <DeliveryMoney job={delivery} />
 
                     {facts.length > 0 && (
                         <div className={styles.cardFacts}>

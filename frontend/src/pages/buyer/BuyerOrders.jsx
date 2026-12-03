@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import Sidebar from '../../components/Sidebar';
 import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
+import OrderDelivery from '../../components/OrderDelivery';
 import styles from './BuyerOrders.module.css';
 import extras from './BuyerOrdersExtras.module.css';
 
@@ -67,6 +68,12 @@ export default function BuyerOrders() {
     const [paymentTimers, setPaymentTimers] = useState({});
     const [notice, setNotice] = useState(null);
     const [payingId, setPayingId] = useState(null);
+    // Delivery price per order. An order is only ready to pay once its price is known.
+    const [quotes, setQuotes] = useState({});
+
+    const handleQuote = useCallback((orderId, quote) => {
+        setQuotes(current => ({ ...current, [orderId]: quote }));
+    }, []);
 
     const fetchData = useCallback(async () => {
         const offerRequest = axiosInstance.get('/api/auctions/offers').then(r => setOffers(r.data)).catch(e => console.error('Offers unavailable', e));
@@ -333,6 +340,8 @@ export default function BuyerOrders() {
                                     : rand(auction.currentPrice);
                                 const hint = buyerNextStep(delivery, payment);
                                 const paying = payingId === auction.orderId;
+                                const quoteReady = quotes[auction.orderId]?.available === true;
+                                const payBlocked = paying || !quoteReady;
 
                                 return (
                                     <div key={auction.orderId} className={styles.orderCard}>
@@ -363,6 +372,15 @@ export default function BuyerOrders() {
                                             </span>
                                         </div>
 
+                                        {/* Delivery address and price, fixed when payment starts */}
+                                        {canPay && (
+                                            <OrderDelivery
+                                                orderId={auction.orderId}
+                                                itemTotal={auction.currentPrice}
+                                                onQuote={handleQuote}
+                                            />
+                                        )}
+
                                         {/* Payment countdown */}
                                         {canPay && (
                                             <div className={styles.urgentBanner}>
@@ -373,8 +391,8 @@ export default function BuyerOrders() {
                                                 </span>
                                                 <button
                                                     className={styles.payNowBtn}
-                                                    disabled={paying}
-                                                    style={{ opacity: paying ? 0.6 : 1, cursor: paying ? 'not-allowed' : 'pointer' }}
+                                                    disabled={payBlocked}
+                                                    style={{ opacity: payBlocked ? 0.6 : 1, cursor: payBlocked ? 'not-allowed' : 'pointer' }}
                                                     onClick={() => (
                                                         auction.isBuyNow
                                                             ? handlePayBuyNow(auction.orderId)
@@ -405,6 +423,12 @@ export default function BuyerOrders() {
                                                         {paymentLabel(payment.status)}
                                                     </span>
                                                 </div>
+                                                {delivery?.deliveryPrice != null && (
+                                                    <div className={styles.paymentRow}>
+                                                        <span className={styles.paymentLabel}>Includes delivery</span>
+                                                        <span className={styles.paymentValue}>{rand(delivery.deliveryPrice)}</span>
+                                                    </div>
+                                                )}
                                                 {payment.status === 'HELD' && delivery && (
                                                     <div className={styles.paymentRow}>
                                                         <span className={styles.paymentLabel}>Settlement eligibility</span>

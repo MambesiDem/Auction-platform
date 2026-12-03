@@ -114,6 +114,51 @@ public class Order {
     public StoreLocation getPickupLocation() { return pickupLocation; }
     public void setPickupLocation(StoreLocation v) { this.pickupLocation = v; }
 
+    // Delivery price, fixed when the buyer starts paying. Later address edits never change it.
+    @Column(precision = 19, scale = 2)
+    private BigDecimal deliveryFee;
+
+    @Column(precision = 19, scale = 2)
+    private BigDecimal deliveryDriverAmount;
+
+    @Column(precision = 19, scale = 2)
+    private BigDecimal deliveryPlatformAmount;
+
+    @Column(precision = 6, scale = 1)
+    private BigDecimal deliveryDistanceKm;
+
+    @Column(length = 12)
+    private String deliveryDistanceSource;
+
+    @Column
+    private LocalDateTime deliveryQuotedAt;
+
+    public BigDecimal getDeliveryFee() { return deliveryFee; }
+    public BigDecimal getDeliveryDriverAmount() { return deliveryDriverAmount; }
+    public BigDecimal getDeliveryPlatformAmount() { return deliveryPlatformAmount; }
+    public BigDecimal getDeliveryDistanceKm() { return deliveryDistanceKm; }
+    public String getDeliveryDistanceSource() { return deliveryDistanceSource; }
+    public LocalDateTime getDeliveryQuotedAt() { return deliveryQuotedAt; }
+
+    public void lockDeliveryQuote(BigDecimal fee, BigDecimal driverAmount, BigDecimal platformAmount,
+                                  BigDecimal distanceKm, String source) {
+        this.deliveryFee = fee;
+        this.deliveryDriverAmount = driverAmount;
+        this.deliveryPlatformAmount = platformAmount;
+        this.deliveryDistanceKm = distanceKm;
+        this.deliveryDistanceSource = source;
+        this.deliveryQuotedAt = AppTime.now();
+    }
+
+    public void clearDeliveryQuote() {
+        this.deliveryFee = null;
+        this.deliveryDriverAmount = null;
+        this.deliveryPlatformAmount = null;
+        this.deliveryDistanceKm = null;
+        this.deliveryDistanceSource = null;
+        this.deliveryQuotedAt = null;
+    }
+
     public Order() {}
 
     @PrePersist

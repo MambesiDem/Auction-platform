@@ -186,6 +186,22 @@ public class DeliveryController {
                 admin || sellerSide || assignedDriver,
                 admin || buyerSide || assignedDriver);
 
+        // Delivery money. The buyer sees the price only. A driver also sees their share and the platform's.
+        if (order != null && order.getDeliveryFee() != null) {
+            boolean driverRole = org.springframework.security.core.context.SecurityContextHolder
+                    .getContext().getAuthentication().getAuthorities().stream()
+                    .anyMatch(g -> "DRIVER".equals(g.getAuthority()));
+
+            if (admin || driverRole) {
+                response.setDeliveryPrice(order.getDeliveryFee());
+                response.setPayout(order.getDeliveryDriverAmount());
+                response.setPlatformShare(order.getDeliveryPlatformAmount());
+                response.setDistanceKm(order.getDeliveryDistanceKm());
+            } else if (buyerSide) {
+                response.setDeliveryPrice(order.getDeliveryFee());
+            }
+        }
+
         // Only the seller receives the pickup code, after driver acceptance.
         if (delivery.getStatus() == DeliveryStatus.ACCEPTED
                 && deliveryService.isSellerSide(delivery, viewer)) {

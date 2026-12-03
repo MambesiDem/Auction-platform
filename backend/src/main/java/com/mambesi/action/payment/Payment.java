@@ -99,6 +99,12 @@ public class Payment {
 
     public double getSellerAmount() { return sellerAmount == null ? 0.0 : sellerAmount.doubleValue(); }
     public void setSellerAmount(double sellerAmount) { this.sellerAmount = com.mambesi.action.common.Money.value(sellerAmount); }
+    // The part of totalAmount that is delivery. Item money stays in the other amounts.
+    @Column(nullable = false, precision = 19, scale = 2)
+    private java.math.BigDecimal deliveryAmount = java.math.BigDecimal.ZERO.setScale(2);
+
+    public double getDeliveryAmount() { return deliveryAmount == null ? 0.0 : deliveryAmount.doubleValue(); }
+    public void setDeliveryAmount(double v) { this.deliveryAmount = com.mambesi.action.common.Money.value(v); }
 
     public PaymentStatus getStatus() { return status; }
     public void setStatus(PaymentStatus status) { this.status = status; }

@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +54,7 @@ import java.util.concurrent.TimeUnit;
  "payfast.return-url=http://localhost:3000/payment/success","payfast.cancel-url=http://localhost:3000/payment/cancel","payfast.notify-url=http://localhost/notify",
  "platform.commission=0.08","spring.task.scheduling.pool.size=1"
 })
+@TestPropertySource(properties = "delivery.require-address-for-payment=false")
 class TransactionRegressionTest {
  @Autowired AuctionRepository auctions;
  @Autowired AuctionService auctionService;

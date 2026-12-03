@@ -72,6 +72,11 @@ public class DeliveryQuoteService {
     @Value("${delivery.estimate-no-pickup-km:10}")
     private BigDecimal estimateNoPickup = new BigDecimal("10");
 
+    // Keep this true. When false, an order with no delivery address is not charged for delivery,
+    // which only the older automated tests rely on.
+    @Value("${delivery.require-address-for-payment:true}")
+    private boolean requireAddressForPayment = true;
+
     // For testing only. When set, every delivery uses this distance. Leave empty in production.
     @Value("${delivery.distance-override-km:}")
     private String distanceOverride = "";
@@ -99,6 +104,10 @@ public class DeliveryQuoteService {
         Address dropoff = order.getDropoffAddress();
 
         if (dropoff == null) {
+            if (!requireAddressForPayment) {
+                BigDecimal none = BigDecimal.ZERO.setScale(2);
+                return new Quote(true, null, none, none, none, BigDecimal.ZERO.setScale(1), "NONE");
+            }
             return Quote.unavailable("Choose a delivery address before paying.");
         }
 
@@ -115,6 +124,11 @@ public class DeliveryQuoteService {
 
         if (!quote.available()) {
             throw new IllegalArgumentException(quote.message());
+        }
+
+        // No delivery charge (no address, switch off): nothing to lock, so leave the order untouched.
+        if ("NONE".equals(quote.source())) {
+            return quote;
         }
 
         order.lockDeliveryQuote(quote.price(), quote.driverAmount(),

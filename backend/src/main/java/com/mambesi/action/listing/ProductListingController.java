@@ -100,7 +100,12 @@ public class ProductListingController {
             ProductListing.Status status,
             LocalDateTime createdAt,
             boolean lowStock,
-            List<StockService.BucketView> branches
+            List<StockService.BucketView> branches,
+            UUID sellerProfileId,
+            String sellerSlug,
+            String sellerName,
+            String sellerType,
+            boolean sellerVerified
     ) {}
 
     public record BranchOption(UUID id, String name, boolean main) {}
@@ -354,14 +359,28 @@ public class ProductListingController {
     @Transactional(readOnly = true)
     public Page<View> browse(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String seller
     ) {
         checkPaging(page, size);
-        return listings.findByStatus(
-                ProductListing.Status.PUBLISHED,
-                PageRequest.of(page, size,
-                        Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")))
-        ).map(l -> view(l, null));
+        Pageable pageable = PageRequest.of(page, size,
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+
+        Page<ProductListing> result = (seller == null || seller.isBlank())
+                ? listings.findByStatus(ProductListing.Status.PUBLISHED, pageable)
+                : listings.findByStatusAndSellerProfileSlug(
+                ProductListing.Status.PUBLISHED, seller.trim(), pageable);
+
+        return result.map(l -> view(l, null));
+    }
+
+    @GetMapping("/{id}")
+    @Transactional(readOnly = true)
+    public View detail(@PathVariable UUID id) {
+        ProductListing listing = listings.findById(id)
+                .filter(l -> l.getStatus() == ProductListing.Status.PUBLISHED)
+                .orElseThrow(() -> new IllegalArgumentException("Listing not found."));
+        return view(listing, null);
     }
 
     // ---- helpers ----
@@ -395,6 +414,7 @@ public class ProductListingController {
     private View view(ProductListing listing, List<StockService.BucketView> branches) {
         boolean low = listing.getStatus() == ProductListing.Status.PUBLISHED
                 && listing.getStockQuantity() <= lowThreshold;
+        SellerProfile seller = listing.getSellerProfile();
         return new View(
                 listing.getId(),
                 "BUY_NOW",
@@ -408,7 +428,12 @@ public class ProductListingController {
                 listing.getStatus(),
                 listing.getCreatedAt(),
                 low,
-                branches
+                branches,
+                seller == null ? null : seller.getId(),
+                seller == null ? null : seller.getSlug(),
+                seller == null ? null : seller.getDisplayName(),
+                seller == null ? null : seller.getSellerType().name(),
+                seller != null && seller.getVerificationLevel() > 0
         );
     }
 

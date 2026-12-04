@@ -13,11 +13,18 @@ const TYPE_LABELS = {
     REGISTERED_BUSINESS: 'Registered business',
 };
 
+const rand = (value) =>
+    `R${Number(value).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    })}`;
+
 export default function SellerPublicPage() {
     const { slug } = useParams();
     const navigate = useNavigate();
     const [card, setCard] = useState(null);
     const [auctions, setAuctions] = useState([]);
+    const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [notFound, setNotFound] = useState(false);
 
@@ -27,9 +34,10 @@ export default function SellerPublicPage() {
         setNotFound(false);
 
         async function load() {
-            const [cardResult, auctionResult] = await Promise.allSettled([
+            const [cardResult, auctionResult, itemResult] = await Promise.allSettled([
                 axiosInstance.get(`/api/public/sellers/${encodeURIComponent(slug)}`),
                 getAllPages('/api/auctions', { activeOnly: true }),
+                axiosInstance.get('/api/product-listings', { params: { seller: slug, size: 24 } }),
             ]);
             if (cancelled) return;
 
@@ -48,6 +56,12 @@ export default function SellerPublicPage() {
                 );
             } else {
                 console.error('Could not load seller auctions', auctionResult.reason);
+            }
+
+            if (itemResult.status === 'fulfilled') {
+                setItems(itemResult.value.data.content || []);
+            } else {
+                console.error('Could not load seller items', itemResult.reason);
             }
             setLoading(false);
         }
@@ -144,6 +158,44 @@ export default function SellerPublicPage() {
                                         <p className={browse.cardPrice}>
                                             R{auction.currentPrice?.toLocaleString()}
                                         </p>
+                                    </div>
+                                    <button type="button" className={browse.bidBtn}>View</button>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            <h2 className={styles.sectionTitle} style={{ marginTop: '28px' }}>Buy Now items</h2>
+
+            {items.length === 0 ? (
+                <div className={styles.emptyBox}>This seller has no Buy Now items right now.</div>
+            ) : (
+                <div className={browse.grid}>
+                    {items.map(item => (
+                        <div
+                            key={item.id}
+                            className={browse.card}
+                            style={{ cursor: 'pointer' }}
+                            onClick={() => navigate(`/buyer/item/${item.id}`)}
+                        >
+                            <div className={browse.cardImageWrap}>
+                                {item.imageUrl ? (
+                                    <img src={item.imageUrl} alt={item.title} className={browse.cardImage} />
+                                ) : (
+                                    <div className={browse.cardImagePlaceholder}><span>📦</span></div>
+                                )}
+                            </div>
+                            <div className={browse.cardBody}>
+                                <h3 className={browse.cardTitle}>{item.title}</h3>
+                                <p className={browse.cardDesc}>{item.description}</p>
+                                <div className={browse.cardFooter}>
+                                    <div>
+                                        <p className={browse.cardPriceLabel}>
+                                            {item.stockQuantity < 1 ? 'Sold out' : 'Price'}
+                                        </p>
+                                        <p className={browse.cardPrice}>{rand(item.unitPrice)}</p>
                                     </div>
                                     <button type="button" className={browse.bidBtn}>View</button>
                                 </div>

@@ -22,6 +22,9 @@ public interface ProductListingRepository
 
     Page<ProductListing> findByStatus(ProductListing.Status status, Pageable pageable);
 
+    Page<ProductListing> findByStatusAndSellerProfileSlug(
+            ProductListing.Status status, String slug, Pageable pageable);
+
     // Row lock so two buyers cannot take the same last item at the same time.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from ProductListing p where p.id = :id")

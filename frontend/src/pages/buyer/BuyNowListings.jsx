@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import axiosInstance from '../../api/axiosInstance';
 import browse from './BuyerBrowse.module.css';
 import styles from './BuyNowListings.module.css';
-import { useNavigate } from 'react-router-dom';
-import { auctionDate } from '../../utils/auctionLifecycle';
+import { Link, useNavigate } from 'react-router-dom';
 
 const PAGE_SIZE = 24;
 const LOW_STOCK = 5;
@@ -28,17 +27,8 @@ const toCents = (value) => Math.round(Number(value) * 100);
 // Works whether the server sends totalPages at the top level or inside "page".
 const pageCount = (data) => data?.totalPages ?? data?.page?.totalPages ?? 1;
 
-const formatTime = (value) => {
-    const date = value ? auctionDate(value) : null;
-    if (!date || Number.isNaN(date.getTime())) return null;
-    return date.toLocaleTimeString('en-ZA', {
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'Africa/Johannesburg',
-    });
-};
-
 export default function BuyNowListings({ search }) {
+    const navigate = useNavigate();
     const [listings, setListings] = useState([]);
     const [page, setPage] = useState(0);
     const [hasMore, setHasMore] = useState(false);
@@ -147,7 +137,7 @@ export default function BuyNowListings({ search }) {
                 return false;
             }
             if (!query) return true;
-            return [item.title, item.description, item.category].some(
+            return [item.title, item.description, item.category, item.sellerName].some(
                 value => (value || '').toLowerCase().includes(query)
             );
         });
@@ -256,7 +246,11 @@ export default function BuyNowListings({ search }) {
 
                         return (
                             <div key={item.id} className={browse.card}>
-                                <div className={browse.cardImageWrap}>
+                                <div
+                                    className={browse.cardImageWrap}
+                                    style={{ cursor: 'pointer' }}
+                                    onClick={() => navigate(`/buyer/item/${item.id}`)}
+                                >
                                     {item.imageUrl ? (
                                         <img
                                             src={item.imageUrl}
@@ -284,7 +278,19 @@ export default function BuyNowListings({ search }) {
 
                                 <div className={browse.cardBody}>
                                     <p className={styles.cardCategory}>{item.category}</p>
-                                    <h3 className={browse.cardTitle}>{item.title}</h3>
+                                    <h3 className={browse.cardTitle}>
+                                        <Link
+                                            to={`/buyer/item/${item.id}`}
+                                            style={{ color: 'inherit', textDecoration: 'none' }}
+                                        >
+                                            {item.title}
+                                        </Link>
+                                    </h3>
+                                    {item.sellerName && (
+                                        <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '0 0 6px' }}>
+                                            by {item.sellerName}{item.sellerVerified ? ' ✓' : ''}
+                                        </p>
+                                    )}
                                     <p className={browse.cardDesc}>{item.description}</p>
 
                                     <div className={browse.cardFooter}>
@@ -333,7 +339,8 @@ export default function BuyNowListings({ search }) {
     );
 }
 
-function BuyDialog({ listing, onClose, onChanged }) {
+// Reserves the items, then sends the buyer to Orders to choose a delivery address and pay.
+export function BuyDialog({ listing, onClose, onChanged }) {
     const navigate = useNavigate();
     const stock = listing.stockQuantity;
     const soldOut = stock < 1;
@@ -341,14 +348,6 @@ function BuyDialog({ listing, onClose, onChanged }) {
     const [qtyText, setQtyText] = useState('1');
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
-    const [done, setDone] = useState(null);
-    const [paying, setPaying] = useState(false);
-    const [payError, setPayError] = useState('');
-    const [now, setNow] = useState(() => Date.now());
-
-    const busy = submitting || paying;
-    // Once an order exists, the dialog is left on purpose, not by an accidental click.
-    const locked = busy || Boolean(done);
 
     const quantity = Number(qtyText);
     const quantityValid =
@@ -359,29 +358,13 @@ function BuyDialog({ listing, onClose, onChanged }) {
         quantity <= stock;
     const totalCents = quantityValid ? toCents(listing.unitPrice) * quantity : 0;
 
-    // Countdown for the reservation.
-    useEffect(() => {
-        if (!done) return undefined;
-        const timer = setInterval(() => setNow(Date.now()), 1000);
-        return () => clearInterval(timer);
-    }, [done]);
-
     useEffect(() => {
         const onKey = (event) => {
-            if (event.key === 'Escape' && !locked) onClose();
+            if (event.key === 'Escape' && !submitting) onClose();
         };
         document.addEventListener('keydown', onKey);
         return () => document.removeEventListener('keydown', onKey);
-    }, [onClose, locked]);
-
-    const deadlineMs = done ? auctionDate(done.deadline).getTime() : NaN;
-    const hasDeadline = Number.isFinite(deadlineMs);
-    const remainingMs = hasDeadline ? deadlineMs - now : 0;
-    const expired = hasDeadline && remainingMs <= 0;
-    const countdown = hasDeadline && !expired
-        ? `${Math.floor(remainingMs / 60000)}:${String(Math.floor((remainingMs % 60000) / 1000)).padStart(2, '0')}`
-        : null;
-    const deadlineText = done ? formatTime(done.deadline) : null;
+    }, [onClose, submitting]);
 
     const step = (delta) => {
         const base = Number.isInteger(quantity) ? quantity : 1;
@@ -389,56 +372,20 @@ function BuyDialog({ listing, onClose, onChanged }) {
         setQtyText(String(next));
     };
 
-    // Opens the PayFast checkout for an order that has already been reserved.
-    const startPayment = async (orderId) => {
-        setPaying(true);
-        setPayError('');
-
-        try {
-            const response = await axiosInstance.post(
-                `/api/payments/initiate-order/${orderId}`
-            );
-            const target = typeof response.data === 'string' ? response.data.trim() : '';
-
-            if (!/^https:\/\//i.test(target)) {
-                throw new Error('Unexpected payment response');
-            }
-
-            window.location.assign(target);
-        } catch (err) {
-            setPayError(
-                err.response?.data?.message ||
-                'Payment could not be opened. Please try again.'
-            );
-            setPaying(false);
-        }
-    };
-
-    // Step 1 reserves the items and creates the order. Step 2 goes straight to PayFast.
     const handleConfirm = async (event) => {
         event.preventDefault();
-        if (busy || !quantityValid) return;
+        if (submitting || !quantityValid) return;
 
         setSubmitting(true);
         setError('');
 
-        let reserved;
-
         try {
-            const response = await axiosInstance.post(
+            await axiosInstance.post(
                 `/api/product-listings/${listing.id}/buy`,
                 { quantity }
             );
-
-            reserved = {
-                orderId: response.data.orderId,
-                quantity,
-                total: response.data.total,
-                deadline: response.data.paymentDeadline,
-            };
-
-            setDone(reserved);
             onChanged();
+            navigate('/buyer/orders');
         } catch (err) {
             setError(
                 err.response?.data?.message ||
@@ -446,17 +393,13 @@ function BuyDialog({ listing, onClose, onChanged }) {
             );
             onChanged(); // refresh the stock shown behind the dialog
             setSubmitting(false);
-            return;
         }
-
-        setSubmitting(false);
-        await startPayment(reserved.orderId);
     };
 
     return (
         <div
             className={styles.overlay}
-            onClick={() => { if (!locked) onClose(); }}
+            onClick={() => { if (!submitting) onClose(); }}
         >
             <div
                 className={styles.dialog}
@@ -465,221 +408,132 @@ function BuyDialog({ listing, onClose, onChanged }) {
                 aria-labelledby="buy-now-title"
                 onClick={event => event.stopPropagation()}
             >
-                {done ? (
-                    <div className={styles.centered}>
-                        <div className={styles.successIcon} aria-hidden="true">✓</div>
-                        <h2 id="buy-now-title" className={styles.dialogTitle}>
-                            Items reserved
-                        </h2>
+                <form onSubmit={handleConfirm}>
+                    <h2 id="buy-now-title" className={styles.dialogTitle}>Buy now</h2>
 
-                        <dl className={styles.summary}>
-                            <div className={styles.summaryRow}>
-                                <dt>Item</dt>
-                                <dd>{listing.title}</dd>
-                            </div>
-                            <div className={styles.summaryRow}>
-                                <dt>Quantity</dt>
-                                <dd>{done.quantity}</dd>
-                            </div>
-                            <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
-                                <dt>Total</dt>
-                                <dd>{rand(done.total)}</dd>
-                            </div>
-                            {deadlineText && !expired && (
-                                <div className={styles.summaryRow}>
-                                    <dt>Pay by</dt>
-                                    <dd>{deadlineText}</dd>
-                                </div>
-                            )}
-                            {countdown && (
-                                <div className={styles.summaryRow}>
-                                    <dt>Time left</dt>
-                                    <dd>{countdown}</dd>
-                                </div>
-                            )}
-                        </dl>
-
-                        {expired ? (
-                            <div className={styles.dialogError} role="alert">
-                                This reservation has expired. The items will be
-                                released shortly. You can place a new order.
-                            </div>
+                    <div className={styles.itemRow}>
+                        {listing.imageUrl ? (
+                            <img
+                                src={listing.imageUrl}
+                                alt={listing.title}
+                                className={styles.thumb}
+                            />
                         ) : (
-                            <p className={styles.notice}>
-                                Your items are reserved
-                                {deadlineText ? ` until ${deadlineText}` : ' for a short time'}.
-                                If the order is not paid by then, it is cancelled
-                                and the items are released.
+                            <div className={styles.thumbPlaceholder}>📦</div>
+                        )}
+                        <div>
+                            <p className={styles.itemTitle}>{listing.title}</p>
+                            <p className={styles.itemMeta}>
+                                {conditionLabel(listing.condition)} ·{' '}
+                                {soldOut ? 'Sold out' : `${stock} in stock`}
                             </p>
-                        )}
-
-                        {payError && (
-                            <div className={styles.dialogError} role="alert">
-                                {payError}
-                            </div>
-                        )}
-
-                        <div className={styles.dialogActions}>
-                            {expired ? (
-                                <button
-                                    type="button"
-                                    className={styles.primaryBtn}
-                                    onClick={onClose}
-                                >
-                                    Close
-                                </button>
-                            ) : (
-                                <>
-                                    <button
-                                        type="button"
-                                        className={styles.cancelBtn}
-                                        onClick={() => navigate('/buyer/orders')}
-                                        disabled={paying}
-                                    >
-                                        Pay later in Orders
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className={styles.primaryBtn}
-                                        onClick={() => startPayment(done.orderId)}
-                                        disabled={paying}
-                                    >
-                                        {paying
-                                            ? 'Opening PayFast...'
-                                            : `Pay now · ${rand(done.total)}`}
-                                    </button>
-                                </>
-                            )}
                         </div>
                     </div>
-                ) : (
-                    <form onSubmit={handleConfirm}>
-                        <h2 id="buy-now-title" className={styles.dialogTitle}>Buy now</h2>
 
-                        <div className={styles.itemRow}>
-                            {listing.imageUrl ? (
-                                <img
-                                    src={listing.imageUrl}
-                                    alt={listing.title}
-                                    className={styles.thumb}
+                    {soldOut ? (
+                        <div className={styles.dialogError} role="alert">
+                            This item has just sold out.
+                        </div>
+                    ) : (
+                        <div className={styles.qtyBlock}>
+                            <label htmlFor="buy-now-qty" className={styles.qtyLabel}>
+                                Quantity
+                            </label>
+                            <div className={styles.qtyRow}>
+                                <button
+                                    type="button"
+                                    className={styles.qtyBtn}
+                                    aria-label="Decrease quantity"
+                                    onClick={() => step(-1)}
+                                    disabled={submitting || !(quantity > 1)}
+                                >
+                                    −
+                                </button>
+                                <input
+                                    id="buy-now-qty"
+                                    className={styles.qtyInput}
+                                    type="number"
+                                    inputMode="numeric"
+                                    min="1"
+                                    max={stock}
+                                    step="1"
+                                    value={qtyText}
+                                    onChange={event => setQtyText(event.target.value)}
+                                    disabled={submitting}
+                                    autoFocus
                                 />
-                            ) : (
-                                <div className={styles.thumbPlaceholder}>📦</div>
-                            )}
-                            <div>
-                                <p className={styles.itemTitle}>{listing.title}</p>
-                                <p className={styles.itemMeta}>
-                                    {conditionLabel(listing.condition)} ·{' '}
-                                    {soldOut ? 'Sold out' : `${stock} in stock`}
+                                <button
+                                    type="button"
+                                    className={styles.qtyBtn}
+                                    aria-label="Increase quantity"
+                                    onClick={() => step(1)}
+                                    disabled={submitting || !(quantity < stock)}
+                                >
+                                    +
+                                </button>
+                            </div>
+                            {!quantityValid && (
+                                <p className={styles.qtyError}>
+                                    Enter a whole number from 1 to {stock}.
                                 </p>
-                            </div>
+                            )}
                         </div>
+                    )}
 
-                        {soldOut ? (
-                            <div className={styles.dialogError} role="alert">
-                                This item has just sold out.
-                            </div>
-                        ) : (
-                            <div className={styles.qtyBlock}>
-                                <label htmlFor="buy-now-qty" className={styles.qtyLabel}>
-                                    Quantity
-                                </label>
-                                <div className={styles.qtyRow}>
-                                    <button
-                                        type="button"
-                                        className={styles.qtyBtn}
-                                        aria-label="Decrease quantity"
-                                        onClick={() => step(-1)}
-                                        disabled={busy || !(quantity > 1)}
-                                    >
-                                        −
-                                    </button>
-                                    <input
-                                        id="buy-now-qty"
-                                        className={styles.qtyInput}
-                                        type="number"
-                                        inputMode="numeric"
-                                        min="1"
-                                        max={stock}
-                                        step="1"
-                                        value={qtyText}
-                                        onChange={event => setQtyText(event.target.value)}
-                                        disabled={busy}
-                                        autoFocus
-                                    />
-                                    <button
-                                        type="button"
-                                        className={styles.qtyBtn}
-                                        aria-label="Increase quantity"
-                                        onClick={() => step(1)}
-                                        disabled={busy || !(quantity < stock)}
-                                    >
-                                        +
-                                    </button>
-                                </div>
-                                {!quantityValid && (
-                                    <p className={styles.qtyError}>
-                                        Enter a whole number from 1 to {stock}.
-                                    </p>
-                                )}
-                            </div>
-                        )}
-
-                        <dl className={styles.summary}>
-                            <div className={styles.summaryRow}>
-                                <dt>Price per unit</dt>
-                                <dd>{rand(listing.unitPrice)}</dd>
-                            </div>
-                            <div className={styles.summaryRow}>
-                                <dt>Quantity</dt>
-                                <dd>{quantityValid ? quantity : '–'}</dd>
-                            </div>
-                            <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
-                                <dt>Total</dt>
-                                <dd>{quantityValid ? rand(totalCents / 100) : '–'}</dd>
-                            </div>
-                        </dl>
-
-                        <p className={styles.hint}>
-                            Delivery is not included in this total. This testing
-                            version does not calculate a delivery charge.
-                        </p>
-
-                        <p className={styles.notice}>
-                            Continuing reserves the items for you for a limited
-                            time while you pay. If the order is not paid in time,
-                            it is cancelled and the items are released.
-                        </p>
-
-                        {error && (
-                            <div className={styles.dialogError} role="alert">
-                                {error}
-                            </div>
-                        )}
-
-                        <div className={styles.dialogActions}>
-                            <button
-                                type="button"
-                                className={styles.cancelBtn}
-                                onClick={onClose}
-                                disabled={busy}
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                type="submit"
-                                className={styles.primaryBtn}
-                                disabled={busy || !quantityValid}
-                            >
-                                {submitting
-                                    ? 'Reserving your items...'
-                                    : quantityValid
-                                        ? `Continue to payment · ${rand(totalCents / 100)}`
-                                        : 'Continue to payment'}
-                            </button>
+                    <dl className={styles.summary}>
+                        <div className={styles.summaryRow}>
+                            <dt>Price per unit</dt>
+                            <dd>{rand(listing.unitPrice)}</dd>
                         </div>
-                    </form>
-                )}
+                        <div className={styles.summaryRow}>
+                            <dt>Quantity</dt>
+                            <dd>{quantityValid ? quantity : '–'}</dd>
+                        </div>
+                        <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
+                            <dt>Items total</dt>
+                            <dd>{quantityValid ? rand(totalCents / 100) : '–'}</dd>
+                        </div>
+                    </dl>
+
+                    <p className={styles.hint}>
+                        Delivery is added on the next step, once you choose an address.
+                    </p>
+
+                    <p className={styles.notice}>
+                        Continuing reserves the items for you for a limited
+                        time. Choose your delivery address and pay from your Orders
+                        page. If the order is not paid in time, it is cancelled
+                        and the items are released.
+                    </p>
+
+                    {error && (
+                        <div className={styles.dialogError} role="alert">
+                            {error}
+                        </div>
+                    )}
+
+                    <div className={styles.dialogActions}>
+                        <button
+                            type="button"
+                            className={styles.cancelBtn}
+                            onClick={onClose}
+                            disabled={submitting}
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            className={styles.primaryBtn}
+                            disabled={submitting || !quantityValid}
+                        >
+                            {submitting
+                                ? 'Reserving your items...'
+                                : quantityValid
+                                    ? `Reserve and continue · ${rand(totalCents / 100)}`
+                                    : 'Reserve and continue'}
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     );

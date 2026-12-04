@@ -1,7 +1,7 @@
 import RunnerUpOffers from '../../components/RunnerUpOffers';
 import { applyBid, latestPayment, auctionDate, useAuctionSync, auctionState, canPayForAuction } from '../../utils/auctionLifecycle';
 import { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { getAllPages } from '../../api/transactions';
 import { useAuth } from '../../context/AuthContext';
@@ -210,7 +210,14 @@ export default function BuyerHome() {
                                                         <div className={styles.auctionImgPlaceholder}>📦</div>
                                                     )}
                                                     <div className={styles.auctionInfo}>
-                                                        <p className={styles.auctionTitle}>{auction.title}</p>
+                                                        <p className={styles.auctionTitle}>
+                                                            <Link
+                                                                to={`/buyer/auction/${auction.id}`}
+                                                                style={{ color: 'inherit', textDecoration: 'none' }}
+                                                            >
+                                                                {auction.title}
+                                                            </Link>
+                                                        </p>
                                                         <p className={styles.auctionMeta}>
                                                             {auction.bidsCount || 0} bids
                                                             {auction.extended && <span className={styles.extendedBadge}> · Extended</span>}
@@ -309,7 +316,7 @@ export default function BuyerHome() {
                                 <div className={styles.section}>
                                     <div className={styles.sectionHead}>
                                         <h2 className={styles.sectionTitle}>Recommended for You</h2>
-                                        <button className={styles.viewAll}>View all →</button>
+                                        <button className={styles.viewAll} onClick={() => navigate('/buyer/browse')}>View all →</button>
                                     </div>
                                     {auctions.length === 0 ? (
                                         <p className={styles.empty}>No recommendations yet.</p>
@@ -318,15 +325,29 @@ export default function BuyerHome() {
                                             {auctions.filter(a => auctionState(a, clock) !== 'Closed').slice(0, 4).map(auction => {
                                                 const timer = timers[auction.id];
                                                 return (
-                                                    <div key={'rec-' + auction.id} className={styles.card}>
+                                                    <div
+                                                        key={'rec-' + auction.id}
+                                                        className={styles.card}
+                                                        onClick={() => navigate(`/buyer/auction/${auction.id}`)}
+                                                    >
                                                         {auction.imageUrl ? (
                                                             <img src={auction.imageUrl} alt={auction.title} className={styles.cardImg} />
                                                         ) : (
                                                             <div className={styles.cardImgPlaceholder}>📦</div>
                                                         )}
-                                                        <button className={styles.wishlistBtn}>❤️</button>
                                                         <div className={styles.cardBody}>
-                                                            <p className={styles.cardTitle}>{auction.title}</p>
+                                                            <p className={styles.cardTitle}>
+                                                                <Link
+                                                                    to={`/buyer/auction/${auction.id}`}
+                                                                    style={{ color: 'inherit', textDecoration: 'none' }}
+                                                                    onClick={e => e.stopPropagation()}
+                                                                >
+                                                                    {auction.title}
+                                                                </Link>
+                                                            </p>
+                                                            {auction.sellerName && (
+                                                                <p className={styles.cardMeta}>by {auction.sellerName}</p>
+                                                            )}
                                                             <p className={styles.cardPrice}>R{auction.currentPrice?.toLocaleString()}</p>
                                                             <p className={styles.cardMeta}>
                                                                 {timer?.state === 'live' && `⏱ ${timer.label}`}
@@ -345,32 +366,17 @@ export default function BuyerHome() {
                             {/* Right panel — desktop only */}
                             <div className={styles.gridRight}>
 
-                                {/* Ready to find something */}
-                                <div className={styles.rightCard}>
-                                    <div className={styles.rightCardIcon}>🛒</div>
-                                    <h3 className={styles.rightCardTitle}>Ready to find something?</h3>
-                                    <p className={styles.rightCardSub}>Explore thousands of items from local sellers, small businesses and informal traders.</p>
-                                    <button
-                                        className={styles.rightCardBtn}
-                                        onClick={() => navigate('/buyer/browse')}
-                                    >
-                                        Browse Auctions →
-                                    </button>
-                                </div>
-
                                 {/* Safe. Local. Reliable. */}
                                 <div className={`${styles.rightCard} ${styles.rightCardDark}`}>
                                     <span className={styles.rightCardBigIcon}>🛵</span>
                                     <h3 className={styles.rightCardTitleLight}>Safe. Local. Reliable.</h3>
                                     <p className={styles.rightCardSubLight}>Get your items delivered by verified ConnSB drivers across South Africa.</p>
-                                    <button className={styles.rightCardBtnOutline}>Learn More →</button>
                                 </div>
 
                                 {/* Recent Activity */}
                                 <div className={styles.rightCard}>
                                     <div className={styles.sectionHead}>
                                         <h3 className={styles.rightCardTitle}>Recent Activity</h3>
-                                        <button className={styles.viewAll}>View all →</button>
                                     </div>
                                     {recentActivity.length === 0 ? (
                                         <p className={styles.empty}>No recent activity.</p>
@@ -389,16 +395,6 @@ export default function BuyerHome() {
                                 </div>
 
                             </div>
-                        </div>
-
-                        {/* Support local banner */}
-                        <div className={styles.banner}>
-                            <div className={styles.bannerText}>
-                                <h2 className={styles.bannerTitle}>Support local.<br/>Shop smarter.</h2>
-                                <p className={styles.bannerSub}>From everyday essentials to rare finds — ConnSB connects you to real people in your community.</p>
-                                <button className={styles.bannerBtn}>Browse Now →</button>
-                            </div>
-                            <div className={styles.bannerBadge}>Stronger<br/>Together</div>
                         </div>
 
                     </div>

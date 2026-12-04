@@ -58,6 +58,17 @@ export default function BuyerBrowse() {
     // WebSocket for live price updates
     const clock = useAuctionSync(fetchData, true, bid => { setAuctions(prev => applyBid(prev, bid)); });
 
+    // Hearts start filled for items that are already saved.
+    useEffect(() => {
+        axiosInstance.get('/api/watchlist')
+            .then(res => {
+                const saved = {};
+                (Array.isArray(res.data) ? res.data : []).forEach(a => { saved[a.id] = true; });
+                setWatchlisted(saved);
+            })
+            .catch(err => console.error('Failed to load watchlist', err));
+    }, []);
+
     // Apply filters and sort
     useEffect(() => {
         let result = auctions.filter(a => auctionState(a, clock) !== 'Closed');

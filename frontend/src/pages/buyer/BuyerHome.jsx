@@ -21,6 +21,7 @@ export default function BuyerHome() {
     const [payments, setPayments] = useState([]);
     // eslint-disable-next-line no-unused-vars
     const [myLosses, setMyLosses] = useState([]);
+    const [watchlistCount, setWatchlistCount] = useState(0);
     const [selectedAuction, setSelectedAuction] = useState(null);
     const [loading, setLoading] = useState(true);
     const [offers, setOffers] = useState([]);
@@ -31,13 +32,14 @@ export default function BuyerHome() {
     const fetchData = useCallback(async () => {
         const offerRequest = axiosInstance.get('/api/auctions/offers').then(r => setOffers(r.data)).catch(e => console.error('Offers unavailable', e));
         try {
-            const [auctionsRes, winsRes, deliveriesRes, paymentsRes, lossesRes, activeBidsRes] = await Promise.allSettled([
+            const [auctionsRes, winsRes, deliveriesRes, paymentsRes, lossesRes, activeBidsRes, watchlistRes] = await Promise.allSettled([
                 axiosInstance.get('/api/auctions', { params: { activeOnly: true, size: 20 } }),
                 getAllPages('/api/auctions/my-wins'),
                 axiosInstance.get('/api/deliveries/my-purchases'),
                 axiosInstance.get('/api/payments/my-payments'),
                 getAllPages('/api/auctions/my-losses').catch(() => ({ data: [] })),
                 getAllPages('/api/auctions/my-active-bids'),
+                axiosInstance.get('/api/watchlist'),
             ]);
             const apply = (result, setter, transform = data => data) => {
                 if (result.status === 'fulfilled') setter(transform(result.value.data));
@@ -46,6 +48,7 @@ export default function BuyerHome() {
             apply(auctionsRes, setAuctions, data => data.filter(a => auctionState(a) !== 'Closed'));
             apply(winsRes, setMyWins); apply(deliveriesRes, setDeliveries); apply(paymentsRes, setPayments);
             apply(lossesRes, setMyLosses); apply(activeBidsRes, setMyActiveBids);
+            apply(watchlistRes, setWatchlistCount, data => (Array.isArray(data) ? data.length : 0));
             const won = winsRes.status === 'fulfilled' ? winsRes.value.data : [];
             const jobs = deliveriesRes.status === 'fulfilled' ? deliveriesRes.value.data : [];
             setRecentActivity([
@@ -174,7 +177,7 @@ export default function BuyerHome() {
                                 { icon: '⚡', value: myActiveBids.filter(a => auctionState(a, clock) !== 'Closed').length, label: 'Active Bids', link: '/buyer/bids' },
                                 { icon: '🏆', value: myWins.length, label: 'Won Auctions', link: '/buyer/orders' },
                                 { icon: '📦', value: pendingDeliveries, label: 'Orders', link: '/buyer/orders' },
-                                { icon: '❤️', value: 0, label: 'Watchlist', link: '/buyer/watchlist' },
+                                { icon: '❤️', value: watchlistCount, label: 'Watchlist', link: '/buyer/watchlist' },
                             ].map(stat => (
                                 <div key={stat.label} className={styles.statCard} onClick={() => navigate(stat.link)}>
                                     <span className={styles.statIcon}>{stat.icon}</span>

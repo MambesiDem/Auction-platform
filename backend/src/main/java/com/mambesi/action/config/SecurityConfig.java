@@ -91,6 +91,11 @@ public class SecurityConfig {
                                 "/api/product-listings").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/product-listings/*").permitAll()
+
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/public/sellers",
+                                "/api/public/sellers/*").permitAll()
+
                         .requestMatchers(HttpMethod.POST,
                                 "/api/product-listings/*/buy").hasAuthority("BUYER")
 

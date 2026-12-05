@@ -11,6 +11,7 @@ const BROWSE = '/buyer/browse';
 const SHOP_LINKS = [
     { to: '/buyer/dashboard', icon: '🏠', label: 'Home' },
     { to: BROWSE, icon: '🔍', label: 'Browse' },
+    { to: '/buyer/stores', icon: '🔍', label: 'Stores' },
     { to: '/buyer/bids', icon: '⚡', label: 'My Bids' },
     { to: '/buyer/watchlist', icon: '❤️', label: 'Watchlist' },
     { to: '/buyer/orders', icon: '📦', label: 'Orders' },

@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -17,6 +18,8 @@ import java.util.UUID;
  */
 @Service
 public class PublicSellerService {
+
+    private static final int MAX_PAGE_SIZE = 50;
 
     @PersistenceContext
     private EntityManager em;
@@ -29,6 +32,9 @@ public class PublicSellerService {
                        LocalDateTime memberSince,
                        long liveAuctions,
                        long liveListings) {}
+
+    /** One page of the Stores directory. */
+    public record Directory(List<Card> items, int page, int size, long total, boolean hasMore) {}
 
     @Transactional(readOnly = true)
     public Card bySlug(String slug) {
@@ -44,8 +50,45 @@ public class PublicSellerService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Seller not found");
         }
 
-        SellerProfile p = found.get(0);
+        return card(found.get(0));
+    }
 
+    /**
+     * Active stores only, sorted by name. The optional text matches part of the store name.
+     * The item counts cost two small queries per store; batch them if pages ever get large.
+     */
+    @Transactional(readOnly = true)
+    public Directory search(String q, int page, int size) {
+        int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        int safePage = Math.max(page, 0);
+        String cleaned = q == null ? "" : q.replaceAll("[%_\\\\]", "").trim().toLowerCase();
+        String pattern = "%" + cleaned + "%";
+
+        long total = em.createQuery(
+                        "select count(p) from SellerProfile p "
+                                + "where p.status = :status and lower(p.displayName) like :pattern",
+                        Long.class)
+                .setParameter("status", SellerProfile.Status.ACTIVE)
+                .setParameter("pattern", pattern)
+                .getSingleResult();
+
+        List<SellerProfile> rows = em.createQuery(
+                        "select p from SellerProfile p "
+                                + "where p.status = :status and lower(p.displayName) like :pattern "
+                                + "order by lower(p.displayName), p.id",
+                        SellerProfile.class)
+                .setParameter("status", SellerProfile.Status.ACTIVE)
+                .setParameter("pattern", pattern)
+                .setFirstResult(safePage * safeSize)
+                .setMaxResults(safeSize)
+                .getResultList();
+
+        List<Card> items = rows.stream().map(this::card).toList();
+        boolean hasMore = (long) (safePage + 1) * safeSize < total;
+        return new Directory(items, safePage, safeSize, total, hasMore);
+    }
+
+    private Card card(SellerProfile p) {
         long auctions = em.createQuery(
                         "select count(a) from AuctionItem a "
                                 + "where a.sellerProfile.id = :id and a.isActive = true and a.endTime > :now",

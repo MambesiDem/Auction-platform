@@ -32,6 +32,7 @@ import DriverEarnings from './pages/driver/DriverEarnings';
 import SellerProfilePage from './pages/seller/SellerProfilePage';
 import BuyerAddresses from './pages/buyer/BuyerAddresses';
 import StartSelling from './pages/buyer/StartSelling';
+import StoresDirectory from './pages/buyer/StoresDirectory';
 
 // Buyers and sellers can both use the shop.
 const SHOPPERS = ['BUYER', 'SELLER'];
@@ -90,6 +91,12 @@ export default function App() {
                         <Route path="/buyer/seller/:slug" element={
                             <ProtectedRoute allowedRoles={SHOPPERS}>
                                 <SellerPublicPage />
+                            </ProtectedRoute>
+                        } />
+
+                        <Route path="/buyer/stores" element={
+                            <ProtectedRoute allowedRoles={SHOPPERS}>
+                                <StoresDirectory />
                             </ProtectedRoute>
                         } />
 

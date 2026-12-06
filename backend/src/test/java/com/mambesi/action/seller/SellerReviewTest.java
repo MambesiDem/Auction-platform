@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
 
 import java.util.UUID;
 
@@ -134,5 +135,19 @@ class SellerReviewTest {
 
         assertThrows(IllegalArgumentException.class, () -> reviews.create(order.getId(), buyer, 0, null));
         assertThrows(IllegalArgumentException.class, () -> reviews.create(order.getId(), buyer, 6, null));
+    }
+
+    @Test
+    void reviewedOrderIdsListsOnlyThisBuyersReviews() {
+        User buyer = user(Role.BUYER);
+        User other = user(Role.BUYER);
+        SellerProfile profile = store();
+        Order mine = order(buyer, user(Role.SELLER), profile, OrderStatus.DELIVERED);
+        Order theirs = order(other, user(Role.SELLER), profile, OrderStatus.DELIVERED);
+
+        reviews.create(mine.getId(), buyer, 5, null);
+        reviews.create(theirs.getId(), other, 3, null);
+
+        assertEquals(List.of(mine.getId()), reviews.reviewedOrderIds(buyer));
     }
 }

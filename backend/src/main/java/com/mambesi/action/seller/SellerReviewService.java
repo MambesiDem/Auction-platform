@@ -106,6 +106,11 @@ public class SellerReviewService {
         return new ReviewPage(items, safePage, safeSize, result.getTotalElements(), result.hasNext());
     }
 
+    @Transactional(readOnly = true)
+    public List<UUID> reviewedOrderIds(User buyer) {
+        return reviews.findReviewedOrderIds(buyer.getId());
+    }
+
     private ReviewView view(SellerReview r) {
         return new ReviewView(r.getId(), r.getRating(), r.getComment(),
                 displayName(r.getBuyer().getFullName()), r.getCreatedAt());

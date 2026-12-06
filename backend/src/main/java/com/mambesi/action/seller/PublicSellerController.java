@@ -11,9 +11,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class PublicSellerController {
 
     private final PublicSellerService service;
+    private final SellerReviewService reviews;
 
-    public PublicSellerController(PublicSellerService service) {
+    public PublicSellerController(PublicSellerService service, SellerReviewService reviews) {
         this.service = service;
+        this.reviews = reviews;
     }
 
     /** The Stores directory: GET /api/public/sellers?q=&page=&size= */
@@ -28,5 +30,14 @@ public class PublicSellerController {
     @GetMapping("/{slug}")
     public PublicSellerService.Card card(@PathVariable String slug) {
         return service.bySlug(slug);
+    }
+
+    /** A store's reviews, newest first. */
+    @GetMapping("/{slug}/reviews")
+    public SellerReviewService.ReviewPage reviews(
+            @PathVariable String slug,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return reviews.list(slug, page, size);
     }
 }

@@ -31,7 +31,9 @@ public class PublicSellerService {
                        boolean verified,
                        LocalDateTime memberSince,
                        long liveAuctions,
-                       long liveListings) {}
+                       long liveListings,
+                       Double averageRating,
+                       long reviewCount) {}
 
     /** One page of the Stores directory. */
     public record Directory(List<Card> items, int page, int size, long total, boolean hasMore) {}
@@ -55,7 +57,7 @@ public class PublicSellerService {
 
     /**
      * Active stores only, sorted by name. The optional text matches part of the store name.
-     * The item counts cost two small queries per store; batch them if pages ever get large.
+     * The counts cost three small queries per store; batch them if pages ever get large.
      */
     @Transactional(readOnly = true)
     public Directory search(String q, int page, int size) {
@@ -105,7 +107,17 @@ public class PublicSellerService {
                 .setParameter("status", ProductListing.Status.PUBLISHED)
                 .getSingleResult();
 
+        Object[] stats = em.createQuery(
+                        "select count(r), avg(r.rating) from SellerReview r where r.sellerProfile.id = :id",
+                        Object[].class)
+                .setParameter("id", p.getId())
+                .getSingleResult();
+
+        long reviewCount = stats[0] == null ? 0L : ((Number) stats[0]).longValue();
+        Double average = stats[1] == null ? null : Math.round(((Number) stats[1]).doubleValue() * 10) / 10.0;
+
         return new Card(p.getId(), p.getSlug(), p.getDisplayName(), p.getSellerType().name(),
-                p.getVerificationLevel() > 0, p.getCreatedAt(), auctions, listings);
+                p.getVerificationLevel() > 0, p.getCreatedAt(), auctions, listings,
+                average, reviewCount);
     }
 }

@@ -106,6 +106,11 @@ export default function StoresDirectory() {
                                     {TYPE_LABELS[store.sellerType] || 'Seller'}
                                     {store.memberSince && ` · since ${new Date(store.memberSince).getFullYear()}`}
                                 </p>
+                                <p className={styles.rating}>
+                                    {store.reviewCount > 0
+                                        ? `★ ${store.averageRating.toFixed(1)} (${plural(store.reviewCount, 'review')})`
+                                        : 'No reviews yet'}
+                                </p>
                                 <p className={styles.counts}>
                                     {plural(store.liveAuctions, 'live auction')} · {plural(store.liveListings, 'item')} to buy now
                                 </p>

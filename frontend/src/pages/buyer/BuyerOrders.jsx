@@ -10,6 +10,7 @@ import Sidebar from '../../components/Sidebar';
 import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import OrderDelivery from '../../components/OrderDelivery';
+import ReviewDialog from '../../components/ReviewDialog';
 import styles from './BuyerOrders.module.css';
 import extras from './BuyerOrdersExtras.module.css';
 
@@ -70,6 +71,9 @@ export default function BuyerOrders() {
     const [payingId, setPayingId] = useState(null);
     // Delivery price per order. An order is only ready to pay once its price is known.
     const [quotes, setQuotes] = useState({});
+    // Orders this buyer has already reviewed, and the order whose review dialog is open.
+    const [reviewedIds, setReviewedIds] = useState([]);
+    const [reviewing, setReviewing] = useState(null);
 
     const handleQuote = useCallback((orderId, quote) => {
         setQuotes(current => ({ ...current, [orderId]: quote }));
@@ -78,11 +82,13 @@ export default function BuyerOrders() {
     const fetchData = useCallback(async () => {
         const offerRequest = axiosInstance.get('/api/auctions/offers').then(r => setOffers(r.data)).catch(e => console.error('Offers unavailable', e));
         try {
-            const [winsRes, paymentsRes, deliveriesRes, orderRecordsRes] = await Promise.all([
+            const [winsRes, paymentsRes, deliveriesRes, orderRecordsRes, reviewedRes] = await Promise.all([
                 getAllPages('/api/auctions/my-wins'),
                 axiosInstance.get('/api/payments/my-payments'),
                 axiosInstance.get('/api/deliveries/my-purchases'),
                 axiosInstance.get('/api/orders/purchases'),
+                // A failed review lookup must not hide the orders.
+                axiosInstance.get('/api/orders/reviewed').catch(() => ({ data: [] })),
             ]);
             setWins(orderRecordsRes.data.map(o => {
                 const current = winsRes.data.find(a => a.orderId === o.id);
@@ -105,6 +111,7 @@ export default function BuyerOrders() {
             }));
             setPayments(paymentsRes.data);
             setDeliveries(deliveriesRes.data);
+            setReviewedIds(Array.isArray(reviewedRes.data) ? reviewedRes.data : []);
         } catch (err) {
             console.error('Failed to fetch orders', err);
         } finally {
@@ -342,6 +349,9 @@ export default function BuyerOrders() {
                                 const paying = payingId === auction.orderId;
                                 const quoteReady = quotes[auction.orderId]?.available === true;
                                 const payBlocked = paying || !quoteReady;
+                                // Only a delivered order can be reviewed, and only once.
+                                const canReview = auction.orderStatus === 'DELIVERED';
+                                const reviewed = reviewedIds.includes(auction.orderId);
 
                                 return (
                                     <div key={auction.orderId} className={styles.orderCard}>
@@ -492,6 +502,25 @@ export default function BuyerOrders() {
 
                                         {hint && <p className={extras.nextStep}>{hint}</p>}
 
+                                        {/* Review the seller once the order is delivered */}
+                                        {canReview && (
+                                            <div className={styles.orderActions}>
+                                                {reviewed ? (
+                                                    <span className={extras.cancelNote}>
+                                                        ✓ Thanks, you reviewed this seller.
+                                                    </span>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        className={extras.secondaryBtn}
+                                                        onClick={() => setReviewing({ orderId: auction.orderId, title: auction.title })}
+                                                    >
+                                                        ★ Leave a review
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
+
                                         {/* Actions */}
                                         {canCancel && (
                                             <div className={styles.orderActions}>
@@ -521,6 +550,19 @@ export default function BuyerOrders() {
             </div>
 
             <BottomNav role={user?.role} />
+
+            {reviewing && (
+                <ReviewDialog
+                    orderId={reviewing.orderId}
+                    title={reviewing.title}
+                    onClose={() => setReviewing(null)}
+                    onDone={() => {
+                        setReviewedIds(current => [...current, reviewing.orderId]);
+                        setReviewing(null);
+                        setNotice({ type: 'success', text: 'Thanks for your review.' });
+                    }}
+                />
+            )}
         </div>
     );
 }

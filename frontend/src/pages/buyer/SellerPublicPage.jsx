@@ -4,6 +4,7 @@ import axiosInstance from '../../api/axiosInstance';
 import { getAllPages } from '../../api/transactions';
 import { auctionState } from '../../utils/auctionLifecycle';
 import ItemShell from './ItemShell';
+import SellerReviews from './SellerReviews';
 import styles from './ItemPages.module.css';
 import browse from './BuyerBrowse.module.css';
 
@@ -118,6 +119,16 @@ export default function SellerPublicPage() {
                     </p>
                     <div className={styles.profileStats}>
                         <div>
+                            <p className={styles.statValue}>
+                                {card.reviewCount > 0 ? `★ ${card.averageRating.toFixed(1)}` : '—'}
+                            </p>
+                            <p className={styles.statLabel}>
+                                {card.reviewCount > 0
+                                    ? `${card.reviewCount} review${card.reviewCount === 1 ? '' : 's'}`
+                                    : 'No reviews yet'}
+                            </p>
+                        </div>
+                        <div>
                             <p className={styles.statValue}>{card.liveAuctions}</p>
                             <p className={styles.statLabel}>Live auctions</p>
                         </div>
@@ -204,6 +215,8 @@ export default function SellerPublicPage() {
                     ))}
                 </div>
             )}
+
+            <SellerReviews slug={slug} />
         </ItemShell>
     );
 }

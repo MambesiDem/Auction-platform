@@ -16,7 +16,9 @@ public class SellerProfileController {
 
     public record UpdateRequest(
             @NotBlank @Size(min = 2, max = 150) String displayName,
-            @NotBlank String sellerType
+            @NotBlank String sellerType,
+            @Size(max = 120) String tagline,
+            @Size(max = 1000) String about
     ) {}
 
     private final SellerProfileService service;
@@ -38,7 +40,9 @@ public class SellerProfileController {
                 (User) authentication.getPrincipal(),
                 id,
                 request.displayName(),
-                request.sellerType()
+                request.sellerType(),
+                request.tagline(),
+                request.about()
         );
     }
 }

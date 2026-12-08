@@ -8,6 +8,7 @@ import TopBar from '../../components/TopBar';
 import styles from './SellerProfilePage.module.css';
 import SellerLocations from '../../components/SellerLocations';
 
+import Icon from '../../components/Icon';
 const SELLER_TYPES = [
     {
         value: 'INDIVIDUAL',
@@ -43,12 +44,16 @@ const EDIT_ROLES = ['OWNER', 'ADMINISTRATOR'];
 function ProfileCard({ profile, onSaved, onNotice }) {
     const [displayName, setDisplayName] = useState(profile.displayName);
     const [sellerType, setSellerType] = useState(profile.sellerType);
+    const [tagline, setTagline] = useState(profile.tagline || '');
+    const [about, setAbout] = useState(profile.about || '');
     const [saving, setSaving] = useState(false);
 
     const canEdit = EDIT_ROLES.includes(profile.memberRole);
     const changed =
         displayName.trim() !== profile.displayName ||
-        sellerType !== profile.sellerType;
+        sellerType !== profile.sellerType ||
+        tagline.trim() !== (profile.tagline || '') ||
+        about.trim() !== (profile.about || '');
     const nameValid = displayName.trim().length >= 2;
 
     const handleSave = async (event) => {
@@ -60,7 +65,7 @@ function ProfileCard({ profile, onSaved, onNotice }) {
         try {
             const response = await axiosInstance.put(
                 `/api/seller-profiles/${profile.id}`,
-                { displayName: displayName.trim(), sellerType }
+                { displayName: displayName.trim(), sellerType, tagline: tagline.trim(), about: about.trim() }
             );
 
             onSaved(response.data);
@@ -141,6 +146,64 @@ function ProfileCard({ profile, onSaved, onNotice }) {
                         </label>
                     ))}
                 </div>
+            </div>
+
+            <div className={styles.field}>
+                <label className={styles.label} htmlFor={`tagline-${profile.id}`}>
+                    Tagline
+                </label>
+                <input
+                    id={`tagline-${profile.id}`}
+                    className={styles.input}
+                    value={tagline}
+                    onChange={event => setTagline(event.target.value)}
+                    maxLength={120}
+                    placeholder="One line about what you sell"
+                    disabled={!canEdit || saving}
+                />
+            </div>
+
+            <div className={styles.field}>
+                <label className={styles.label} htmlFor={`about-${profile.id}`}>
+                    About your store
+                </label>
+                <textarea
+                    id={`about-${profile.id}`}
+                    className={`${styles.input} ${styles.textarea}`}
+                    value={about}
+                    onChange={event => setAbout(event.target.value)}
+                    maxLength={1000}
+                    rows={5}
+                    placeholder="Tell buyers who you are, what you sell and how you work"
+                    disabled={!canEdit || saving}
+                />
+                <span className={styles.counter}>{about.length} / 1000</span>
+            </div>
+
+            <div className={styles.field}>
+                <span className={styles.label}>Preview</span>
+                <div className={styles.preview}>
+                    <div className={styles.previewAvatar} aria-hidden="true">
+                        {(displayName.trim()[0] || 'S').toUpperCase()}
+                    </div>
+                    <div className={styles.previewBody}>
+                        <p className={styles.previewName}>{displayName.trim() || 'Your store name'}</p>
+                        <p className={styles.previewType}>{TYPE_LABELS[sellerType] || 'Seller'}</p>
+                        {tagline.trim() && <p className={styles.previewTagline}>{tagline.trim()}</p>}
+                        {about.trim() && <p className={styles.previewAbout}>{about.trim()}</p>}
+                    </div>
+                </div>
+                <Link
+                    className={styles.viewLink}
+                    to={`/seller/${profile.slug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                >
+                    <Icon name="eye" size={14} /> View your public page
+                </Link>
+                <span className={styles.note}>
+                    The preview shows unsaved changes. The public page shows what you last saved.
+                </span>
             </div>
 
             <div className={styles.field}>
@@ -226,7 +289,7 @@ export default function SellerProfilePage() {
                                 aria-label="Dismiss message"
                                 onClick={() => setNotice(null)}
                             >
-                                ✕
+                                <Icon name="close" size={14} />
                             </button>
                         </div>
                     )}
@@ -282,7 +345,6 @@ export default function SellerProfilePage() {
                             <li>Identity and business verification, with badges buyers can see</li>
                             <li>A map to pick each location's position, so buyers and drivers can find you</li>
                             <li>Team members, so staff can manage listings and orders</li>
-                            <li>Ratings and reviews from buyers</li>
                         </ul>
                     </div>
 

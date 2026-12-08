@@ -10,6 +10,7 @@ import TopBar from '../../components/TopBar';
 import styles from './SellerListings.module.css';
 import { Link } from 'react-router-dom';
 
+import Icon from '../../components/Icon';
 const EMPTY_FORM = {
     title: '',
     description: '',
@@ -224,7 +225,7 @@ export default function SellerListings() {
                                 setFormSuccess('');
                             }}
                         >
-                            {showForm ? '✕ Cancel' : '+ New Auction'}
+                            {showForm ? 'Cancel' : '+ New Auction'}
                         </button>
                     </div>
 
@@ -398,7 +399,7 @@ export default function SellerListings() {
                     {/* Listings */}
                     {filtered.length === 0 ? (
                         <div className={styles.emptyState}>
-                            <div className={styles.emptyIcon}>🏷️</div>
+                            <div className={styles.emptyIcon}><Icon name="tag" size={30} /></div>
                             <h3 className={styles.emptyTitle}>No listings here</h3>
                             <p className={styles.emptySub}>
                                 {activeTab === 'All'
@@ -442,7 +443,7 @@ export default function SellerListings() {
                                                 />
                                             ) : (
                                                 <div className={styles.listingImagePlaceholder}>
-                                                    🏷️
+                                                    <Icon name="tag" size={30} />
                                                 </div>
                                             )}
                                             <span className={`${styles.listingStatus} ${
@@ -515,14 +516,14 @@ export default function SellerListings() {
                                                         ? 'Waiting for buyer payment'
                                                         : 'Create delivery'}
                                                 >
-                                                    {paymentReady ? '🚚 Create delivery' : '⏳ Awaiting payment'}
+                                                    {paymentReady ? 'Create delivery' : 'Awaiting payment'}
                                                 </button>
                                             )}
 
                                             {/* Delivery exists */}
                                             {!auction.active && deliveryExistsFor(auction.id) && (
                                                 <span className={styles.deliveryCreated}>
-                                                    ✅ Delivery created
+                                                    Delivery created
                                                 </span>
                                             )}
 
@@ -532,7 +533,7 @@ export default function SellerListings() {
                                                     className={styles.actionBtn}
                                                     onClick={() => handleReopen(auction.id)}
                                                 >
-                                                    🔄 Reopen
+                                                    Reopen
                                                 </button>
                                             )}
 
@@ -543,7 +544,7 @@ export default function SellerListings() {
                                                     onClick={() => handleDelete(auction.id)}
                                                     disabled={deletingId === auction.id}
                                                 >
-                                                    {deletingId === auction.id ? '...' : '🗑 Delete'}
+                                                    {deletingId === auction.id ? '...' : 'Delete'}
                                                 </button>
                                             )}
                                         </div>

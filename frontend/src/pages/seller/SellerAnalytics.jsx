@@ -7,6 +7,7 @@ import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import styles from './SellerAnalytics.module.css';
 
+import Icon from '../../components/Icon';
 export default function SellerAnalytics() {
     const [auctions, setAuctions] = useState([]);
     const [payments, setPayments] = useState([]);
@@ -208,17 +209,17 @@ export default function SellerAnalytics() {
                                 </h2>
                                 <div className={styles.deliveryStats}>
                                     {[
-                                        { label: 'Total deliveries', value: deliveries.length, icon: '📦' },
-                                        { label: 'Delivered', value: deliveredCount, icon: '✅' },
-                                        { label: 'In progress', value: pendingDeliveries, icon: '🚚' },
+                                        { label: 'Total deliveries', value: deliveries.length, icon: 'package' },
+                                        { label: 'Delivered', value: deliveredCount, icon: 'check' },
+                                        { label: 'In progress', value: pendingDeliveries, icon: 'truck' },
                                         { label: 'Success rate',
                                           value: deliveries.length > 0
                                               ? `${Math.round((deliveredCount / deliveries.length) * 100)}%`
                                               : '—',
-                                          icon: '📊' },
+                                          icon: 'chart' },
                                     ].map(stat => (
                                         <div key={stat.label} className={styles.deliveryStat}>
-                                            <span className={styles.deliveryStatIcon}>{stat.icon}</span>
+                                            <span className={styles.deliveryStatIcon}><Icon name={stat.icon} size={20} /></span>
                                             <p className={styles.deliveryStatValue}>{stat.value}</p>
                                             <p className={styles.deliveryStatLabel}>{stat.label}</p>
                                         </div>
@@ -247,7 +248,7 @@ export default function SellerAnalytics() {
                                                     className={styles.topItemImg}
                                                 />
                                             ) : (
-                                                <div className={styles.topItemImgPlaceholder}>📦</div>
+                                                <div className={styles.topItemImgPlaceholder}><Icon name="package" size={30} /></div>
                                             )}
                                             <div className={styles.topItemInfo}>
                                                 <p className={styles.topItemTitle}>{auction.title}</p>

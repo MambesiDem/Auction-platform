@@ -24,6 +24,7 @@ export function AuthProvider({ children }) {
     };
 
     const logout = () => {
+        try { sessionStorage.removeItem('hasBranches'); } catch (e) { /* ignore */ }
         localStorage.clear();
         setUser(null);
     };

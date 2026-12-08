@@ -9,6 +9,7 @@ import AddressFields, {
 } from './AddressFields';
 import styles from './AddressUi.module.css';
 
+import Icon from './Icon';
 const MANAGE_ROLES = ['OWNER', 'ADMINISTRATOR', 'STORE_MANAGER'];
 const PHONE = /^\+?[0-9 ]{9,15}$/;
 
@@ -201,7 +202,7 @@ export default function SellerLocations({ profile }) {
                         aria-label="Dismiss message"
                         onClick={() => setNotice(null)}
                     >
-                        ✕
+                        <Icon name="close" size={14} />
                     </button>
                 </div>
             )}

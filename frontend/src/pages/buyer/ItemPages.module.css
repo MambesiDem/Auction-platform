@@ -359,3 +359,5 @@
         align-items: flex-start;
     }
 }
+.sellerTagline { margin: 6px 0 0; font-size: 15px; font-weight: 600; color: #1f2937; }
+.sellerAbout { margin: 0 0 24px; max-width: 720px; font-size: 14px; line-height: 1.6; color: #374151; white-space: pre-wrap; overflow-wrap: anywhere; }

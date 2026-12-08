@@ -350,7 +350,7 @@ export default function BuyerOrders() {
                                 const quoteReady = quotes[auction.orderId]?.available === true;
                                 const payBlocked = paying || !quoteReady;
                                 // Only a delivered order can be reviewed, and only once.
-                                const canReview = auction.orderStatus === 'DELIVERED';
+                                const canReview = ['DELIVERED', 'COMPLETED'].includes(auction.orderStatus);
                                 const reviewed = reviewedIds.includes(auction.orderId);
 
                                 return (

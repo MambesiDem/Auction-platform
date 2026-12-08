@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import axiosInstance from '../api/axiosInstance';
 import { formatAddress } from './AddressFields';
+import AddressQuickAdd from './AddressQuickAdd';
 import styles from './OrderDelivery.module.css';
 
 const rand = (value) =>
@@ -20,6 +20,7 @@ export default function OrderDelivery({ orderId, itemTotal, onQuote }) {
     const [addresses, setAddresses] = useState([]);
     const [addressesLoaded, setAddressesLoaded] = useState(false);
     const [editing, setEditing] = useState(false);
+    const [adding, setAdding] = useState(false);
     const [choice, setChoice] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -69,6 +70,28 @@ export default function OrderDelivery({ orderId, itemTotal, onQuote }) {
         }
     }, [addressesLoaded, choice, addresses]);
 
+    // Attach an address from the address book to this order and refresh the price.
+    const attach = async (userAddressId) => {
+        await axiosInstance.put(`/api/orders/${orderId}/dropoff-address`, { userAddressId });
+        setEditing(false);
+        setAdding(false);
+        await loadQuote();
+    };
+
+    // A new address was just saved: add it to the list and use it for this order.
+    const handleNewAddress = async (item) => {
+        setAddresses(current => [...current, item]);
+        setChoice(item.id);
+        setError('');
+
+        try {
+            await attach(item.id);
+        } catch (err) {
+            setAdding(false);
+            setError(err.response?.data?.message || 'Saved the address, but could not use it for this order. Pick it below.');
+        }
+    };
+
     const save = async () => {
         if (!choice || busy) return;
 
@@ -76,11 +99,7 @@ export default function OrderDelivery({ orderId, itemTotal, onQuote }) {
         setError('');
 
         try {
-            await axiosInstance.put(`/api/orders/${orderId}/dropoff-address`, {
-                userAddressId: choice,
-            });
-            setEditing(false);
-            await loadQuote();
+            await attach(choice);
         } catch (err) {
             setError(err.response?.data?.message || 'Could not save the address. Please try again.');
         } finally {
@@ -113,11 +132,21 @@ export default function OrderDelivery({ orderId, itemTotal, onQuote }) {
 
             {showPicker && (
                 <div className={styles.picker}>
-                    {addressesLoaded && addresses.length === 0 ? (
-                        <p className={styles.hint}>
-                            You have no saved address yet.{' '}
-                            <Link to="/buyer/addresses">Add one</Link>, then come back to pay.
-                        </p>
+                    {!addressesLoaded ? (
+                        <p className={styles.hint}>Loading your addresses...</p>
+                    ) : adding || addresses.length === 0 ? (
+                        <>
+                            {addresses.length === 0 && (
+                                <p className={styles.hint}>
+                                    Where should this be delivered? Add an address to see the delivery price.
+                                </p>
+                            )}
+                            <AddressQuickAdd
+                                idPrefix={`order-${orderId}`}
+                                onSaved={handleNewAddress}
+                                onCancel={addresses.length > 0 ? () => setAdding(false) : undefined}
+                            />
+                        </>
                     ) : (
                         <>
                             <label className={styles.pickLabel} htmlFor={`deliver-${orderId}`}>
@@ -145,6 +174,15 @@ export default function OrderDelivery({ orderId, itemTotal, onQuote }) {
                                     disabled={busy || !choice}
                                 >
                                     {busy ? 'Saving...' : 'Use this address'}
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className={styles.linkBtn}
+                                    onClick={() => { setAdding(true); setError(''); }}
+                                    disabled={busy}
+                                >
+                                    Add a new address
                                 </button>
 
                                 {editing && ready && (

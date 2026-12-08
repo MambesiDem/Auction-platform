@@ -50,7 +50,8 @@ public class SellerReviewService {
             throw new SecurityException("Only this order's buyer can review the seller.");
         }
 
-        if (order.getStatus() != OrderStatus.DELIVERED) {
+        // DELIVERED, and COMPLETED once the payout is recorded. A review is still welcome then.
+        if (order.getStatus() != OrderStatus.DELIVERED && order.getStatus() != OrderStatus.COMPLETED) {
             throw new IllegalArgumentException("You can review a seller once the order is delivered.");
         }
 

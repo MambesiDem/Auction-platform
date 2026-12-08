@@ -120,6 +120,14 @@ class SellerReviewTest {
     }
 
     @Test
+    void completedOrderCanStillBeReviewed() {
+        User buyer = user(Role.BUYER);
+        Order order = order(buyer, user(Role.SELLER), store(), OrderStatus.COMPLETED);
+
+        reviews.create(order.getId(), buyer, 5, "Arrived well");
+    }
+
+    @Test
     void sellerCannotReviewOwnStore() {
         User both = user(Role.SELLER);
         Order order = order(both, both, store(), OrderStatus.DELIVERED);

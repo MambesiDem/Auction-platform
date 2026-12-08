@@ -3,6 +3,7 @@ import { Suspense, lazy } from 'react';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import GuestRoute from './components/GuestRoute';
+import ShopRoute from './components/ShopRoute';
 import Register from './pages/Register';
 import Login from './pages/Login';
 import PaymentPage    from './pages/buyer/PaymentPage';
@@ -53,8 +54,8 @@ export default function App() {
                 }>
                     <Routes>
 
-                        {/* Root redirect */}
-                        <Route path="/" element={<Navigate to="/login" replace />} />
+                        {/* Visitors land on the storefront */}
+                        <Route path="/" element={<Navigate to="/buyer/browse" replace />} />
 
                         {/* Guest only — logged in users are redirected away */}
                         <Route path="/register" element={
@@ -72,32 +73,32 @@ export default function App() {
                         } />
 
                         <Route path="/buyer/browse" element={
-                            <ProtectedRoute allowedRoles={SHOPPERS}>
+                            <ShopRoute>
                                 <BuyerBrowse />
-                            </ProtectedRoute>
+                            </ShopRoute>
                         } />
 
                         {/* An auction item page, a Buy Now item page, and a seller's public profile */}
                         <Route path="/buyer/auction/:id" element={
-                            <ProtectedRoute allowedRoles={SHOPPERS}>
+                            <ShopRoute>
                                 <AuctionDetail />
-                            </ProtectedRoute>
+                            </ShopRoute>
                         } />
                         <Route path="/buyer/item/:id" element={
-                            <ProtectedRoute allowedRoles={SHOPPERS}>
+                            <ShopRoute>
                                 <BuyNowDetail />
-                            </ProtectedRoute>
+                            </ShopRoute>
                         } />
                         <Route path="/buyer/seller/:slug" element={
-                            <ProtectedRoute allowedRoles={SHOPPERS}>
+                            <ShopRoute>
                                 <SellerPublicPage />
-                            </ProtectedRoute>
+                            </ShopRoute>
                         } />
 
                         <Route path="/buyer/stores" element={
-                            <ProtectedRoute allowedRoles={SHOPPERS}>
+                            <ShopRoute>
                                 <StoresDirectory />
-                            </ProtectedRoute>
+                            </ShopRoute>
                         } />
 
                         <Route path="/buyer/bids" element={
@@ -259,8 +260,8 @@ export default function App() {
                             </ProtectedRoute>
                         } />
 
-                        {/* Catch all, send unknown routes to login */}
-                        <Route path="*" element={<Navigate to="/login" replace />} />
+                        {/* Catch all, send unknown routes to the storefront */}
+                        <Route path="*" element={<Navigate to="/" replace />} />
 
                     </Routes>
                 </Suspense>

@@ -3,6 +3,7 @@ import axiosInstance from '../../api/axiosInstance';
 import browse from './BuyerBrowse.module.css';
 import styles from './BuyNowListings.module.css';
 import { Link, useNavigate } from 'react-router-dom';
+import useLoginGate from '../../utils/useLoginGate';
 
 const PAGE_SIZE = 24;
 const LOW_STOCK = 5;
@@ -29,6 +30,7 @@ const pageCount = (data) => data?.totalPages ?? data?.page?.totalPages ?? 1;
 
 export default function BuyNowListings({ search }) {
     const navigate = useNavigate();
+    const requireLogin = useLoginGate();
     const [listings, setListings] = useState([]);
     const [page, setPage] = useState(0);
     const [hasMore, setHasMore] = useState(false);
@@ -302,7 +304,7 @@ export default function BuyNowListings({ search }) {
                                             type="button"
                                             className={`${browse.bidBtn} ${soldOut ? browse.bidBtnDisabled : ''}`}
                                             disabled={soldOut}
-                                            onClick={() => setSelected(item)}
+                                            onClick={() => requireLogin() && setSelected(item)}
                                         >
                                             {soldOut ? 'Sold out' : 'Buy now'}
                                         </button>

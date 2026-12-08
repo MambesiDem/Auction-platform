@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { applyBid, auctionDate, useAuctionSync } from '../../utils/auctionLifecycle';
 import BidModal from '../../components/BidModal';
+import useLoginGate from '../../utils/useLoginGate';
 import ItemShell from './ItemShell';
 import styles from './ItemPages.module.css';
 
@@ -49,6 +50,7 @@ function describe(auction) {
 export default function AuctionDetail() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const requireLogin = useLoginGate();
     const [auction, setAuction] = useState(null);
     const [status, setStatus] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -156,7 +158,7 @@ export default function AuctionDetail() {
                                 type="button"
                                 className={live ? styles.primaryBtn : styles.disabledBtn}
                                 disabled={!live}
-                                onClick={() => setBidding(true)}
+                                onClick={() => requireLogin() && setBidding(true)}
                             >
                                 {status?.state === 'upcoming' ? 'Bidding not open yet'
                                     : live ? 'Place bid' : 'Auction ended'}

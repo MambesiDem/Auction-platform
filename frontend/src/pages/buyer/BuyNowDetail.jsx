@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
+import useLoginGate from '../../utils/useLoginGate';
 import ItemShell from './ItemShell';
 import { BuyDialog } from './BuyNowListings';
 import styles from './ItemPages.module.css';
@@ -27,6 +28,7 @@ const rand = (value) =>
 export default function BuyNowDetail() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const requireLogin = useLoginGate();
     const [item, setItem] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -113,7 +115,7 @@ export default function BuyNowDetail() {
                             type="button"
                             className={soldOut ? styles.disabledBtn : styles.primaryBtn}
                             disabled={soldOut}
-                            onClick={() => setBuying(true)}
+                            onClick={() => requireLogin() && setBuying(true)}
                         >
                             {soldOut ? 'Sold out' : 'Buy now'}
                         </button>

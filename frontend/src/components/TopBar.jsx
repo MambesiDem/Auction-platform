@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import axiosInstance from '../api/axiosInstance';
 import { isShopPath } from './ModeSwitch';
 import styles from './TopBar.module.css';
+import guest from './GuestBar.module.css';
 
 const BROWSE = '/buyer/browse';
 
@@ -29,9 +30,12 @@ export default function TopBar() {
 
     const role = user?.role;
     // Only people who can shop have a shop to search. Drivers and admins do not.
-    const canShop = role === 'BUYER' || role === 'SELLER';
+    // Visitors (no account yet) can browse too.
+    const canShop = !user || role === 'BUYER' || role === 'SELLER';
     // A seller in business mode keeps the sidebar. A buyer, or a seller who is shopping, gets the top navigation.
-    const shopping = role === 'BUYER' || (role === 'SELLER' && isShopPath(pathname));
+    const shopping = !user || role === 'BUYER' || (role === 'SELLER' && isShopPath(pathname));
+    // Visitors only see the places that need no account.
+    const links = user ? SHOP_LINKS : SHOP_LINKS.filter(l => l.to === BROWSE || l.to === '/buyer/stores');
 
     const onBrowse = pathname === BROWSE;
     const urlQuery = params.get('q') || '';
@@ -50,11 +54,11 @@ export default function TopBar() {
 
     // Unread messages badge.
     useEffect(() => {
-        if (!shopping) return;
+        if (!shopping || !user) return;
         axiosInstance.get('/api/messages/unread')
             .then(res => setUnread(res.data.count || 0))
             .catch(() => {});
-    }, [shopping, pathname]);
+    }, [shopping, user, pathname]);
 
     // Account menu: close on page change, outside click and Escape.
     useEffect(() => { setMenuOpen(false); }, [pathname]);
@@ -111,20 +115,20 @@ export default function TopBar() {
 
     const signOut = () => {
         logout();
-        navigate('/login');
+        navigate('/');
     };
 
     return (
         <header className={`${styles.topbar} ${shopping ? styles.shopbar : ''}`}>
             {shopping && (
                 <>
-                    <Link to="/buyer/dashboard" className={styles.brand} aria-label="ConnSB home">
+                    <Link to={user ? '/buyer/dashboard' : BROWSE} className={styles.brand} aria-label="ConnSB home">
                         <span className={styles.brandIcon}>C</span>
                         <span className={styles.brandText}>ConnSB</span>
                     </Link>
 
                     <nav className={styles.nav} aria-label="Main">
-                        {SHOP_LINKS.map(link => (
+                        {links.map(link => (
                             <NavLink
                                 key={link.to}
                                 to={link.to}
@@ -157,7 +161,7 @@ export default function TopBar() {
             )}
 
             <div className={styles.right}>
-                {shopping && (
+                {shopping && user && (
                     <>
                         <Link
                             to="/buyer/messages"
@@ -179,7 +183,14 @@ export default function TopBar() {
                     </>
                 )}
 
-                <div className={styles.account} ref={menuRef}>
+                {!user && (
+                    <div className={guest.wrap}>
+                        <Link to="/login" className={guest.signIn}>Sign in</Link>
+                        <Link to="/register" className={guest.signUp}>Sign up</Link>
+                    </div>
+                )}
+
+                {user && <div className={styles.account} ref={menuRef}>
                     <button
                         type="button"
                         className={styles.avatar}
@@ -217,7 +228,7 @@ export default function TopBar() {
                             </button>
                         </div>
                     )}
-                </div>
+                </div>}
             </div>
         </header>
     );

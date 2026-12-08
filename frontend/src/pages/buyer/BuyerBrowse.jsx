@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from 'react';
 import axiosInstance from '../../api/axiosInstance';
 import { getAllPages } from '../../api/transactions';
 import { useAuth } from '../../context/AuthContext';
+import useLoginGate from '../../utils/useLoginGate';
 import Sidebar from '../../components/Sidebar';
 import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
@@ -30,6 +31,7 @@ export default function BuyerBrowse() {
     );
     const [watchlisted, setWatchlisted] = useState({});
     const { user } = useAuth();
+    const requireLogin = useLoginGate();
     const [auctions, setAuctions] = useState([]);
     const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -60,6 +62,7 @@ export default function BuyerBrowse() {
 
     // Hearts start filled for items that are already saved.
     useEffect(() => {
+        if (!user) return; // visitors have no watchlist
         axiosInstance.get('/api/watchlist')
             .then(res => {
                 const saved = {};
@@ -67,7 +70,7 @@ export default function BuyerBrowse() {
                 setWatchlisted(saved);
             })
             .catch(err => console.error('Failed to load watchlist', err));
-    }, []);
+    }, [user]);
 
     // Apply filters and sort
     useEffect(() => {
@@ -111,6 +114,7 @@ export default function BuyerBrowse() {
 
     const toggleWatchlist = async (e, auctionId) => {
         e.stopPropagation();
+        if (!requireLogin()) return;
         try {
             if (watchlisted[auctionId]) {
                 await axiosInstance.delete(`/api/watchlist/${auctionId}`);
@@ -379,7 +383,7 @@ export default function BuyerBrowse() {
                                                         </div>
                                                         <button
                                                             className={`${styles.bidBtn} ${!isLive ? styles.bidBtnDisabled : ''}`}
-                                                            onClick={() => isLive && setSelectedAuction(auction)}
+                                                            onClick={() => isLive && requireLogin() && setSelectedAuction(auction)}
                                                             disabled={!isLive}
                                                         >
                                                             {timer?.state === 'upcoming' ? 'Upcoming' :

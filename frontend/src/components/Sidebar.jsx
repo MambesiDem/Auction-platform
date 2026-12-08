@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import axiosInstance from '../api/axiosInstance';
 import ModeSwitch, { isShopPath } from './ModeSwitch';
@@ -57,11 +57,23 @@ export default function Sidebar({ role }) {
     const [hasBranches, setHasBranches] = useState(false);
     const { pathname } = useLocation();
 
+    // Visitors and shoppers use the top navigation, so they never get this sidebar.
+    const topNav = !role || role === 'BUYER' || (role === 'SELLER' && isShopPath(pathname));
+
+    // Pages leave room for the sidebar unless this class is set. Setting it here, from the
+    // sidebar itself, means the room is never reserved, not even while a page is loading.
+    useLayoutEffect(() => {
+        if (!topNav) return undefined;
+        document.body.classList.add('has-shop-topbar');
+        return () => document.body.classList.remove('has-shop-topbar');
+    }, [topNav]);
+
     useEffect(() => {
+        if (!role) return;
         axiosInstance.get('/api/messages/unread')
             .then(res => setUnread(res.data.count || 0))
             .catch(() => {});
-    }, []);
+    }, [role]);
 
     // Businesses get a Branches page. Individual sellers do not.
     useEffect(() => {
@@ -70,6 +82,8 @@ export default function Sidebar({ role }) {
             .then(res => setHasBranches(res.data.some(p => p.sellerType !== 'INDIVIDUAL')))
             .catch(() => {});
     }, [role]);
+
+    if (topNav) return null;
 
     const links = menuFor(role, pathname, { hasBranches });
     const business = role === 'SELLER' && !isShopPath(pathname);

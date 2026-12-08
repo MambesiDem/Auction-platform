@@ -38,10 +38,17 @@ const driverItems = [
     { to: '/driver/profile', icon: '👤', label: 'Profile' },
 ];
 
+const visitorItems = [
+    { to: '/buyer/browse', icon: '🔍', label: 'Browse' },
+    { to: '/buyer/stores', icon: '🏬', label: 'Stores' },
+    { to: '/login', icon: '🔑', label: 'Sign in' },
+    { to: '/register', icon: '✨', label: 'Sign up' },
+];
+
 export default function BottomNav({ role }) {
     const { pathname } = useLocation();
 
-    let items = buyerItems;
+    let items = role ? buyerItems : visitorItems;
     if (role === 'DRIVER') items = driverItems;
     else if (role === 'SELLER') items = isShopPath(pathname) ? sellerShoppingItems : sellerItems;
 

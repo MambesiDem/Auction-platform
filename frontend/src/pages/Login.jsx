@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import axiosInstance from '../api/axiosInstance';
 import { useAuth } from '../context/AuthContext';
 import styles from './Auth.module.css';
 
 export default function Login() {
     const navigate = useNavigate();
+    const location = useLocation();
     const { login } = useAuth();
     const [form, setForm] = useState({ email: '', password: '' });
     const [error, setError] = useState('');
@@ -33,6 +34,13 @@ export default function Login() {
             const { token, ...userData } = response.data;
 
             login(userData, token);
+
+            // Back to the page they were on, if they came from the storefront.
+            const from = location.state?.from;
+            if (from && (userData.role === 'BUYER' || userData.role === 'SELLER')) {
+                navigate(from, { replace: true });
+                return;
+            }
 
             switch (userData.role) {
                 case 'SELLER': navigate('/seller/dashboard'); break;
@@ -105,6 +113,9 @@ export default function Login() {
                 <hr className={styles.divider} />
                 <p className={styles.linkRow}>
                     Don't have an account? <Link to="/register">Register</Link>
+                </p>
+                <p className={styles.linkRow}>
+                    <Link to="/buyer/browse">Continue browsing as a visitor</Link>
                 </p>
             </div>
         </div>

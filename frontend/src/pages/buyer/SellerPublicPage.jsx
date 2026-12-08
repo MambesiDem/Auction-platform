@@ -5,6 +5,7 @@ import { getAllPages } from '../../api/transactions';
 import { auctionState } from '../../utils/auctionLifecycle';
 import ItemShell from './ItemShell';
 import SellerReviews from './SellerReviews';
+import SellerActions from './SellerActions';
 import styles from './ItemPages.module.css';
 import browse from './BuyerBrowse.module.css';
 
@@ -118,6 +119,7 @@ export default function SellerPublicPage() {
                         {since && <> · Selling since {since}</>}
                     </p>
                     {card.tagline && <p className={styles.sellerTagline}>{card.tagline}</p>}
+                    <SellerActions slug={slug} followers={card.followers} />
                     <div className={styles.profileStats}>
                         <div>
                             <p className={styles.statValue}>

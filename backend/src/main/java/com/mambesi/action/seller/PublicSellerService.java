@@ -24,6 +24,9 @@ public class PublicSellerService {
     @PersistenceContext
     private EntityManager em;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private SellerFollowRepository follows;
+
     public record Card(UUID id,
                        String slug,
                        String displayName,
@@ -35,7 +38,8 @@ public class PublicSellerService {
                        Double averageRating,
                        long reviewCount,
                        String tagline,
-                       String about) {}
+                       String about,
+                       long followers) {}
 
     /** One page of the Stores directory. */
     public record Directory(List<Card> items, int page, int size, long total, boolean hasMore) {}
@@ -120,6 +124,7 @@ public class PublicSellerService {
 
         return new Card(p.getId(), p.getSlug(), p.getDisplayName(), p.getSellerType().name(),
                 p.getVerificationLevel() > 0, p.getCreatedAt(), auctions, listings,
-                average, reviewCount, p.getTagline(), p.getAbout());
+                average, reviewCount, p.getTagline(), p.getAbout(),
+                follows.countBySellerProfileId(p.getId()));
     }
 }

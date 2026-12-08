@@ -71,6 +71,12 @@ public class SecurityConfig {
                         .requestMatchers("/api/messages/**","/api/orders/**").authenticated()
 
                         .requestMatchers("/api/cases/admin/**").hasAuthority("ADMIN")
+
+                        .requestMatchers("/api/admin/seller-reports",
+                                "/api/admin/seller-reports/*").hasAuthority("ADMIN")
+                        .requestMatchers("/api/sellers/following",
+                                "/api/sellers/*/follow",
+                                "/api/sellers/*/report").authenticated()
                         .requestMatchers("/api/cases/**").authenticated()
 
                         .requestMatchers(HttpMethod.POST,

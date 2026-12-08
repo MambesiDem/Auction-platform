@@ -9,6 +9,7 @@ import TopBar from '../../components/TopBar';
 import styles from './SellerOrders.module.css';
 import extras from './SellerOrdersExtras.module.css';
 
+import Icon from '../../components/Icon';
 const TABS = [
     'All',
     'Awaiting Delivery',
@@ -20,11 +21,11 @@ const TABS = [
 const PAYMENT_LABELS = {
     PENDING: '⏳ Awaiting payment confirmation',
     FAILED: 'Payment attempt failed',
-    HELD: '🔒 Payment confirmed — payout follows delivery',
+    HELD: 'Payment confirmed — payout follows delivery',
     RELEASE_REQUESTED: '⏳ Payout requested — awaiting provider confirmation',
-    RELEASED: '✅ Payout confirmed',
+    RELEASED: 'Payout confirmed',
     REFUND_REQUESTED: '⏳ Refund awaiting provider confirmation',
-    REFUNDED: '↩️ Refunded to the buyer',
+    REFUNDED: 'Refunded to the buyer',
     REVIEW_REQUIRED: 'Payment under review — contact support',
 };
 
@@ -377,7 +378,7 @@ export default function SellerOrders() {
                                 aria-label="Dismiss message"
                                 onClick={() => setNotice(null)}
                             >
-                                ✕
+                                <Icon name="close" size={14} />
                             </button>
                         </div>
                     )}
@@ -387,7 +388,7 @@ export default function SellerOrders() {
                         <div className={styles.actionNeeded}>
                             <div className={styles.actionNeededHeader}>
                                 <span className={styles.actionNeededIcon}>
-                                    ⚠️
+                                    <Icon name="alert" size={18} />
                                 </span>
 
                                 <h3 className={styles.actionNeededTitle}>
@@ -415,7 +416,7 @@ export default function SellerOrders() {
                                         />
                                     ) : (
                                         <div className={styles.actionImgPlaceholder}>
-                                            📦
+                                            <Icon name="package" size={30} />
                                         </div>
                                     )}
 
@@ -439,7 +440,7 @@ export default function SellerOrders() {
                                                     setBookTarget(row);
                                                 }}
                                             >
-                                                🚚 Book collection
+                                                Book collection
                                             </button>
                                         ) : (
                                             <span className={styles.awaitingPayment}>
@@ -477,7 +478,7 @@ export default function SellerOrders() {
                     {filtered.length === 0 ? (
                         <div className={styles.emptyState}>
                             <div className={styles.emptyIcon}>
-                                📦
+                                <Icon name="package" size={30} />
                             </div>
 
                             <h3 className={styles.emptyTitle}>
@@ -526,7 +527,7 @@ export default function SellerOrders() {
                                         <div className={styles.orderHeader}>
                                             <div className={styles.orderHeaderLeft}>
                                                 <div className={styles.orderIcon}>
-                                                    📦
+                                                    <Icon name="package" size={30} />
                                                 </div>
 
                                                 <div>
@@ -621,7 +622,7 @@ export default function SellerOrders() {
                                                         }`}
                                                     >
                                                         {index <= deliveryStep
-                                                            ? '✓'
+                                                            ? <Icon name="check" size={12} />
                                                             : index + 1}
                                                     </div>
 

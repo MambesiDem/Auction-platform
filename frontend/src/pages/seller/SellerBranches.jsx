@@ -14,6 +14,7 @@ import AddressFields, {
 import form from '../../components/AddressUi.module.css';
 import styles from './SellerBranches.module.css';
 
+import Icon from '../../components/Icon';
 const MANAGE_ROLES = ['OWNER', 'ADMINISTRATOR', 'STORE_MANAGER'];
 const PHONE = /^\+?[0-9 ]{9,15}$/;
 
@@ -238,7 +239,7 @@ function BranchesFor({ profile }) {
                         aria-label="Dismiss message"
                         onClick={() => setNotice(null)}
                     >
-                        ✕
+                        <Icon name="close" size={14} />
                     </button>
                 </div>
             )}
@@ -247,7 +248,7 @@ function BranchesFor({ profile }) {
                 <p className={styles.muted}>Loading your branches...</p>
             ) : branches.length === 0 && editingId !== 'new' ? (
                 <div className={styles.empty}>
-                    <div className={styles.emptyIcon}>🏬</div>
+                    <div className={styles.emptyIcon}><Icon name="store" size={30} /></div>
                     <p className={styles.emptyTitle}>No branches yet</p>
                     <p className={styles.muted}>
                         {canManage
@@ -460,7 +461,7 @@ export default function SellerBranches() {
                         <p className={styles.muted}>Loading...</p>
                     ) : businesses.length === 0 ? (
                         <div className={styles.empty}>
-                            <div className={styles.emptyIcon}>🏬</div>
+                            <div className={styles.emptyIcon}><Icon name="store" size={30} /></div>
                             <p className={styles.emptyTitle}>Branches are for businesses</p>
                             <p className={styles.muted}>
                                 You sell as an individual, so you have one pickup location, which you

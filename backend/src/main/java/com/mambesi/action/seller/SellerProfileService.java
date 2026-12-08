@@ -22,7 +22,9 @@ public class SellerProfileService {
             String sellerType,
             String status,
             int verificationLevel,
-            String memberRole
+            String memberRole,
+            String tagline,
+            String about
     ) {}
 
     private final SellerProfileRepository profiles;
@@ -93,7 +95,9 @@ public class SellerProfileService {
                             profile.getSellerType().name(),
                             profile.getStatus().name(),
                             profile.getVerificationLevel(),
-                            member.getRole().name()
+                            member.getRole().name(),
+                            profile.getTagline(),
+                            profile.getAbout()
                     );
                 })
                 .toList();
@@ -101,7 +105,8 @@ public class SellerProfileService {
 
     /** Changes the public name and seller type. Owners and administrators only. */
     @Transactional
-    public ProfileView update(User user, UUID profileId, String displayName, String sellerType) {
+    public ProfileView update(User user, UUID profileId, String displayName, String sellerType,
+                              String tagline, String about) {
         SellerMember member = members
                 .findByUserIdAndSellerProfileIdAndStatus(
                         user.getId(), profileId, SellerMember.Status.ACTIVE)
@@ -125,6 +130,8 @@ public class SellerProfileService {
         SellerProfile profile = member.getSellerProfile();
         profile.setDisplayName(name);
         profile.setSellerType(type);
+        profile.setTagline(clean(tagline, 120, "The tagline"));
+        profile.setAbout(clean(about, 1000, "The about text"));
         profiles.save(profile);
 
         return new ProfileView(
@@ -134,8 +141,20 @@ public class SellerProfileService {
                 profile.getSellerType().name(),
                 profile.getStatus().name(),
                 profile.getVerificationLevel(),
-                member.getRole().name()
+                member.getRole().name(),
+                profile.getTagline(),
+                profile.getAbout()
         );
+    }
+
+    /** Trims optional text. Blank becomes null. Too long is rejected, not cut. */
+    private String clean(String value, int max, String label) {
+        if (value == null || value.isBlank()) return null;
+        String trimmed = value.trim();
+        if (trimmed.length() > max) {
+            throw new IllegalArgumentException(label + " can be at most " + max + " characters.");
+        }
+        return trimmed;
     }
 
     /** Reads a seller type sent by a client. A missing value means an individual seller. */

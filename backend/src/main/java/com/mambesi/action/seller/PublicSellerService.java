@@ -33,7 +33,9 @@ public class PublicSellerService {
                        long liveAuctions,
                        long liveListings,
                        Double averageRating,
-                       long reviewCount) {}
+                       long reviewCount,
+                       String tagline,
+                       String about) {}
 
     /** One page of the Stores directory. */
     public record Directory(List<Card> items, int page, int size, long total, boolean hasMore) {}
@@ -118,6 +120,6 @@ public class PublicSellerService {
 
         return new Card(p.getId(), p.getSlug(), p.getDisplayName(), p.getSellerType().name(),
                 p.getVerificationLevel() > 0, p.getCreatedAt(), auctions, listings,
-                average, reviewCount);
+                average, reviewCount, p.getTagline(), p.getAbout());
     }
 }

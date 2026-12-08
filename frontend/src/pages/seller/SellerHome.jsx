@@ -9,6 +9,7 @@ import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import styles from './SellerHome.module.css';
 
+import Icon from '../../components/Icon';
 export default function SellerHome() {
     const { user } = useAuth();
     const navigate = useNavigate();
@@ -100,7 +101,7 @@ export default function SellerHome() {
                     <div className={styles.hero}>
                         <div className={styles.heroText}>
                             <p className={styles.heroGreeting}>
-                                Good {getTimeOfDay()}, {user?.fullName?.split(' ')[0]} 👋
+                                Good {getTimeOfDay()}, {user?.fullName?.split(' ')[0]}
                             </p>
                             <h1 className={styles.heroTitle}>
                                 Your products create<br/>opportunities. Keep going!
@@ -119,7 +120,7 @@ export default function SellerHome() {
                     {/* Stats */}
                     <div className={styles.stats}>
                         <div className={styles.statCard}>
-                            <div className={styles.statIcon} style={{ background: '#E8F5E9' }}>💰</div>
+                            <div className={styles.statIcon} style={{ background: '#E8F5E9' }}><Icon name="coin" size={20} /></div>
                             <div className={styles.statBody}>
                                 <p className={styles.statValue}>R{totalEarnings.toLocaleString()}</p>
                                 <p className={styles.statLabel}>Total Earnings</p>
@@ -129,7 +130,7 @@ export default function SellerHome() {
                             </div>
                         </div>
                         <div className={styles.statCard}>
-                            <div className={styles.statIcon} style={{ background: '#E3F2FD' }}>🛒</div>
+                            <div className={styles.statIcon} style={{ background: '#E3F2FD' }}><Icon name="cart" size={20} /></div>
                             <div className={styles.statBody}>
                                 <p className={styles.statValue}>
                                     {activeAuctions.length + (productSummary?.published || 0)}
@@ -142,7 +143,7 @@ export default function SellerHome() {
                             </div>
                         </div>
                         <div className={styles.statCard}>
-                            <div className={styles.statIcon} style={{ background: '#F3E5F5' }}>📦</div>
+                            <div className={styles.statIcon} style={{ background: '#F3E5F5' }}><Icon name="package" size={20} /></div>
                             <div className={styles.statBody}>
                                 <p className={styles.statValue}>{itemsSold}</p>
                                 <p className={styles.statLabel}>Items Sold</p>
@@ -154,7 +155,7 @@ export default function SellerHome() {
                             style={{ cursor: 'pointer' }}
                             onClick={() => navigate('/seller/orders')}
                         >
-                            <div className={styles.statIcon} style={{ background: '#FFF3E0' }}>⏰</div>
+                            <div className={styles.statIcon} style={{ background: '#FFF3E0' }}><Icon name="clock" size={20} /></div>
                             <div className={styles.statBody}>
                                 <p className={styles.statValue}>{pendingOrders}</p>
                                 <p className={styles.statLabel}>Pending Orders</p>
@@ -199,17 +200,17 @@ export default function SellerHome() {
                     {/* Quick actions */}
                     <div className={styles.quickActions}>
                         {[
-                            { icon: '🏷️', label: 'Create Auction', to: '/seller/listings' },
-                            { icon: '📦', label: 'Manage Orders', to: '/seller/orders' },
-                            { icon: '📊', label: 'View Analytics', to: '/seller/analytics' },
-                            { icon: '🛍️', label: 'Manage Products', to: '/seller/products' },
+                            { icon: 'tag', label: 'Create Auction', to: '/seller/listings' },
+                            { icon: 'package', label: 'Manage Orders', to: '/seller/orders' },
+                            { icon: 'chart', label: 'View Analytics', to: '/seller/analytics' },
+                            { icon: 'bag', label: 'Manage Products', to: '/seller/products' },
                         ].map(action => (
                             <button
                                 key={action.label}
                                 className={styles.quickAction}
                                 onClick={() => navigate(action.to)}
                             >
-                                <span className={styles.quickActionIcon}>{action.icon}</span>
+                                <span className={styles.quickActionIcon}><Icon name={action.icon} size={20} /></span>
                                 <span className={styles.quickActionLabel}>{action.label}</span>
                             </button>
                         ))}
@@ -239,7 +240,7 @@ export default function SellerHome() {
                                         );
                                         return (
                                             <div key={delivery.id} className={styles.orderRow}>
-                                                <div className={styles.orderImg}>📦</div>
+                                                <div className={styles.orderImg}><Icon name="package" size={30} /></div>
                                                 <div className={styles.orderInfo}>
                                                     <p className={styles.orderTitle}>
                                                         {delivery.auctionTitle}
@@ -288,7 +289,7 @@ export default function SellerHome() {
                                                     className={styles.auctionImg}
                                                 />
                                             ) : (
-                                                <div className={styles.auctionImgPlaceholder}>🏷️</div>
+                                                <div className={styles.auctionImgPlaceholder}><Icon name="tag" size={30} /></div>
                                             )}
                                             <div className={styles.auctionInfo}>
                                                 <p className={styles.auctionTitle}>{auction.title}</p>
@@ -330,7 +331,7 @@ export default function SellerHome() {
                                                     className={styles.topItemImg}
                                                 />
                                             ) : (
-                                                <div className={styles.topItemImgPlaceholder}>📦</div>
+                                                <div className={styles.topItemImgPlaceholder}><Icon name="package" size={30} /></div>
                                             )}
                                             <div className={styles.topItemInfo}>
                                                 <p className={styles.topItemTitle}>{auction.title}</p>

@@ -32,6 +32,12 @@ public class SellerProfile {
     @Column(nullable = false, unique = true, length = 80)
     private String slug;
 
+    @Column(length = 120)
+    private String tagline;
+
+    @Column(length = 1000)
+    private String about;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Status status = Status.ACTIVE;
@@ -69,6 +75,10 @@ public class SellerProfile {
     public void setDisplayName(String displayName) { this.displayName = displayName; }
     public String getSlug() { return slug; }
     public void setSlug(String slug) { this.slug = slug; }
+    public String getTagline() { return tagline; }
+    public void setTagline(String tagline) { this.tagline = tagline; }
+    public String getAbout() { return about; }
+    public void setAbout(String about) { this.about = about; }
     public Status getStatus() { return status; }
     public void setStatus(Status status) { this.status = status; }
     public int getVerificationLevel() { return verificationLevel; }

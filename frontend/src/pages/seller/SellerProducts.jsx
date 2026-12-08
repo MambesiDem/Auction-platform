@@ -7,6 +7,7 @@ import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import styles from './SellerProducts.module.css';
 
+import Icon from '../../components/Icon';
 const TABS = [
     ['ALL', 'All'],
     ['DRAFT', 'Drafts'],
@@ -679,7 +680,7 @@ export default function SellerProducts() {
                         </div>
                         <button type="button" className={styles.createBtn}
                                 onClick={() => { setShowCreate(current => !current); setError(''); setSuccess(''); }}>
-                            {showCreate ? '✕ Cancel' : '+ New product'}
+                            {showCreate ? 'Cancel' : '+ New product'}
                         </button>
                     </div>
 
@@ -795,7 +796,7 @@ export default function SellerProducts() {
                                 <p className={styles.loading}>Loading your products...</p>
                             ) : listings.length === 0 ? (
                                 <div className={styles.emptyState}>
-                                    <div className={styles.emptyIcon}>📦</div>
+                                    <div className={styles.emptyIcon}><Icon name="package" size={30} /></div>
                                     <p className={styles.emptySub}>{emptyText}</p>
                                 </div>
                             ) : (
@@ -812,7 +813,7 @@ export default function SellerProducts() {
                                                         <img src={listing.imageUrl} alt={listing.title}
                                                              className={styles.image} />
                                                     ) : (
-                                                        <div className={styles.imagePlaceholder}>📦</div>
+                                                        <div className={styles.imagePlaceholder}><Icon name="package" size={30} /></div>
                                                     )}
                                                 </div>
 

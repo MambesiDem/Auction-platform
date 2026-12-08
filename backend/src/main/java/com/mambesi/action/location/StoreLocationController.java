@@ -1,11 +1,13 @@
 package com.mambesi.action.location;
 
+import com.mambesi.action.listing.StockService;
 import com.mambesi.action.user.User;
 import jakarta.validation.Valid;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -13,9 +15,18 @@ import java.util.UUID;
 public class StoreLocationController {
 
     private final StoreLocationService service;
+    private final StockService stock;
 
-    public StoreLocationController(StoreLocationService service) {
+    public StoreLocationController(StoreLocationService service, StockService stock) {
         this.service = service;
+        this.stock = stock;
+    }
+
+    /** Products and units held at each branch, keyed by branch id. Used by the Branches page. */
+    @GetMapping("/stock-summary")
+    public Map<UUID, StockService.BranchSummary> stockSummary(@PathVariable UUID profileId,
+                                                              Authentication authentication) {
+        return stock.summaryByBranch(user(authentication), profileId);
     }
 
     @GetMapping

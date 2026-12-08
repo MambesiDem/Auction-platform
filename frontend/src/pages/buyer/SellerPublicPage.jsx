@@ -117,6 +117,7 @@ export default function SellerPublicPage() {
                         {TYPE_LABELS[card.sellerType] || 'Seller'}
                         {since && <> · Selling since {since}</>}
                     </p>
+                    {card.tagline && <p className={styles.sellerTagline}>{card.tagline}</p>}
                     <div className={styles.profileStats}>
                         <div>
                             <p className={styles.statValue}>
@@ -139,6 +140,13 @@ export default function SellerPublicPage() {
                     </div>
                 </div>
             </div>
+
+            {card.about && (
+                <>
+                    <h2 className={styles.sectionTitle}>About</h2>
+                    <p className={styles.sellerAbout}>{card.about}</p>
+                </>
+            )}
 
             <h2 className={styles.sectionTitle}>Live auctions</h2>
 

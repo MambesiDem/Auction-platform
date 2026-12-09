@@ -23,21 +23,6 @@ const writeShared = (value) => {
     }
 };
 
-// Turns coordinates into a place name such as "Gqeberha, Eastern Cape".
-// Uses a free lookup service that needs no account. If it fails, the bar still works.
-async function placeName(latitude, longitude) {
-    try {
-        const url = 'https://api.bigdatacloud.net/data/reverse-geocode-client'
-            + `?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`;
-        const response = await fetch(url);
-        if (!response.ok) return '';
-        const data = await response.json();
-        return [data.locality || data.city, data.principalSubdivision].filter(Boolean).join(', ');
-    } catch (e) {
-        return '';
-    }
-}
-
 const PinIcon = () => (
     <svg className={styles.pin} width="16" height="16" viewBox="0 0 24 24" fill="none"
          stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
@@ -81,11 +66,10 @@ export default function LocationBar() {
         setBusy(true);
         setMessage('');
         navigator.geolocation.getCurrentPosition(
-            async position => {
+            position => {
                 const latitude = Number(position.coords.latitude.toFixed(4));
                 const longitude = Number(position.coords.longitude.toFixed(4));
-                const name = await placeName(latitude, longitude);
-                const value = { latitude, longitude, name };
+                const value = { latitude, longitude };
                 writeShared(value);
                 setShared(value);
                 setBusy(false);
@@ -124,7 +108,7 @@ export default function LocationBar() {
             ) : shared ? (
                 <>
                     <span className={styles.text}>
-                        Your location: <strong>{shared.name || 'Shared from this device'}</strong>
+                        Your location: <strong>Shared from this device</strong>
                     </span>
                     <button type="button" className={styles.action} onClick={clear}>Clear</button>
                     {canHaveAddress && (

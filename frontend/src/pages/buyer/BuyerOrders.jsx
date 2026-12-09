@@ -69,6 +69,9 @@ export default function BuyerOrders() {
     const [paymentTimers, setPaymentTimers] = useState({});
     const [notice, setNotice] = useState(null);
     const [payingId, setPayingId] = useState(null);
+    // The order the buyer is about to cancel before paying (asks "are you sure" first).
+    const [confirmCancelId, setConfirmCancelId] = useState(null);
+    const [cancellingId, setCancellingId] = useState(null);
     // Delivery price per order. An order is only ready to pay once its price is known.
     const [quotes, setQuotes] = useState({});
     // Orders this buyer has already reviewed, and the order whose review dialog is open.
@@ -149,6 +152,25 @@ export default function BuyerOrders() {
                 type: 'error',
                 text: err.response?.data?.message || 'Failed to cancel order.',
             });
+        }
+    };
+
+    // Cancels an order that has not been paid for. Buy Now stock goes back on sale.
+    const handleCancelUnpaid = async (orderId) => {
+        setCancellingId(orderId);
+        try {
+            await axiosInstance.put(`/api/orders/${orderId}/cancel`);
+            setNotice({ type: 'success', text: 'Your order was cancelled. You have not been charged.' });
+            setConfirmCancelId(null);
+            fetchData();
+        } catch (err) {
+            setNotice({
+                type: 'error',
+                text: err.response?.data?.message || 'Could not cancel this order. Please try again.',
+            });
+            setConfirmCancelId(null);
+        } finally {
+            setCancellingId(null);
         }
     };
 
@@ -411,6 +433,35 @@ export default function BuyerOrders() {
                                                 >
                                                     {paying ? 'Opening PayFast...' : 'Pay Now'}
                                                 </button>
+                                                {confirmCancelId === auction.orderId ? (
+                                                    <span className={styles.cancelConfirm}>
+                                                        Cancel this order?
+                                                        <button
+                                                            type="button"
+                                                            className={extras.secondaryBtn}
+                                                            disabled={cancellingId === auction.orderId}
+                                                            onClick={() => handleCancelUnpaid(auction.orderId)}
+                                                        >
+                                                            {cancellingId === auction.orderId ? 'Cancelling...' : 'Yes, cancel'}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className={extras.secondaryBtn}
+                                                            disabled={cancellingId === auction.orderId}
+                                                            onClick={() => setConfirmCancelId(null)}
+                                                        >
+                                                            Keep order
+                                                        </button>
+                                                    </span>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        className={extras.secondaryBtn}
+                                                        onClick={() => setConfirmCancelId(auction.orderId)}
+                                                    >
+                                                        Cancel order
+                                                    </button>
+                                                )}
                                             </div>
                                         )}
 

@@ -15,6 +15,11 @@ import java.util.*;
 @Service
 public class PaymentService {
 
+    /** Minutes between delivery and the earliest payout. Override with payment.settlement-minutes. */
+    @org.springframework.beans.factory.annotation.Value("${payment.settlement-minutes:5}")
+    private int settlementMinutes = 5;
+
+
     @org.springframework.beans.factory.annotation.Autowired
     private com.mambesi.action.user.UserRepository users;
 
@@ -427,10 +432,11 @@ public class PaymentService {
             );
         }
 
-        // Five minutes is a sandbox review window, not a deadline for claims.
+        // The settlement window is a review period, not a deadline for claims.
+        // Five minutes suits testing. Set payment.settlement-minutes for real trading.
         // Scheduling eligibility does not initiate a money transfer.
         if (payment.getReleaseDueAt() == null) {
-            payment.setReleaseDueAt(AppTime.now().plusMinutes(5));
+            payment.setReleaseDueAt(AppTime.now().plusMinutes(settlementMinutes));
             payments.save(payment);
         }
     }

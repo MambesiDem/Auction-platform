@@ -151,6 +151,10 @@ public class AuctionService {
         a.setSellerProfile(old.getSellerProfile());
         return createAuction(a,owner);
     }
+    /** Why an unpaid auction order was cancelled. The reassignment step recognises both. */
+    public static final String PAYMENT_EXPIRED_REASON = "Payment deadline expired without a confirmed or unresolved payment";
+    public static final String BUYER_CANCELLED_REASON = "Buyer cancelled before paying";
+
     @Transactional
     public void expirePaymentAndReassign(UUID id){
         AuctionItem a=lock(id);if(a.isActive() || a.isOfferWorkflowFinished()) return;
@@ -168,8 +172,8 @@ public class AuctionService {
                     PaymentStatus.REVIEW_REQUIRED,PaymentStatus.REFUND_REQUESTED,PaymentStatus.RELEASE_REQUESTED,
                     PaymentStatus.RELEASED)))
                 return;
-            orders.transitionStatus(o.getId(),OrderStatus.CANCELLED,"system","Payment deadline expired without a confirmed or unresolved payment");
-        }else if(current.isPresent() && (current.get().getStatus()!=OrderStatus.CANCELLED || !"Payment deadline expired without a confirmed or unresolved payment".equals(current.get().getLastReason())))
+            orders.transitionStatus(o.getId(),OrderStatus.CANCELLED,"system",PAYMENT_EXPIRED_REASON);
+        }else if(current.isPresent() && (current.get().getStatus()!=OrderStatus.CANCELLED || !(PAYMENT_EXPIRED_REASON.equals(current.get().getLastReason()) || BUYER_CANCELLED_REASON.equals(current.get().getLastReason()))))
             return;
         if(current.isEmpty())
             return;

@@ -99,14 +99,7 @@ public class BuyNowReservationService {
             return;
         }
 
-        ProductListing listing = listings
-                .findByIdForUpdate(order.getProductListing().getId())
-                .orElseThrow(() -> new IllegalStateException(
-                        "Listing not found for an expired order."));
-
-        listing.setStockQuantity(listing.getStockQuantity() + order.getQuantity());
-        listings.save(listing);
-        stock.releaseReservation(listing, order.getId(), order.getQuantity());
+        releaseReservedStock(order);
 
         orders.transitionStatus(
                 order.getId(),
@@ -125,5 +118,24 @@ public class BuyNowReservationService {
                         + "have been released. You can place a new order at any time "
                         + "while stock is available."
         ));
+    }
+
+    /**
+     * Puts the items of an unpaid Buy Now order back on sale.
+     * The caller holds the order lock and cancels the order in the same transaction.
+     */
+    void releaseReservedStock(Order order) {
+        ProductListing listing = listings
+                .findByIdForUpdate(order.getProductListing().getId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Listing not found for an unpaid order."));
+
+        listing.setStockQuantity(listing.getStockQuantity() + order.getQuantity());
+        listings.save(listing);
+        stock.releaseReservation(listing, order.getId(), order.getQuantity());
+    }
+
+    static boolean moneyMayHaveMoved(PaymentRepository payments, UUID orderId) {
+        return payments.existsByOrderIdAndStatusIn(orderId, MONEY_STATES);
     }
 }

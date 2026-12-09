@@ -3,7 +3,7 @@ import styles from './ModeSwitch.module.css';
 
 // Pages that belong to the shop. A seller sees the shop menu here.
 export function isShopPath(pathname) {
-    return pathname.startsWith('/buyer') || pathname.startsWith('/payment');
+    return pathname === '/' || pathname.startsWith('/buyer') || pathname.startsWith('/payment');
 }
 
 // The button that moves a seller between Business Management and the shop,
@@ -29,7 +29,7 @@ export default function ModeSwitch({ role }) {
                     <button
                         type="button"
                         className={styles.primary}
-                        onClick={() => navigate('/buyer/dashboard')}
+                        onClick={() => navigate('/')}
                     >
                         Shop as a buyer
                     </button>

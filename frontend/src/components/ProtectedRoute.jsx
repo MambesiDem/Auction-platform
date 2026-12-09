@@ -20,7 +20,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
 
 function getDashboardPath(role) {
     switch (role) {
-        case 'BUYER':  return '/buyer/dashboard';
+        case 'BUYER':  return '/';
         case 'SELLER': return '/seller/dashboard';
         case 'DRIVER': return '/driver/dashboard';
         case 'ADMIN':  return '/admin/dashboard';

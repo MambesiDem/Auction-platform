@@ -6,8 +6,8 @@ import styles from './Sidebar.module.css';
 
 import Icon from './Icon';
 export const buyerLinks = [
-    { to: '/buyer/dashboard', icon: 'home', label: 'Home' },
-    { to: '/buyer/browse', icon: 'search', label: 'Browse' },
+    { to: '/', icon: 'home', label: 'Home' },
+    { to: '/buyer/dashboard', icon: 'chart', label: 'My activity' },
     { to: '/buyer/bids', icon: 'bolt', label: 'My Bids' },
     { to: '/buyer/watchlist', icon: 'heart', label: 'Watchlist' },
     { to: '/buyer/orders', icon: 'package', label: 'Orders' },
@@ -119,6 +119,7 @@ export default function Sidebar({ role }) {
                     <NavLink
                         key={link.to}
                         to={link.to}
+                        end={link.to === '/'}
                         className={({ isActive }) =>
                             `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`
                         }

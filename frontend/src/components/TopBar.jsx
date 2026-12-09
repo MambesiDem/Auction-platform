@@ -6,12 +6,11 @@ import { isShopPath } from './ModeSwitch';
 import styles from './TopBar.module.css';
 import guest from './GuestBar.module.css';
 
-const BROWSE = '/buyer/browse';
+const BROWSE = '/';
 
 // The few places a shopper goes every day. Everything else lives in the account menu.
 const SHOP_LINKS = [
-    { to: '/buyer/dashboard', icon: '🏠', label: 'Home' },
-    { to: BROWSE, icon: '🔍', label: 'Browse' },
+    { to: BROWSE, icon: '🏠', label: 'Home' },
     { to: '/buyer/stores', icon: '🔍', label: 'Stores' },
     { to: '/buyer/bids', icon: '⚡', label: 'My Bids' },
     { to: '/buyer/watchlist', icon: '❤️', label: 'Watchlist' },
@@ -122,7 +121,7 @@ export default function TopBar() {
         <header className={`${styles.topbar} ${shopping ? styles.shopbar : ''}`}>
             {shopping && (
                 <>
-                    <Link to={user ? '/buyer/dashboard' : BROWSE} className={styles.brand} aria-label="ConnSB home">
+                    <Link to={BROWSE} className={styles.brand} aria-label="ConnSB home">
                         <span className={styles.brandIcon}>C</span>
                         <span className={styles.brandText}>ConnSB</span>
                     </Link>
@@ -132,6 +131,7 @@ export default function TopBar() {
                             <NavLink
                                 key={link.to}
                                 to={link.to}
+                                end={link.to === '/'}
                                 className={({ isActive }) =>
                                     `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`
                                 }
@@ -211,6 +211,11 @@ export default function TopBar() {
                             {profilePath && (
                                 <Link role="menuitem" to={profilePath} className={styles.menuItem}>
                                     👤 Profile
+                                </Link>
+                            )}
+                            {shopping && (
+                                <Link role="menuitem" to="/buyer/dashboard" className={styles.menuItem}>
+                                    📊 My activity
                                 </Link>
                             )}
                             {shopping && (

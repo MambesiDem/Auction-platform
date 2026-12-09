@@ -44,7 +44,7 @@ export default function Login() {
 
             switch (userData.role) {
                 case 'SELLER': navigate('/seller/dashboard'); break;
-                case 'BUYER':  navigate('/buyer/dashboard');  break;
+                case 'BUYER':  navigate('/');  break;
                 case 'DRIVER': navigate('/driver/dashboard'); break;
                 case 'ADMIN':  navigate('/admin/dashboard');  break;
                 default:       navigate('/');
@@ -61,7 +61,7 @@ export default function Login() {
             <div className={styles.card}>
                 <div className={styles.brand}>
                     <div className={styles.brandDot} />
-                    <span className={styles.brandName}>Bidora</span>
+                    <span className={styles.brandName}>ConnSB</span>
                 </div>
 
                 <h1 className={styles.title}>Welcome back</h1>
@@ -115,7 +115,7 @@ export default function Login() {
                     Don't have an account? <Link to="/register">Register</Link>
                 </p>
                 <p className={styles.linkRow}>
-                    <Link to="/buyer/browse">Continue browsing as a visitor</Link>
+                    <Link to="/">Continue browsing as a visitor</Link>
                 </p>
             </div>
         </div>

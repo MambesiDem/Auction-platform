@@ -92,7 +92,7 @@ export default function Register() {
             <div className={styles.card}>
                 <div className={styles.brand}>
                     <div className={styles.brandDot} />
-                    <span className={styles.brandName}>Bidora</span>
+                    <span className={styles.brandName}>ConnSB</span>
                 </div>
 
                 <h1 className={styles.title}>Create an account</h1>

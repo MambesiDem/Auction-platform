@@ -4,8 +4,8 @@ import styles from './BottomNav.module.css';
 
 import Icon from './Icon';
 const buyerItems = [
-    { to: '/buyer/dashboard', icon: 'home', label: 'Home' },
-    { to: '/buyer/browse', icon: 'search', label: 'Browse' },
+    { to: '/', icon: 'home', label: 'Home' },
+    { to: '/buyer/dashboard', icon: 'chart', label: 'Activity' },
     { to: '/buyer/bids', icon: 'bolt', label: 'Bids' },
     { to: '/buyer/orders', icon: 'package', label: 'Orders' },
     { to: '/buyer/profile', icon: 'user', label: 'Profile' },
@@ -13,8 +13,8 @@ const buyerItems = [
 
 // A seller who is shopping gets a way back to the business in the last slot.
 const sellerShoppingItems = [
-    { to: '/buyer/dashboard', icon: 'home', label: 'Home' },
-    { to: '/buyer/browse', icon: 'search', label: 'Browse' },
+    { to: '/', icon: 'home', label: 'Home' },
+    { to: '/buyer/dashboard', icon: 'chart', label: 'Activity' },
     { to: '/buyer/bids', icon: 'bolt', label: 'Bids' },
     { to: '/buyer/orders', icon: 'package', label: 'Orders' },
     { to: '/seller/dashboard', icon: 'store', label: 'Business' },
@@ -27,7 +27,7 @@ const sellerItems = [
     { to: '/seller/orders', icon: 'package', label: 'Orders' },
     { to: '/seller/products', icon: 'bag', label: 'Products' },
     { to: '/seller/listings', icon: 'tag', label: 'Auctions' },
-    { to: '/buyer/dashboard', icon: 'cart', label: 'Shop' },
+    { to: '/', icon: 'cart', label: 'Shop' },
     { to: '/seller/profile', icon: 'user', label: 'Profile' },
 ];
 
@@ -40,7 +40,7 @@ const driverItems = [
 ];
 
 const visitorItems = [
-    { to: '/buyer/browse', icon: 'search', label: 'Browse' },
+    { to: '/', icon: 'search', label: 'Home' },
     { to: '/buyer/stores', icon: 'store', label: 'Stores' },
     { to: '/login', icon: 'key', label: 'Sign in' },
     { to: '/register', icon: 'user-plus', label: 'Sign up' },
@@ -59,6 +59,7 @@ export default function BottomNav({ role }) {
                 <NavLink
                     key={item.to}
                     to={item.to}
+                    end={item.to === '/'}
                     className={({ isActive }) =>
                         `${styles.item} ${isActive ? styles.itemActive : ''}`
                     }

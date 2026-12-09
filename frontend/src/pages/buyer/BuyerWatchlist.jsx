@@ -102,7 +102,7 @@ export default function BuyerWatchlist() {
                         </div>
                         <button
                             className={styles.browseBtn}
-                            onClick={() => navigate('/buyer/browse')}
+                            onClick={() => navigate('/')}
                         >
                             + Add more items
                         </button>
@@ -117,7 +117,7 @@ export default function BuyerWatchlist() {
                             </p>
                             <button
                                 className={styles.browseBtn}
-                                onClick={() => navigate('/buyer/browse')}
+                                onClick={() => navigate('/')}
                             >
                                 Browse auctions
                             </button>

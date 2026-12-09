@@ -160,7 +160,7 @@ export default function BuyerHome() {
                                 </p>
                                 <button
                                     className={styles.heroBtn}
-                                    onClick={() => navigate('/buyer/browse')}
+                                    onClick={() => navigate('/')}
                                 >
                                     Browse Auctions →
                                 </button>
@@ -319,7 +319,7 @@ export default function BuyerHome() {
                                 <div className={styles.section}>
                                     <div className={styles.sectionHead}>
                                         <h2 className={styles.sectionTitle}>Recommended for You</h2>
-                                        <button className={styles.viewAll} onClick={() => navigate('/buyer/browse')}>View all →</button>
+                                        <button className={styles.viewAll} onClick={() => navigate('/')}>View all →</button>
                                     </div>
                                     {auctions.length === 0 ? (
                                         <p className={styles.empty}>No recommendations yet.</p>

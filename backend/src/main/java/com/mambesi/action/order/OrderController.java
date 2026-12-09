@@ -6,6 +6,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +28,9 @@ public class OrderController {
 
     @Autowired
     private SellerAccess sellerAccess;
+
+    @Autowired
+    private OrderCancellationService cancellation;
 
     public OrderController(
             OrderRepository orders,
@@ -93,6 +97,13 @@ public class OrderController {
         return result.stream()
                 .map(o -> view(o, user))
                 .toList();
+    }
+
+    /** A buyer cancels an order they have not paid for yet. */
+    @PutMapping("/{id}/cancel")
+    public java.util.Map<String, String> cancel(@PathVariable UUID id, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        return java.util.Map.of("status", cancellation.cancelUnpaid(id, user).name());
     }
 
     @Transactional(readOnly = true)

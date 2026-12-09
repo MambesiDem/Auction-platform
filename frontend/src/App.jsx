@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Suspense, lazy } from 'react';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -41,6 +41,12 @@ const SHOPPERS = ['BUYER', 'SELLER'];
 // const BuyerDashboard = lazy(() => import('./pages/buyer/BuyerDashboard'));
 //const SellerDashboard = lazy(() => import('./pages/seller/SellerDashboard'));
 //const DriverDashboard = lazy(() => import('./pages/driver/DriverDashboard'));
+// Old links to /buyer/browse keep working and land on Home with the same search.
+function BrowseToHome() {
+    const { search } = useLocation();
+    return <Navigate to={`/${search}`} replace />;
+}
+
 const AdminDashboard  = lazy(() => import('./pages/admin/AdminDashboard'));
 
 export default function App() {
@@ -54,8 +60,12 @@ export default function App() {
                 }>
                     <Routes>
 
-                        {/* Visitors land on the storefront */}
-                        <Route path="/" element={<Navigate to="/buyer/browse" replace />} />
+                        {/* The storefront is the home page for everyone */}
+                        <Route path="/" element={
+                            <ShopRoute>
+                                <BuyerBrowse />
+                            </ShopRoute>
+                        } />
 
                         {/* Guest only — logged in users are redirected away */}
                         <Route path="/register" element={
@@ -72,11 +82,7 @@ export default function App() {
                             </ProtectedRoute>
                         } />
 
-                        <Route path="/buyer/browse" element={
-                            <ShopRoute>
-                                <BuyerBrowse />
-                            </ShopRoute>
-                        } />
+                        <Route path="/buyer/browse" element={<BrowseToHome />} />
 
                         {/* An auction item page, a Buy Now item page, and a seller's public profile */}
                         <Route path="/buyer/auction/:id" element={

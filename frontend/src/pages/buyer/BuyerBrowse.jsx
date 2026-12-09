@@ -9,11 +9,11 @@ import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import BidModal from '../../components/BidModal';
 import BuyNowListings from './BuyNowListings';
+import LocationBar from '../../components/LocationBar';
 import styles from './BuyerBrowse.module.css';
 import buyNowStyles from './BuyNowListings.module.css';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
-const CATEGORIES = ['All', 'Electronics', 'Fashion', 'Furniture', 'Vehicles', 'Art', 'Collectables', 'Other'];
 const SORT_OPTIONS = [
     { value: 'ending', label: 'Ending soonest' },
     { value: 'newest', label: 'Newest first' },
@@ -25,10 +25,13 @@ const SORT_OPTIONS = [
 export default function BuyerBrowse() {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
-    // Links such as /buyer/browse?mode=buy-now open the Buy Now tab.
-    const [mode, setMode] = useState(() =>
-        searchParams.get('mode') === 'buy-now' ? 'buyNow' : 'auctions'
-    );
+    // Home shows everything. Links such as /?mode=buy-now open one tab.
+    const [mode, setMode] = useState(() => {
+        const wanted = searchParams.get('mode');
+        if (wanted === 'buy-now') return 'buyNow';
+        if (wanted === 'auctions') return 'auctions';
+        return 'all';
+    });
     const [watchlisted, setWatchlisted] = useState({});
     const { user } = useAuth();
     const requireLogin = useLoginGate();
@@ -37,7 +40,6 @@ export default function BuyerBrowse() {
     const [loading, setLoading] = useState(true);
     const [selectedAuction, setSelectedAuction] = useState(null);
     const [timers, setTimers] = useState({});
-    const [category, setCategory] = useState('All');
     const [sort, setSort] = useState('ending');
     const [minPrice, setMinPrice] = useState('');
     const [maxPrice, setMaxPrice] = useState('');
@@ -109,7 +111,7 @@ export default function BuyerBrowse() {
         }
 
         setFiltered(result);
-    }, [clock, auctions, search, category, sort, minPrice, maxPrice]);
+    }, [clock, auctions, search, sort, minPrice, maxPrice]);
 
 
     const toggleWatchlist = async (e, auctionId) => {
@@ -166,13 +168,12 @@ export default function BuyerBrowse() {
         const next = new URLSearchParams(searchParams);
         next.delete('q');
         setSearchParams(next, { replace: true });
-        setCategory('All');
         setMinPrice('');
         setMaxPrice('');
         setSort('ending');
     };
 
-    const hasFilters = search || category !== 'All' || minPrice || maxPrice || sort !== 'ending';
+    const hasFilters = search || minPrice || maxPrice || sort !== 'ending';
 
     return (
         <div className={styles.layout}>
@@ -183,12 +184,23 @@ export default function BuyerBrowse() {
 
                 <div className={styles.content}>
 
-                    {/* Auctions | Buy Now */}
+                    <LocationBar />
+
+                    {/* All | Auctions | Buy Now */}
                     <div
                         className={buyNowStyles.modeTabs}
                         role="tablist"
                         aria-label="Browse by sale type"
                     >
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={mode === 'all'}
+                            className={`${buyNowStyles.modeTab} ${mode === 'all' ? buyNowStyles.modeTabActive : ''}`}
+                            onClick={() => setMode('all')}
+                        >
+                            All
+                        </button>
                         <button
                             type="button"
                             role="tab"
@@ -209,16 +221,14 @@ export default function BuyerBrowse() {
                         </button>
                     </div>
 
-                    {mode === 'buyNow' ? (
-                        <BuyNowListings search={search} />
-                    ) : loading ? (
+                    {mode === 'buyNow' ? null : loading ? (
                         <div className={styles.loading}>Loading auctions...</div>
                     ) : (
                         <>
                             {/* Page header */}
                             <div className={styles.pageHeader}>
                                 <div>
-                                    <h1 className={styles.pageTitle}>Browse Auctions</h1>
+                                    <h1 className={styles.pageTitle}>{mode === 'all' ? 'Auctions' : 'Browse auctions'}</h1>
                                     <p className={styles.pageSubtitle}>
                                         {filtered.length} auction{filtered.length !== 1 ? 's' : ''} available
                                         {search.trim() && <> for “{search.trim()}”</>}
@@ -277,19 +287,6 @@ export default function BuyerBrowse() {
                                     )}
                                 </div>
                             )}
-
-                            {/* Category pills */}
-                            <div className={styles.categories}>
-                                {CATEGORIES.map(cat => (
-                                    <button
-                                        key={cat}
-                                        className={`${styles.catPill} ${category === cat ? styles.catPillActive : ''}`}
-                                        onClick={() => setCategory(cat)}
-                                    >
-                                        {cat}
-                                    </button>
-                                ))}
-                            </div>
 
                             {/* Auction grid */}
                             {filtered.length === 0 ? (
@@ -396,6 +393,20 @@ export default function BuyerBrowse() {
                                     })}
                                 </div>
                             )}
+                        </>
+                    )}
+
+                    {mode !== 'auctions' && (
+                        <>
+                            {mode === 'all' && (
+                                <div className={styles.pageHeader}>
+                                    <div>
+                                        <h2 className={styles.pageTitle}>Buy Now</h2>
+                                        <p className={styles.pageSubtitle}>Buy it straight away at a fixed price</p>
+                                    </div>
+                                </div>
+                            )}
+                            <BuyNowListings search={search} />
                         </>
                     )}
 

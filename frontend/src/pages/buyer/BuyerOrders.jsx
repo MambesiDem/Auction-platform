@@ -316,13 +316,13 @@ export default function BuyerOrders() {
                             <div className={extras.emptyButtons}>
                                 <button
                                     className={styles.browseBtn}
-                                    onClick={() => navigate('/buyer/browse')}
+                                    onClick={() => navigate('/')}
                                 >
                                     Browse auctions
                                 </button>
                                 <button
                                     className={extras.secondaryBtn}
-                                    onClick={() => navigate('/buyer/browse?mode=buy-now')}
+                                    onClick={() => navigate('/?mode=buy-now')}
                                 >
                                     Browse Buy Now
                                 </button>

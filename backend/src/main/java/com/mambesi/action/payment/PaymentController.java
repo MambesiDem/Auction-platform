@@ -135,10 +135,21 @@ public class PaymentController {
                 .toList();
     }
 
+    @PostMapping("/initiate-order/{orderId}")
+    public ResponseEntity<String> initiateForOrder(@PathVariable UUID orderId, Authentication auth){
+        return ResponseEntity.ok(service.initiatePaymentForOrder(orderId, user(auth).getEmail()));
+    }
+
     @Transactional(readOnly=true)
     @GetMapping("/status/{id}")
     public PaymentResponse status(@PathVariable UUID id,Authentication a){
         return service.mapToResponse(service.getPaymentByAuctionId(id,user(a).getEmail()));
+    }
+
+    @Transactional(readOnly=true)
+    @GetMapping("/status-by-order/{orderId}")
+    public PaymentResponse statusByOrder(@PathVariable UUID orderId,Authentication a){
+        return service.mapToResponse(service.getPaymentByOrderId(orderId,user(a).getEmail()));
     }
 
     public record Confirmation(@NotBlank @Size(max=300)String reference){}

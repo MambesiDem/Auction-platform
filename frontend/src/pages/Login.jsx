@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import axiosInstance from '../api/axiosInstance';
 import { useAuth } from '../context/AuthContext';
 import styles from './Auth.module.css';
 
 export default function Login() {
     const navigate = useNavigate();
+    const location = useLocation();
     const { login } = useAuth();
     const [form, setForm] = useState({ email: '', password: '' });
     const [error, setError] = useState('');
@@ -34,9 +35,16 @@ export default function Login() {
 
             login(userData, token);
 
+            // Back to the page they were on, if they came from the storefront.
+            const from = location.state?.from;
+            if (from && (userData.role === 'BUYER' || userData.role === 'SELLER')) {
+                navigate(from, { replace: true });
+                return;
+            }
+
             switch (userData.role) {
                 case 'SELLER': navigate('/seller/dashboard'); break;
-                case 'BUYER':  navigate('/buyer/dashboard');  break;
+                case 'BUYER':  navigate('/');  break;
                 case 'DRIVER': navigate('/driver/dashboard'); break;
                 case 'ADMIN':  navigate('/admin/dashboard');  break;
                 default:       navigate('/');
@@ -53,7 +61,7 @@ export default function Login() {
             <div className={styles.card}>
                 <div className={styles.brand}>
                     <div className={styles.brandDot} />
-                    <span className={styles.brandName}>Bidora</span>
+                    <span className={styles.brandName}>ConnSB</span>
                 </div>
 
                 <h1 className={styles.title}>Welcome back</h1>
@@ -105,6 +113,9 @@ export default function Login() {
                 <hr className={styles.divider} />
                 <p className={styles.linkRow}>
                     Don't have an account? <Link to="/register">Register</Link>
+                </p>
+                <p className={styles.linkRow}>
+                    <Link to="/">Continue browsing as a visitor</Link>
                 </p>
             </div>
         </div>

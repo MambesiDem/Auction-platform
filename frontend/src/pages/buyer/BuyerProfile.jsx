@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { useAuth } from '../../context/AuthContext';
 import Sidebar from '../../components/Sidebar';
 import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import styles from './BuyerProfile.module.css';
+import place from './ProfileLocation.module.css';
 
 export default function BuyerProfile() {
     const { user } = useAuth();
@@ -15,6 +17,21 @@ export default function BuyerProfile() {
     const [loading, setLoading] = useState(false);
     const [success, setSuccess] = useState('');
     const [error, setError] = useState('');
+    // The default delivery address, shown as a pin at the top. Drivers and admins have none.
+    const [location, setLocation] = useState(null);
+    const [locationLoaded, setLocationLoaded] = useState(false);
+    const canHaveAddress = user?.role === 'BUYER' || user?.role === 'SELLER';
+
+    useEffect(() => {
+        if (!canHaveAddress) return;
+        axiosInstance.get('/api/addresses')
+            .then(res => {
+                const list = res.data || [];
+                setLocation(list.find(item => item.isDefault) || list[0] || null);
+            })
+            .catch(() => setLocation(null))
+            .finally(() => setLocationLoaded(true));
+    }, [canHaveAddress]);
 
     useEffect(() => {
         if (user?.fullName) setFullName(user.fullName);
@@ -83,6 +100,24 @@ export default function BuyerProfile() {
                             <span className={styles.roleBadge}>
                                 {user?.role?.charAt(0) + user?.role?.slice(1).toLowerCase()}
                             </span>
+                            {canHaveAddress && locationLoaded && (
+                                <div className={place.wrap}>
+                                    <svg className={place.pin} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                        <path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" />
+                                        <circle cx="12" cy="10" r="2.5" />
+                                    </svg>
+                                    {location ? (
+                                        <>
+                                            <span className={place.text}>
+                                                {[location.address?.suburb, location.address?.city].filter(Boolean).join(', ')}
+                                            </span>
+                                            <Link to="/buyer/addresses" className={place.link}>Change</Link>
+                                        </>
+                                    ) : (
+                                        <Link to="/buyer/addresses" className={place.link}>Add your delivery address</Link>
+                                    )}
+                                </div>
+                            )}
                             <div className={styles.avatarDivider} />
                             <div className={styles.avatarStat}>
                                 <p className={styles.avatarStatLabel}>Member since</p>

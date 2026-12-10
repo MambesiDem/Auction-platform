@@ -6,6 +6,7 @@ import com.mambesi.action.security.JwtService;
 import com.mambesi.action.user.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
@@ -21,6 +22,9 @@ public class DeliveryController {
     private final DeliveryService deliveryService;
     private final JwtService jwtService;
 
+    @Autowired
+    private DeliveryAddressService deliveryAddresses;
+
     public DeliveryController(DeliveryService deliveryService, JwtService jwtService) {
         this.deliveryService = deliveryService;
         this.jwtService = jwtService;
@@ -31,8 +35,19 @@ public class DeliveryController {
     @PostMapping
     public DeliveryResponse createDelivery(@Valid @RequestBody DeliveryRequest request,
                                            HttpServletRequest httpRequest) {
+        if ((request.getAuctionId() == null) == (request.getOrderId() == null)) {
+            throw new IllegalArgumentException(
+                    "Choose either an auction or an order to book collection for.");
+        }
+
         String email = extractEmail(httpRequest);
-        Delivery delivery = deliveryService.createDelivery(request.getAuctionId(), email, request.preparationEvidence());
+
+        Delivery delivery = request.getOrderId() != null
+                ? deliveryService.createDeliveryForOrder(
+                request.getOrderId(), email, request.preparationEvidence())
+                : deliveryService.createDelivery(
+                request.getAuctionId(), email, request.preparationEvidence());
+
         return mapToResponse(delivery);
     }
 
@@ -130,24 +145,74 @@ public class DeliveryController {
     }
 
     private DeliveryResponse mapToResponse(Delivery delivery) {
+        var auction = delivery.getAuctionItem();
+        var order = delivery.getOrder();
+
+        String listingTitle = order != null
+                && order.getListingTitle() != null
+                && !order.getListingTitle().isBlank()
+                ? order.getListingTitle()
+                : auction != null ? auction.getTitle() : null;
+
         DeliveryResponse response = new DeliveryResponse(
                 delivery.getId(),
-                delivery.getAuctionItem().getId(),
-                delivery.getAuctionItem().getTitle(),
-                delivery.getStatus() == DeliveryStatus.PENDING ? null : delivery.getSeller().getEmail(),
-                delivery.getStatus() == DeliveryStatus.PENDING ? null : delivery.getBuyer().getEmail(),
-                delivery.getDriver() != null ? delivery.getDriver().getEmail() : null,
+                auction != null ? auction.getId() : null,
+                auction != null ? auction.getTitle() : null,
+                delivery.getStatus() == DeliveryStatus.PENDING
+                        ? null : delivery.getSeller().getEmail(),
+                delivery.getStatus() == DeliveryStatus.PENDING
+                        ? null : delivery.getBuyer().getEmail(),
+                delivery.getDriver() != null
+                        ? delivery.getDriver().getEmail() : null,
                 delivery.getStatus(),
                 delivery.getCreatedAt(),
                 delivery.getUpdatedAt()
         );
+
+        response.setOrderId(order != null ? order.getId() : null);
+        response.setListingTitle(listingTitle);
+
         String viewer = getAuthenticatedEmail();
-        if (viewer.equals(delivery.getSeller().getEmail()) &&
-                delivery.getStatus()==DeliveryStatus.ACCEPTED)
+
+        boolean admin = org.springframework.security.core.context.SecurityContextHolder
+                .getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(g -> "ADMIN".equals(g.getAuthority()));
+        boolean assignedDriver = delivery.getDriver() != null
+                && delivery.getDriver().getEmail().equalsIgnoreCase(viewer);
+        boolean sellerSide = deliveryService.isSellerSide(delivery, viewer);
+        boolean buyerSide = delivery.getBuyer().getEmail().equalsIgnoreCase(viewer);
+
+        deliveryAddresses.decorate(response, delivery,
+                admin || sellerSide || assignedDriver,
+                admin || buyerSide || assignedDriver);
+
+        // Delivery money. The buyer sees the price only. A driver also sees their share and the platform's.
+        if (order != null && order.getDeliveryFee() != null) {
+            boolean driverRole = org.springframework.security.core.context.SecurityContextHolder
+                    .getContext().getAuthentication().getAuthorities().stream()
+                    .anyMatch(g -> "DRIVER".equals(g.getAuthority()));
+
+            if (admin || driverRole) {
+                response.setDeliveryPrice(order.getDeliveryFee());
+                response.setPayout(order.getDeliveryDriverAmount());
+                response.setPlatformShare(order.getDeliveryPlatformAmount());
+                response.setDistanceKm(order.getDeliveryDistanceKm());
+            } else if (buyerSide) {
+                response.setDeliveryPrice(order.getDeliveryFee());
+            }
+        }
+
+        // Only the seller receives the pickup code, after driver acceptance.
+        if (delivery.getStatus() == DeliveryStatus.ACCEPTED
+                && deliveryService.isSellerSide(delivery, viewer)) {
             response.setPickupCode(delivery.getPickupCode());
-        if (viewer.equals(delivery.getBuyer().getEmail()) &&
-                delivery.getStatus()==DeliveryStatus.IN_TRANSIT)
+        }
+
+        // Only the buyer receives the delivery code, while in transit.
+        if (viewer.equals(delivery.getBuyer().getEmail())
+                && delivery.getStatus() == DeliveryStatus.IN_TRANSIT) {
             response.setDeliveryCode(delivery.getDeliveryCode());
+        }
 
         return response;
     }

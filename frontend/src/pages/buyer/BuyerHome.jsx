@@ -1,7 +1,7 @@
 import RunnerUpOffers from '../../components/RunnerUpOffers';
 import { applyBid, latestPayment, auctionDate, useAuctionSync, auctionState, canPayForAuction } from '../../utils/auctionLifecycle';
 import { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { getAllPages } from '../../api/transactions';
 import { useAuth } from '../../context/AuthContext';
@@ -21,6 +21,7 @@ export default function BuyerHome() {
     const [payments, setPayments] = useState([]);
     // eslint-disable-next-line no-unused-vars
     const [myLosses, setMyLosses] = useState([]);
+    const [watchlistCount, setWatchlistCount] = useState(0);
     const [selectedAuction, setSelectedAuction] = useState(null);
     const [loading, setLoading] = useState(true);
     const [offers, setOffers] = useState([]);
@@ -31,13 +32,14 @@ export default function BuyerHome() {
     const fetchData = useCallback(async () => {
         const offerRequest = axiosInstance.get('/api/auctions/offers').then(r => setOffers(r.data)).catch(e => console.error('Offers unavailable', e));
         try {
-            const [auctionsRes, winsRes, deliveriesRes, paymentsRes, lossesRes, activeBidsRes] = await Promise.allSettled([
+            const [auctionsRes, winsRes, deliveriesRes, paymentsRes, lossesRes, activeBidsRes, watchlistRes] = await Promise.allSettled([
                 axiosInstance.get('/api/auctions', { params: { activeOnly: true, size: 20 } }),
                 getAllPages('/api/auctions/my-wins'),
                 axiosInstance.get('/api/deliveries/my-purchases'),
                 axiosInstance.get('/api/payments/my-payments'),
                 getAllPages('/api/auctions/my-losses').catch(() => ({ data: [] })),
                 getAllPages('/api/auctions/my-active-bids'),
+                axiosInstance.get('/api/watchlist'),
             ]);
             const apply = (result, setter, transform = data => data) => {
                 if (result.status === 'fulfilled') setter(transform(result.value.data));
@@ -46,6 +48,7 @@ export default function BuyerHome() {
             apply(auctionsRes, setAuctions, data => data.filter(a => auctionState(a) !== 'Closed'));
             apply(winsRes, setMyWins); apply(deliveriesRes, setDeliveries); apply(paymentsRes, setPayments);
             apply(lossesRes, setMyLosses); apply(activeBidsRes, setMyActiveBids);
+            apply(watchlistRes, setWatchlistCount, data => (Array.isArray(data) ? data.length : 0));
             const won = winsRes.status === 'fulfilled' ? winsRes.value.data : [];
             const jobs = deliveriesRes.status === 'fulfilled' ? deliveriesRes.value.data : [];
             setRecentActivity([
@@ -157,7 +160,7 @@ export default function BuyerHome() {
                                 </p>
                                 <button
                                     className={styles.heroBtn}
-                                    onClick={() => navigate('/buyer/browse')}
+                                    onClick={() => navigate('/')}
                                 >
                                     Browse Auctions →
                                 </button>
@@ -174,7 +177,7 @@ export default function BuyerHome() {
                                 { icon: '⚡', value: myActiveBids.filter(a => auctionState(a, clock) !== 'Closed').length, label: 'Active Bids', link: '/buyer/bids' },
                                 { icon: '🏆', value: myWins.length, label: 'Won Auctions', link: '/buyer/orders' },
                                 { icon: '📦', value: pendingDeliveries, label: 'Orders', link: '/buyer/orders' },
-                                { icon: '❤️', value: 0, label: 'Watchlist', link: '/buyer/watchlist' },
+                                { icon: '❤️', value: watchlistCount, label: 'Watchlist', link: '/buyer/watchlist' },
                             ].map(stat => (
                                 <div key={stat.label} className={styles.statCard} onClick={() => navigate(stat.link)}>
                                     <span className={styles.statIcon}>{stat.icon}</span>
@@ -210,7 +213,14 @@ export default function BuyerHome() {
                                                         <div className={styles.auctionImgPlaceholder}>📦</div>
                                                     )}
                                                     <div className={styles.auctionInfo}>
-                                                        <p className={styles.auctionTitle}>{auction.title}</p>
+                                                        <p className={styles.auctionTitle}>
+                                                            <Link
+                                                                to={`/buyer/auction/${auction.id}`}
+                                                                style={{ color: 'inherit', textDecoration: 'none' }}
+                                                            >
+                                                                {auction.title}
+                                                            </Link>
+                                                        </p>
                                                         <p className={styles.auctionMeta}>
                                                             {auction.bidsCount || 0} bids
                                                             {auction.extended && <span className={styles.extendedBadge}> · Extended</span>}
@@ -309,7 +319,7 @@ export default function BuyerHome() {
                                 <div className={styles.section}>
                                     <div className={styles.sectionHead}>
                                         <h2 className={styles.sectionTitle}>Recommended for You</h2>
-                                        <button className={styles.viewAll}>View all →</button>
+                                        <button className={styles.viewAll} onClick={() => navigate('/')}>View all →</button>
                                     </div>
                                     {auctions.length === 0 ? (
                                         <p className={styles.empty}>No recommendations yet.</p>
@@ -318,15 +328,29 @@ export default function BuyerHome() {
                                             {auctions.filter(a => auctionState(a, clock) !== 'Closed').slice(0, 4).map(auction => {
                                                 const timer = timers[auction.id];
                                                 return (
-                                                    <div key={'rec-' + auction.id} className={styles.card}>
+                                                    <div
+                                                        key={'rec-' + auction.id}
+                                                        className={styles.card}
+                                                        onClick={() => navigate(`/buyer/auction/${auction.id}`)}
+                                                    >
                                                         {auction.imageUrl ? (
                                                             <img src={auction.imageUrl} alt={auction.title} className={styles.cardImg} />
                                                         ) : (
                                                             <div className={styles.cardImgPlaceholder}>📦</div>
                                                         )}
-                                                        <button className={styles.wishlistBtn}>❤️</button>
                                                         <div className={styles.cardBody}>
-                                                            <p className={styles.cardTitle}>{auction.title}</p>
+                                                            <p className={styles.cardTitle}>
+                                                                <Link
+                                                                    to={`/buyer/auction/${auction.id}`}
+                                                                    style={{ color: 'inherit', textDecoration: 'none' }}
+                                                                    onClick={e => e.stopPropagation()}
+                                                                >
+                                                                    {auction.title}
+                                                                </Link>
+                                                            </p>
+                                                            {auction.sellerName && (
+                                                                <p className={styles.cardMeta}>by {auction.sellerName}</p>
+                                                            )}
                                                             <p className={styles.cardPrice}>R{auction.currentPrice?.toLocaleString()}</p>
                                                             <p className={styles.cardMeta}>
                                                                 {timer?.state === 'live' && `⏱ ${timer.label}`}
@@ -345,32 +369,17 @@ export default function BuyerHome() {
                             {/* Right panel — desktop only */}
                             <div className={styles.gridRight}>
 
-                                {/* Ready to find something */}
-                                <div className={styles.rightCard}>
-                                    <div className={styles.rightCardIcon}>🛒</div>
-                                    <h3 className={styles.rightCardTitle}>Ready to find something?</h3>
-                                    <p className={styles.rightCardSub}>Explore thousands of items from local sellers, small businesses and informal traders.</p>
-                                    <button
-                                        className={styles.rightCardBtn}
-                                        onClick={() => navigate('/buyer/browse')}
-                                    >
-                                        Browse Auctions →
-                                    </button>
-                                </div>
-
                                 {/* Safe. Local. Reliable. */}
                                 <div className={`${styles.rightCard} ${styles.rightCardDark}`}>
                                     <span className={styles.rightCardBigIcon}>🛵</span>
                                     <h3 className={styles.rightCardTitleLight}>Safe. Local. Reliable.</h3>
                                     <p className={styles.rightCardSubLight}>Get your items delivered by verified ConnSB drivers across South Africa.</p>
-                                    <button className={styles.rightCardBtnOutline}>Learn More →</button>
                                 </div>
 
                                 {/* Recent Activity */}
                                 <div className={styles.rightCard}>
                                     <div className={styles.sectionHead}>
                                         <h3 className={styles.rightCardTitle}>Recent Activity</h3>
-                                        <button className={styles.viewAll}>View all →</button>
                                     </div>
                                     {recentActivity.length === 0 ? (
                                         <p className={styles.empty}>No recent activity.</p>
@@ -389,16 +398,6 @@ export default function BuyerHome() {
                                 </div>
 
                             </div>
-                        </div>
-
-                        {/* Support local banner */}
-                        <div className={styles.banner}>
-                            <div className={styles.bannerText}>
-                                <h2 className={styles.bannerTitle}>Support local.<br/>Shop smarter.</h2>
-                                <p className={styles.bannerSub}>From everyday essentials to rare finds — ConnSB connects you to real people in your community.</p>
-                                <button className={styles.bannerBtn}>Browse Now →</button>
-                            </div>
-                            <div className={styles.bannerBadge}>Stronger<br/>Together</div>
                         </div>
 
                     </div>

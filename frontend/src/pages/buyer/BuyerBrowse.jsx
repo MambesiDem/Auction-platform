@@ -3,14 +3,17 @@ import { useEffect, useState, useCallback } from 'react';
 import axiosInstance from '../../api/axiosInstance';
 import { getAllPages } from '../../api/transactions';
 import { useAuth } from '../../context/AuthContext';
+import useLoginGate from '../../utils/useLoginGate';
 import Sidebar from '../../components/Sidebar';
 import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import BidModal from '../../components/BidModal';
+import BuyNowListings from './BuyNowListings';
+import LocationBar from '../../components/LocationBar';
 import styles from './BuyerBrowse.module.css';
-import { useSearchParams } from 'react-router-dom';
+import buyNowStyles from './BuyNowListings.module.css';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
-const CATEGORIES = ['All', 'Electronics', 'Fashion', 'Furniture', 'Vehicles', 'Art', 'Collectables', 'Other'];
 const SORT_OPTIONS = [
     { value: 'ending', label: 'Ending soonest' },
     { value: 'newest', label: 'Newest first' },
@@ -20,20 +23,30 @@ const SORT_OPTIONS = [
 ];
 
 export default function BuyerBrowse() {
+    const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
+    // Home shows everything. Links such as /?mode=buy-now open one tab.
+    const [mode, setMode] = useState(() => {
+        const wanted = searchParams.get('mode');
+        if (wanted === 'buy-now') return 'buyNow';
+        if (wanted === 'auctions') return 'auctions';
+        return 'all';
+    });
     const [watchlisted, setWatchlisted] = useState({});
     const { user } = useAuth();
+    const requireLogin = useLoginGate();
     const [auctions, setAuctions] = useState([]);
     const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
     const [selectedAuction, setSelectedAuction] = useState(null);
     const [timers, setTimers] = useState({});
-    const [search, setSearch] = useState('');
-    const [category, setCategory] = useState('All');
     const [sort, setSort] = useState('ending');
     const [minPrice, setMinPrice] = useState('');
     const [maxPrice, setMaxPrice] = useState('');
     const [showFilters, setShowFilters] = useState(false);
-    const [searchParams] = useSearchParams();
+
+    // The search text lives in the address (?q=). The top bar writes it, this page reads it.
+    const search = searchParams.get('q') || '';
 
     const fetchData = useCallback(async () => {
         try {
@@ -49,14 +62,17 @@ export default function BuyerBrowse() {
     // WebSocket for live price updates
     const clock = useAuctionSync(fetchData, true, bid => { setAuctions(prev => applyBid(prev, bid)); });
 
-
+    // Hearts start filled for items that are already saved.
     useEffect(() => {
-        const q = searchParams.get('q');
-        if (q) {
-            setSearch(q);
-            setShowFilters(false);
-        }
-    }, [searchParams]);
+        if (!user) return; // visitors have no watchlist
+        axiosInstance.get('/api/watchlist')
+            .then(res => {
+                const saved = {};
+                (Array.isArray(res.data) ? res.data : []).forEach(a => { saved[a.id] = true; });
+                setWatchlisted(saved);
+            })
+            .catch(err => console.error('Failed to load watchlist', err));
+    }, [user]);
 
     // Apply filters and sort
     useEffect(() => {
@@ -64,10 +80,11 @@ export default function BuyerBrowse() {
 
         // Search
         if (search.trim()) {
-            const q = search.toLowerCase();
+            const q = search.trim().toLowerCase();
             result = result.filter(a =>
                 a.title?.toLowerCase().includes(q) ||
-                a.description?.toLowerCase().includes(q)
+                a.description?.toLowerCase().includes(q) ||
+                a.sellerName?.toLowerCase().includes(q)
             );
         }
 
@@ -94,11 +111,12 @@ export default function BuyerBrowse() {
         }
 
         setFiltered(result);
-    }, [clock, auctions, search, category, sort, minPrice, maxPrice]);
+    }, [clock, auctions, search, sort, minPrice, maxPrice]);
 
 
     const toggleWatchlist = async (e, auctionId) => {
         e.stopPropagation();
+        if (!requireLogin()) return;
         try {
             if (watchlisted[auctionId]) {
                 await axiosInstance.delete(`/api/watchlist/${auctionId}`);
@@ -147,198 +165,249 @@ export default function BuyerBrowse() {
     }, [auctions, clock]);
 
     const clearFilters = () => {
-        setSearch('');
-        setCategory('All');
+        const next = new URLSearchParams(searchParams);
+        next.delete('q');
+        setSearchParams(next, { replace: true });
         setMinPrice('');
         setMaxPrice('');
         setSort('ending');
     };
 
-    const hasFilters = search || category !== 'All' || minPrice || maxPrice || sort !== 'ending';
-
-    if (loading) return (
-        <div className={styles.layout}>
-            <Sidebar role={user?.role} />
-            <div className={styles.main}>
-                <TopBar onSearch={setSearch} />
-                <div className={styles.loading}>Loading auctions...</div>
-            </div>
-            <BottomNav role={user?.role} />
-        </div>
-    );
+    const hasFilters = search || minPrice || maxPrice || sort !== 'ending';
 
     return (
         <div className={styles.layout}>
             <Sidebar role={user?.role} />
 
             <div className={styles.main}>
-                <TopBar onSearch={setSearch} />
+                <TopBar />
 
                 <div className={styles.content}>
 
-                    {/* Page header */}
-                    <div className={styles.pageHeader}>
-                        <div>
-                            <h1 className={styles.pageTitle}>Browse Auctions</h1>
-                            <p className={styles.pageSubtitle}>
-                                {filtered.length} auction{filtered.length !== 1 ? 's' : ''} available
-                            </p>
-                        </div>
+                    <LocationBar />
+
+                    {/* All | Auctions | Buy Now */}
+                    <div
+                        className={buyNowStyles.modeTabs}
+                        role="tablist"
+                        aria-label="Browse by sale type"
+                    >
                         <button
-                            className={`${styles.filterToggle} ${showFilters ? styles.filterToggleActive : ''}`}
-                            onClick={() => setShowFilters(!showFilters)}
+                            type="button"
+                            role="tab"
+                            aria-selected={mode === 'all'}
+                            className={`${buyNowStyles.modeTab} ${mode === 'all' ? buyNowStyles.modeTabActive : ''}`}
+                            onClick={() => setMode('all')}
                         >
-                            🎛 Filters {hasFilters && <span className={styles.filterDot} />}
+                            All
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={mode === 'auctions'}
+                            className={`${buyNowStyles.modeTab} ${mode === 'auctions' ? buyNowStyles.modeTabActive : ''}`}
+                            onClick={() => setMode('auctions')}
+                        >
+                            Auctions
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={mode === 'buyNow'}
+                            className={`${buyNowStyles.modeTab} ${mode === 'buyNow' ? buyNowStyles.modeTabActive : ''}`}
+                            onClick={() => setMode('buyNow')}
+                        >
+                            Buy Now
                         </button>
                     </div>
 
-                    {/* Filter bar */}
-                    {showFilters && (
-                        <div className={styles.filterBar}>
-                            <div className={styles.filterGroup}>
-                                <label className={styles.filterLabel}>Sort by</label>
-                                <select
-                                    className={styles.filterSelect}
-                                    value={sort}
-                                    onChange={e => setSort(e.target.value)}
+                    {mode === 'buyNow' ? null : loading ? (
+                        <div className={styles.loading}>Loading auctions...</div>
+                    ) : (
+                        <>
+                            {/* Page header */}
+                            <div className={styles.pageHeader}>
+                                <div>
+                                    <h1 className={styles.pageTitle}>{mode === 'all' ? 'Auctions' : 'Browse auctions'}</h1>
+                                    <p className={styles.pageSubtitle}>
+                                        {filtered.length} auction{filtered.length !== 1 ? 's' : ''} available
+                                        {search.trim() && <> for “{search.trim()}”</>}
+                                    </p>
+                                </div>
+                                <button
+                                    className={`${styles.filterToggle} ${showFilters ? styles.filterToggleActive : ''}`}
+                                    onClick={() => setShowFilters(!showFilters)}
                                 >
-                                    {SORT_OPTIONS.map(o => (
-                                        <option key={o.value} value={o.value}>{o.label}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div className={styles.filterGroup}>
-                                <label className={styles.filterLabel}>Min price (R)</label>
-                                <input
-                                    type="number"
-                                    className={styles.filterInput}
-                                    placeholder="0"
-                                    value={minPrice}
-                                    onChange={e => setMinPrice(e.target.value)}
-                                />
-                            </div>
-
-                            <div className={styles.filterGroup}>
-                                <label className={styles.filterLabel}>Max price (R)</label>
-                                <input
-                                    type="number"
-                                    className={styles.filterInput}
-                                    placeholder="Any"
-                                    value={maxPrice}
-                                    onChange={e => setMaxPrice(e.target.value)}
-                                />
-                            </div>
-
-                            {hasFilters && (
-                                <button className={styles.clearBtn} onClick={clearFilters}>
-                                    Clear all
+                                    🎛 Filters {hasFilters && <span className={styles.filterDot} />}
                                 </button>
+                            </div>
+
+                            {/* Filter bar */}
+                            {showFilters && (
+                                <div className={styles.filterBar}>
+                                    <div className={styles.filterGroup}>
+                                        <label className={styles.filterLabel}>Sort by</label>
+                                        <select
+                                            className={styles.filterSelect}
+                                            value={sort}
+                                            onChange={e => setSort(e.target.value)}
+                                        >
+                                            {SORT_OPTIONS.map(o => (
+                                                <option key={o.value} value={o.value}>{o.label}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div className={styles.filterGroup}>
+                                        <label className={styles.filterLabel}>Min price (R)</label>
+                                        <input
+                                            type="number"
+                                            className={styles.filterInput}
+                                            placeholder="0"
+                                            value={minPrice}
+                                            onChange={e => setMinPrice(e.target.value)}
+                                        />
+                                    </div>
+
+                                    <div className={styles.filterGroup}>
+                                        <label className={styles.filterLabel}>Max price (R)</label>
+                                        <input
+                                            type="number"
+                                            className={styles.filterInput}
+                                            placeholder="Any"
+                                            value={maxPrice}
+                                            onChange={e => setMaxPrice(e.target.value)}
+                                        />
+                                    </div>
+
+                                    {hasFilters && (
+                                        <button className={styles.clearBtn} onClick={clearFilters}>
+                                            Clear all
+                                        </button>
+                                    )}
+                                </div>
                             )}
-                        </div>
+
+                            {/* Auction grid */}
+                            {filtered.length === 0 ? (
+                                <div className={styles.emptyState}>
+                                    <div className={styles.emptyIcon}>🔍</div>
+                                    <h3 className={styles.emptyTitle}>No auctions found</h3>
+                                    <p className={styles.emptySub}>
+                                        {hasFilters
+                                            ? 'Try adjusting your filters or search term.'
+                                            : 'No live auctions right now. Check back soon.'}
+                                    </p>
+                                    {hasFilters && (
+                                        <button className={styles.clearBtn} onClick={clearFilters}>
+                                            Clear filters
+                                        </button>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className={styles.grid}>
+                                    {filtered.map(auction => {
+                                        const timer = timers[auction.id];
+                                        const isLive = timer?.state === 'live';
+
+                                        return (
+                                            <div key={auction.id} className={styles.card}>
+                                                {/* Image */}
+                                                <div
+                                                    className={styles.cardImageWrap}
+                                                    style={{ cursor: 'pointer' }}
+                                                    onClick={() => navigate(`/buyer/auction/${auction.id}`)}
+                                                >
+                                                    {auction.imageUrl ? (
+                                                        <img
+                                                            src={auction.imageUrl}
+                                                            alt={auction.title}
+                                                            className={styles.cardImage}
+                                                        />
+                                                    ) : (
+                                                        <div className={styles.cardImagePlaceholder}>
+                                                            <span>📦</span>
+                                                        </div>
+                                                    )}
+                                                    {/* Timer badge */}
+                                                    {timer && (
+                                                        <span className={`${styles.timerBadge} ${
+                                                            timer.state === 'upcoming' ? styles.timerUpcoming :
+                                                            timer.state === 'ended'   ? styles.timerEnded :
+                                                            styles.timerLive
+                                                        }`}>
+                                                            {timer.state === 'live' && '⏱ '}
+                                                            {timer.state === 'upcoming' ? `Starts ${timer.label}` : timer.label}
+                                                        </span>
+                                                    )}
+                                                    {/* Extended badge */}
+                                                    {auction.extended && (
+                                                        <span className={styles.extendedBadge}>+Extended</span>
+                                                    )}
+                                                    {/* Watchlist button */}
+                                                    <button
+                                                        className={styles.wishlistBtn}
+                                                        onClick={(e) => toggleWatchlist(e, auction.id)}
+                                                        title={watchlisted[auction.id] ? 'Remove from watchlist' : 'Add to watchlist'}
+                                                    >
+                                                        {watchlisted[auction.id] ? '❤️' : '♡'}
+                                                    </button>
+                                                </div>
+
+                                                {/* Card body */}
+                                                <div className={styles.cardBody}>
+                                                    <h3 className={styles.cardTitle}>
+                                                        <Link
+                                                            to={`/buyer/auction/${auction.id}`}
+                                                            style={{ color: 'inherit', textDecoration: 'none' }}
+                                                        >
+                                                            {auction.title}
+                                                        </Link>
+                                                    </h3>
+                                                    {auction.sellerName && (
+                                                        <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '0 0 6px' }}>
+                                                            by {auction.sellerName}{auction.sellerVerified ? ' ✓' : ''}
+                                                        </p>
+                                                    )}
+                                                    <p className={styles.cardDesc}>{auction.description}</p>
+
+                                                    <div className={styles.cardFooter}>
+                                                        <div>
+                                                            <p className={styles.cardPriceLabel}>Current bid</p>
+                                                            <p className={styles.cardPrice}>
+                                                                R{auction.currentPrice?.toLocaleString()}
+                                                            </p>
+                                                        </div>
+                                                        <button
+                                                            className={`${styles.bidBtn} ${!isLive ? styles.bidBtnDisabled : ''}`}
+                                                            onClick={() => isLive && requireLogin() && setSelectedAuction(auction)}
+                                                            disabled={!isLive}
+                                                        >
+                                                            {timer?.state === 'upcoming' ? 'Upcoming' :
+                                                             timer?.state === 'ended'   ? 'Ended' : 'Place bid'}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </>
                     )}
 
-                    {/* Category pills */}
-                    <div className={styles.categories}>
-                        {CATEGORIES.map(cat => (
-                            <button
-                                key={cat}
-                                className={`${styles.catPill} ${category === cat ? styles.catPillActive : ''}`}
-                                onClick={() => setCategory(cat)}
-                            >
-                                {cat}
-                            </button>
-                        ))}
-                    </div>
-
-                    {/* Auction grid */}
-                    {filtered.length === 0 ? (
-                        <div className={styles.emptyState}>
-                            <div className={styles.emptyIcon}>🔍</div>
-                            <h3 className={styles.emptyTitle}>No auctions found</h3>
-                            <p className={styles.emptySub}>
-                                {hasFilters
-                                    ? 'Try adjusting your filters or search term.'
-                                    : 'No live auctions right now. Check back soon.'}
-                            </p>
-                            {hasFilters && (
-                                <button className={styles.clearBtn} onClick={clearFilters}>
-                                    Clear filters
-                                </button>
-                            )}
-                        </div>
-                    ) : (
-                        <div className={styles.grid}>
-                            {filtered.map(auction => {
-                                const timer = timers[auction.id];
-                                const isLive = timer?.state === 'live';
-
-                                return (
-                                    <div key={auction.id} className={styles.card}>
-                                        {/* Image */}
-                                        <div className={styles.cardImageWrap}>
-                                            {auction.imageUrl ? (
-                                                <img
-                                                    src={auction.imageUrl}
-                                                    alt={auction.title}
-                                                    className={styles.cardImage}
-                                                />
-                                            ) : (
-                                                <div className={styles.cardImagePlaceholder}>
-                                                    <span>📦</span>
-                                                </div>
-                                            )}
-                                            {/* Timer badge */}
-                                            {timer && (
-                                                <span className={`${styles.timerBadge} ${
-                                                    timer.state === 'upcoming' ? styles.timerUpcoming :
-                                                    timer.state === 'ended'   ? styles.timerEnded :
-                                                    styles.timerLive
-                                                }`}>
-                                                    {timer.state === 'live' && '⏱ '}
-                                                    {timer.state === 'upcoming' ? `Starts ${timer.label}` : timer.label}
-                                                </span>
-                                            )}
-                                            {/* Extended badge */}
-                                            {auction.extended && (
-                                                <span className={styles.extendedBadge}>+Extended</span>
-                                            )}
-                                            {/* Watchlist button */}
-                                            <button
-                                                className={styles.wishlistBtn}
-                                                onClick={(e) => toggleWatchlist(e, auction.id)}
-                                                title={watchlisted[auction.id] ? 'Remove from watchlist' : 'Add to watchlist'}
-                                            >
-                                                {watchlisted[auction.id] ? '❤️' : '♡'}
-                                            </button>
-                                        </div>
-
-                                        {/* Card body */}
-                                        <div className={styles.cardBody}>
-                                            <h3 className={styles.cardTitle}>{auction.title}</h3>
-                                            <p className={styles.cardDesc}>{auction.description}</p>
-
-                                            <div className={styles.cardFooter}>
-                                                <div>
-                                                    <p className={styles.cardPriceLabel}>Current bid</p>
-                                                    <p className={styles.cardPrice}>
-                                                        R{auction.currentPrice?.toLocaleString()}
-                                                    </p>
-                                                </div>
-                                                <button
-                                                    className={`${styles.bidBtn} ${!isLive ? styles.bidBtnDisabled : ''}`}
-                                                    onClick={() => isLive && setSelectedAuction(auction)}
-                                                    disabled={!isLive}
-                                                >
-                                                    {timer?.state === 'upcoming' ? 'Upcoming' :
-                                                     timer?.state === 'ended'   ? 'Ended' : 'Place bid'}
-                                                </button>
-                                            </div>
-                                        </div>
+                    {mode !== 'auctions' && (
+                        <>
+                            {mode === 'all' && (
+                                <div className={styles.pageHeader}>
+                                    <div>
+                                        <h2 className={styles.pageTitle}>Buy Now</h2>
+                                        <p className={styles.pageSubtitle}>Buy it straight away at a fixed price</p>
                                     </div>
-                                );
-                            })}
-                        </div>
+                                </div>
+                            )}
+                            <BuyNowListings search={search} />
+                        </>
                     )}
 
                     <div style={{ height: '72px' }} />

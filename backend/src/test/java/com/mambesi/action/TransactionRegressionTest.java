@@ -25,6 +25,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,6 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.concurrent.TimeUnit;
 
+@ActiveProfiles("test")
 @SpringBootTest(properties={
  "spring.datasource.url=jdbc:h2:mem:connsb;DB_CLOSE_DELAY=-1;MODE=PostgreSQL",
  "spring.datasource.driver-class-name=org.h2.Driver","spring.jpa.hibernate.ddl-auto=create-drop",
@@ -51,23 +54,58 @@ import java.util.concurrent.TimeUnit;
  "payfast.return-url=http://localhost:3000/payment/success","payfast.cancel-url=http://localhost:3000/payment/cancel","payfast.notify-url=http://localhost/notify",
  "platform.commission=0.08","spring.task.scheduling.pool.size=1"
 })
+@TestPropertySource(properties = "delivery.require-address-for-payment=false")
 class TransactionRegressionTest {
- @Autowired AuctionRepository auctions;@Autowired AuctionService auctionService;@Autowired BidService bidService;
- @Autowired UserRepository users;@Autowired UserService userService;@Autowired OrderRepository orders;
- @Autowired PaymentRepository payments;@Autowired PaymentService paymentService;@Autowired DeliveryService deliveryService;@Autowired DeliveryRepository deliveries;
- @Autowired RunnerUpOfferRepository offers;@Autowired CaseService cases;@Autowired AuctionResponseMapper mapper;
- @Autowired WebApplicationContext web;@Autowired com.mambesi.action.security.JwtService tokens;
+ @Autowired AuctionRepository auctions;
+ @Autowired AuctionService auctionService;
+ @Autowired BidService bidService;
+ @Autowired UserRepository users;
+ @Autowired UserService userService;
+ @Autowired OrderRepository orders;
+ @Autowired PaymentRepository payments;
+ @Autowired PaymentService paymentService;
+ @Autowired DeliveryService deliveryService;
+ @Autowired DeliveryRepository deliveries;
+ @Autowired RunnerUpOfferRepository offers;
+ @Autowired CaseService cases;
+ @Autowired AuctionResponseMapper mapper;
+ @Autowired WebApplicationContext web;
+ @Autowired com.mambesi.action.security.JwtService tokens;
  @MockitoBean PayfastClient provider;
  User seller,a,b,c,driver,driver2,admin; MockMvc mvc;
  @BeforeEach void setup(){
-  reset(provider);when(provider.isSandbox()).thenReturn(true);when(provider.checkout(any())).thenReturn("https://sandbox.payfast.co.za/eng/process?test=true");
-  seller=user(Role.SELLER);a=user(Role.BUYER);b=user(Role.BUYER);c=user(Role.BUYER);driver=user(Role.DRIVER);driver2=user(Role.DRIVER);admin=user(Role.ADMIN);
+  reset(provider);when(provider.isSandbox()).thenReturn(true);
+  when(provider.checkout(any())).thenReturn("https://sandbox.payfast.co.za/eng/process?test=true");
+  seller=user(Role.SELLER);
+  a=user(Role.BUYER);b=user(Role.BUYER);c=user(Role.BUYER);
+  driver=user(Role.DRIVER);driver2=user(Role.DRIVER);
+  admin=user(Role.ADMIN);
   mvc=MockMvcBuilders.webAppContextSetup(web).apply(springSecurity()).build();
  }
- User user(Role role){User u=new User();u.setFullName("Test "+role);u.setEmail(UUID.randomUUID()+"@example.test");u.setPassword("test-hash");u.setRole(role);return users.save(u);}
- AuctionItem auction(Double reserve){AuctionItem x=new AuctionItem();x.setOwner(seller);x.setTitle("Test item");x.setDescription("Used item; intact screen, charger included");x.setStartingPrice(100);x.setReservePrice(reserve);x.setStartTime(AppTime.now().minusMinutes(1));x.setEndTime(AppTime.now().plusHours(2));x.setCommissionRate(0.08);return auctions.save(x);}
- Order close(AuctionItem x){auctionService.closeAuction(x.getId());return orders.findByAuctionItemId(x.getId()).orElseThrow();}
- Payment pay(AuctionItem x,User buyer){paymentService.initiatePayment(x.getId(),buyer.getEmail());Payment p=payments.findByAuctionItemId(x.getId()).orElseThrow();paymentService.applyNotification(new PaymentService.ValidatedNotification(p.getId(),UUID.randomUUID().toString(),"COMPLETE"));return payments.findById(p.getId()).orElseThrow();}
+ User user(Role role){User u=new User();
+  u.setFullName("Test "+role);
+  u.setEmail(UUID.randomUUID()+"@example.test");
+  u.setPassword("test-hash");
+  u.setRole(role);
+  return users.save(u);}
+ AuctionItem auction(Double reserve){AuctionItem x=new AuctionItem();
+  x.setOwner(seller);x.setTitle("Test item");
+  x.setDescription("Used item; intact screen, charger included");
+  x.setStartingPrice(100);x.setReservePrice(reserve);
+  x.setStartTime(AppTime.now().minusMinutes(1));
+  x.setEndTime(AppTime.now().plusHours(2));
+  x.setCommissionRate(0.08);return auctions.save(x);
+ }
+ Order close(AuctionItem x) {
+  auctionService.closeAuction(x.getId());
+  return orders.findByAuctionItemId(x.getId()).orElseThrow();
+ }
+ Payment pay(AuctionItem x,User buyer){
+  paymentService.initiatePayment(x.getId(),buyer.getEmail());
+  Payment p=payments.findByAuctionItemId(x.getId()).orElseThrow();
+  paymentService.applyNotification(new PaymentService.ValidatedNotification(p.getId(),UUID.randomUUID().toString(),"COMPLETE"));
+  return payments.findById(p.getId()).orElseThrow();
+ }
  void expire(Order o){o.setPaymentDeadline(AppTime.now().minusMinutes(1));orders.save(o);}
  @Test void firstBidThenIncrementAndLeaderBlock(){AuctionItem x=auction(null);bidService.placeBid(x.getId(),100,a.getEmail());assertThrows(IllegalArgumentException.class,()->bidService.placeBid(x.getId(),100,b.getEmail()));bidService.placeBid(x.getId(),105,b.getEmail());assertThrows(IllegalArgumentException.class,()->bidService.placeBid(x.getId(),110,b.getEmail()));assertEquals(105,auctions.findById(x.getId()).orElseThrow().getCurrentPrice());}
  @Test void selfBiddingAndFractionalCentsRejected(){AuctionItem x=auction(null);assertThrows(IllegalArgumentException.class,()->bidService.placeBid(x.getId(),100,seller.getEmail()));assertThrows(IllegalArgumentException.class,()->bidService.placeBid(x.getId(),100.001,a.getEmail()));}

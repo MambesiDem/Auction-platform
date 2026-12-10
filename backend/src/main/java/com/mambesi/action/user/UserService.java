@@ -5,6 +5,7 @@ import com.mambesi.action.user.dto.LoginResponse;
 import com.mambesi.action.user.dto.UserResponse;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -29,6 +30,19 @@ public class UserService {
         user.setEmail(user.getEmail().trim().toLowerCase(java.util.Locale.ROOT));
         if (userRepository.existsByEmail(user.getEmail())) throw new IllegalArgumentException("Email already in use.");
         user.setPassword(passwordEncoder.encode(user.getPassword()));
+        return userRepository.save(user);
+    }
+
+    @Transactional
+    public User promoteToSeller(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found."));
+
+        if (user.getRole() != Role.BUYER) {
+            throw new IllegalArgumentException("Only a buyer account can start selling.");
+        }
+
+        user.setRole(Role.SELLER);
         return userRepository.save(user);
     }
 

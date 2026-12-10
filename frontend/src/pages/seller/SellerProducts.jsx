@@ -1,0 +1,952 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import axiosInstance from '../../api/axiosInstance';
+import { uploadToCloudinary } from '../../utils/uploadToCloudinary';
+import Sidebar from '../../components/Sidebar';
+import BottomNav from '../../components/BottomNav';
+import TopBar from '../../components/TopBar';
+import styles from './SellerProducts.module.css';
+
+import Icon from '../../components/Icon';
+const TABS = [
+    ['ALL', 'All'],
+    ['DRAFT', 'Drafts'],
+    ['PUBLISHED', 'Published'],
+    ['LOW', 'Low stock'],
+    ['HISTORY', 'Stock history'],
+];
+
+const CONDITIONS = [
+    ['NEW', 'New'],
+    ['LIKE_NEW', 'Like new'],
+    ['GOOD', 'Good'],
+    ['FAIR', 'Fair'],
+];
+
+const CATEGORY_SUGGESTIONS = [
+    'Electronics', 'Fashion', 'Furniture', 'Vehicles',
+    'Art', 'Collectables', 'Home', 'Other',
+];
+
+// sign: +1 adds units, -1 removes units, 0 means the seller chooses.
+const ADJUST_REASONS = [
+    ['RESTOCK', 'Restock (units added)', 1],
+    ['SOLD_IN_STORE', 'Sold in store', -1],
+    ['DAMAGED', 'Damaged or lost', -1],
+    ['CORRECTION', 'Correction', 0],
+];
+
+const REASON_LABELS = {
+    INITIAL: 'Listing created',
+    RESTOCK: 'Restock',
+    SOLD_IN_STORE: 'Sold in store',
+    DAMAGED: 'Damaged or lost',
+    CORRECTION: 'Correction',
+    STOCKTAKE: 'Stocktake',
+    ONLINE_SALE: 'Online sale',
+    RESERVATION_RELEASED: 'Reservation released',
+    TRANSFER_IN: 'Moved in',
+    TRANSFER_OUT: 'Moved out',
+};
+
+const EMPTY_FORM = {
+    title: '',
+    description: '',
+    category: '',
+    condition: 'NEW',
+    unitPrice: '',
+    stockQuantity: '1',
+};
+
+const money = (value) => `R${Number(value).toFixed(2)}`;
+
+const conditionLabel = (value) => {
+    const match = CONDITIONS.find(([key]) => key === value);
+    return match ? match[1] : value;
+};
+
+const errorText = (err, fallback) => err.response?.data?.message || fallback;
+
+/* ---------- Product form (create and edit) ---------- */
+
+function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCancel }) {
+    const [form, setForm] = useState(initial);
+    const [file, setFile] = useState(null);
+    const [removeImage, setRemoveImage] = useState(false);
+    const [fileKey, setFileKey] = useState(0);
+    const [preview, setPreview] = useState(null);
+    const [working, setWorking] = useState(false);
+    const [error, setError] = useState('');
+
+    useEffect(() => {
+        if (!file) {
+            setPreview(null);
+            return undefined;
+        }
+        const url = URL.createObjectURL(file);
+        setPreview(url);
+        return () => URL.revokeObjectURL(url);
+    }, [file]);
+
+    const handleChange = (event) => {
+        const { name, value } = event.target;
+        setForm(current => ({ ...current, [name]: value }));
+    };
+
+    const handleFile = (event) => {
+        const chosen = event.target.files?.[0];
+        setError('');
+        if (!chosen) {
+            setFile(null);
+            return;
+        }
+        if (!chosen.type.startsWith('image/') || chosen.size > 5 * 1024 * 1024) {
+            setError('Select an image no larger than 5MB.');
+            event.target.value = '';
+            setFile(null);
+            return;
+        }
+        setFile(chosen);
+        setRemoveImage(false);
+    };
+
+    const clearFile = () => {
+        setFile(null);
+        setFileKey(current => current + 1);
+    };
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        if (working) return;
+        setError('');
+
+        const title = form.title.trim();
+        const description = form.description.trim();
+        const category = form.category.trim();
+        const priceText = String(form.unitPrice).trim();
+        const quantity = Number(form.stockQuantity);
+
+        if (!title || !description || !category) {
+            setError('Enter a title, description and category.');
+            return;
+        }
+        if (!/^\d{1,17}(\.\d{1,2})?$/.test(priceText) || Number(priceText) <= 0) {
+            setError('Enter a positive unit price with at most two decimal places.');
+            return;
+        }
+        if (withStock && (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000000)) {
+            setError('Quantity must be a whole number greater than zero.');
+            return;
+        }
+
+        setWorking(true);
+        try {
+            // undefined = leave the image alone, '' = remove it, text = new image.
+            let imageUrl;
+            if (file) {
+                try {
+                    imageUrl = await uploadToCloudinary(file);
+                } catch {
+                    setError('The image could not be uploaded. Check your connection and try again.');
+                    return;
+                }
+            } else if (removeImage) {
+                imageUrl = '';
+            } else if (withStock) {
+                imageUrl = null;
+            }
+
+            const payload = {
+                title,
+                description,
+                category,
+                condition: form.condition,
+                unitPrice: priceText,
+            };
+            if (withStock) payload.stockQuantity = quantity;
+            if (imageUrl !== undefined) payload.imageUrl = imageUrl;
+
+            await onSubmit(payload);
+        } catch (err) {
+            setError(errorText(err, 'Could not save. Refresh the list and try again.'));
+        } finally {
+            setWorking(false);
+        }
+    };
+
+    const currentImage = !withStock && initial.imageUrl && !removeImage && !file
+        ? initial.imageUrl
+        : null;
+
+    return (
+        <form onSubmit={handleSubmit}>
+            {error && <div className={styles.alertError} role="alert">{error}</div>}
+
+            <fieldset className={styles.fieldset} disabled={working}>
+                <div className={styles.formGrid}>
+                    <div className={`${styles.field} ${styles.full}`}>
+                        <label className={styles.label} htmlFor={`${idPrefix}-title`}>Title</label>
+                        <input id={`${idPrefix}-title`} className={styles.input} name="title"
+                               value={form.title} onChange={handleChange} maxLength={200} required />
+                    </div>
+
+                    <div className={`${styles.field} ${styles.full}`}>
+                        <label className={styles.label} htmlFor={`${idPrefix}-desc`}>Description</label>
+                        <textarea id={`${idPrefix}-desc`} className={styles.textarea} name="description"
+                                  value={form.description} onChange={handleChange} maxLength={10000}
+                                  rows={3} required />
+                    </div>
+
+                    <div className={styles.field}>
+                        <label className={styles.label} htmlFor={`${idPrefix}-cat`}>Category</label>
+                        <input id={`${idPrefix}-cat`} className={styles.input} name="category"
+                               value={form.category} onChange={handleChange} maxLength={100}
+                               list={`${idPrefix}-cats`} required />
+                        <datalist id={`${idPrefix}-cats`}>
+                            {CATEGORY_SUGGESTIONS.map(c => <option key={c} value={c} />)}
+                        </datalist>
+                    </div>
+
+                    <div className={styles.field}>
+                        <label className={styles.label} htmlFor={`${idPrefix}-cond`}>Condition</label>
+                        <select id={`${idPrefix}-cond`} className={styles.input} name="condition"
+                                value={form.condition} onChange={handleChange}>
+                            {CONDITIONS.map(([value, label]) => (
+                                <option key={value} value={value}>{label}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className={styles.field}>
+                        <label className={styles.label} htmlFor={`${idPrefix}-price`}>Price per unit (R)</label>
+                        <input id={`${idPrefix}-price`} className={styles.input} type="number"
+                               name="unitPrice" value={form.unitPrice} onChange={handleChange}
+                               min="0.01" step="0.01" required />
+                    </div>
+
+                    {withStock && (
+                        <div className={styles.field}>
+                            <label className={styles.label} htmlFor={`${idPrefix}-qty`}>Starting stock</label>
+                            <input id={`${idPrefix}-qty`} className={styles.input} type="number"
+                                   name="stockQuantity" value={form.stockQuantity} onChange={handleChange}
+                                   min="1" max="1000000" step="1" required />
+                            <span className={styles.hint}>
+                                Use one product for identical units. Change stock later with Adjust stock.
+                            </span>
+                        </div>
+                    )}
+
+                    <div className={`${styles.field} ${styles.full}`}>
+                        <label className={styles.label} htmlFor={`${idPrefix}-image`}>
+                            {withStock ? 'Item image (optional)' : 'Replace image (optional)'}
+                        </label>
+
+                        {currentImage && (
+                            <div className={styles.imageRow}>
+                                <img src={currentImage} alt="Current" className={styles.imagePreview} />
+                                <button type="button" className={styles.linkDanger}
+                                        onClick={() => setRemoveImage(true)}>
+                                    Remove current image
+                                </button>
+                            </div>
+                        )}
+                        {removeImage && !file && (
+                            <span className={styles.hint}>The image will be removed when you save.</span>
+                        )}
+
+                        <input key={fileKey} id={`${idPrefix}-image`} className={styles.fileInput}
+                               type="file" accept="image/*" onChange={handleFile} />
+                        {preview && (
+                            <div className={styles.imageRow}>
+                                <img src={preview} alt="Selected preview" className={styles.imagePreview} />
+                                <button type="button" className={styles.linkDanger} onClick={clearFile}>
+                                    Remove
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
+                <div className={styles.formActions}>
+                    {onCancel && (
+                        <button type="button" className={styles.cancelBtn} onClick={onCancel}>
+                            Cancel
+                        </button>
+                    )}
+                    <button type="submit" className={styles.submitBtn} disabled={working}>
+                        {working ? 'Saving...' : submitLabel}
+                    </button>
+                </div>
+            </fieldset>
+        </form>
+    );
+}
+
+/* ---------- Adjust stock dialog ---------- */
+
+function AdjustDialog({ listing, branches, onClose, onDone }) {
+    const hasBranches = branches.length > 0;
+    const mainBranch = branches.find(branch => branch.main) || branches[0];
+    const [branchId, setBranchId] = useState(mainBranch ? mainBranch.id : '');
+    const [mode, setMode] = useState('adjust');
+    const [reason, setReason] = useState('RESTOCK');
+    const [direction, setDirection] = useState(1);
+    const [amount, setAmount] = useState('');
+    const [count, setCount] = useState('');
+    const [note, setNote] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+
+    const reasonRow = ADJUST_REASONS.find(([key]) => key === reason);
+    const sign = reasonRow[2] === 0 ? direction : reasonRow[2];
+    const amountNumber = Number(amount);
+    const countNumber = Number(count);
+
+    // Stock at the chosen branch. Without branches it is the whole stock.
+    const bucket = hasBranches
+        ? (listing.branches || []).find(item => item.branchId === branchId)
+        : null;
+    const available = hasBranches ? (bucket ? bucket.quantity : 0) : listing.stockQuantity;
+    const branchName = hasBranches
+        ? (branches.find(branch => branch.id === branchId) || {}).name
+        : null;
+
+    const preview = mode === 'adjust'
+        ? (Number.isInteger(amountNumber) && amountNumber > 0
+            ? available + sign * amountNumber : null)
+        : (count !== '' && Number.isInteger(countNumber) && countNumber >= 0 ? countNumber : null);
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        if (saving) return;
+        setError('');
+
+        const trimmedNote = note.trim();
+
+        if (mode === 'adjust') {
+            if (!Number.isInteger(amountNumber) || amountNumber < 1 || amountNumber > 1000000) {
+                setError('Enter a whole number of units, at least 1.');
+                return;
+            }
+            if (reason === 'CORRECTION' && !trimmedNote) {
+                setError('Add a short note explaining the correction.');
+                return;
+            }
+            if (preview < 0) {
+                setError(`Stock cannot go below zero. There are only ${available} ${hasBranches ? 'at this branch' : 'in stock'}.`);
+                return;
+            }
+        } else {
+            if (count === '' || !Number.isInteger(countNumber) || countNumber < 0 || countNumber > 1000000) {
+                setError('Enter the counted quantity as a whole number, zero or more.');
+                return;
+            }
+            if (!trimmedNote) {
+                setError('Add a note for the stocktake.');
+                return;
+            }
+        }
+
+        setSaving(true);
+        try {
+            const response = mode === 'adjust'
+                ? await axiosInstance.post(
+                    `/api/product-listings/${listing.id}/stock-adjustments`,
+                    {
+                        branchId: hasBranches ? branchId : null,
+                        amount: sign * amountNumber,
+                        reason,
+                        note: trimmedNote || null,
+                    })
+                : await axiosInstance.post(
+                    `/api/product-listings/${listing.id}/stocktake`,
+                    {
+                        branchId: hasBranches ? branchId : null,
+                        quantity: countNumber,
+                        note: trimmedNote,
+                    });
+            onDone(response.data);
+        } catch (err) {
+            setError(errorText(err, 'Could not change the stock. Refresh and try again.'));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Adjust stock">
+            <div className={styles.dialog}>
+                <h2 className={styles.formTitle}>Adjust stock</h2>
+                <p className={styles.pageSubtitle}>
+                    {listing.title} · {listing.stockQuantity} in stock now
+                    {hasBranches && branchName ? ` · ${available} at ${branchName}` : ''}
+                </p>
+
+                <div className={styles.modeSwitch}>
+                    <button type="button"
+                            className={`${styles.tab} ${mode === 'adjust' ? styles.tabActive : ''}`}
+                            onClick={() => { setMode('adjust'); setError(''); }}>
+                        Add or remove
+                    </button>
+                    <button type="button"
+                            className={`${styles.tab} ${mode === 'count' ? styles.tabActive : ''}`}
+                            onClick={() => { setMode('count'); setError(''); }}>
+                        Stocktake
+                    </button>
+                </div>
+
+                {error && <div className={styles.alertError} role="alert">{error}</div>}
+
+                <form onSubmit={handleSubmit}>
+                    <fieldset className={styles.fieldset} disabled={saving}>
+                        {hasBranches && (
+                            <div className={styles.field}>
+                                <label className={styles.label} htmlFor="adj-branch">Branch</label>
+                                <select id="adj-branch" className={styles.input} value={branchId}
+                                        onChange={(e) => setBranchId(e.target.value)}>
+                                    {branches.map(branch => (
+                                        <option key={branch.id} value={branch.id}>
+                                            {branch.name}{branch.main ? ' (main)' : ''}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
+
+                        {mode === 'adjust' ? (
+                            <>
+                                <div className={styles.field}>
+                                    <label className={styles.label} htmlFor="adj-reason">Reason</label>
+                                    <select id="adj-reason" className={styles.input} value={reason}
+                                            onChange={(e) => setReason(e.target.value)}>
+                                        {ADJUST_REASONS.map(([value, label]) => (
+                                            <option key={value} value={value}>{label}</option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                {reason === 'CORRECTION' && (
+                                    <div className={styles.field}>
+                                        <span className={styles.label}>Direction</span>
+                                        <div className={styles.modeSwitch}>
+                                            <button type="button"
+                                                    className={`${styles.tab} ${direction === 1 ? styles.tabActive : ''}`}
+                                                    onClick={() => setDirection(1)}>Add units</button>
+                                            <button type="button"
+                                                    className={`${styles.tab} ${direction === -1 ? styles.tabActive : ''}`}
+                                                    onClick={() => setDirection(-1)}>Remove units</button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div className={styles.field}>
+                                    <label className={styles.label} htmlFor="adj-amount">Units</label>
+                                    <input id="adj-amount" className={styles.input} type="number"
+                                           min="1" step="1" value={amount}
+                                           onChange={(e) => setAmount(e.target.value)} required />
+                                </div>
+                            </>
+                        ) : (
+                            <div className={styles.field}>
+                                <label className={styles.label} htmlFor="adj-count">Counted quantity</label>
+                                <input id="adj-count" className={styles.input} type="number"
+                                       min="0" step="1" value={count}
+                                       onChange={(e) => setCount(e.target.value)} required />
+                                <span className={styles.hint}>
+                                    Sets the stock to exactly this number after you count the shelves.
+                                </span>
+                            </div>
+                        )}
+
+                        <div className={styles.field}>
+                            <label className={styles.label} htmlFor="adj-note">
+                                Note{mode === 'count' || reason === 'CORRECTION' ? '' : ' (optional)'}
+                            </label>
+                            <input id="adj-note" className={styles.input} value={note} maxLength={500}
+                                   onChange={(e) => setNote(e.target.value)} />
+                        </div>
+
+                        {preview !== null && (
+                            <p className={styles.preview}>
+                                {hasBranches ? `Stock at ${branchName} will become ` : 'Stock will become '}
+                                <strong>{preview}</strong>
+                            </p>
+                        )}
+
+                        <div className={styles.formActions}>
+                            <button type="button" className={styles.cancelBtn} onClick={onClose}>
+                                Cancel
+                            </button>
+                            <button type="submit" className={styles.submitBtn} disabled={saving}>
+                                {saving ? 'Saving...' : 'Save'}
+                            </button>
+                        </div>
+                    </fieldset>
+                </form>
+            </div>
+        </div>
+    );
+}
+
+/* ---------- Page ---------- */
+
+export default function SellerProducts() {
+    const [tab, setTab] = useState('ALL');
+    const [page, setPage] = useState(0);
+    const [listings, setListings] = useState([]);
+    const [totalPages, setTotalPages] = useState(0);
+    const [loading, setLoading] = useState(true);
+    const [summary, setSummary] = useState(null);
+    const [refresh, setRefresh] = useState(0);
+    const [error, setError] = useState('');
+    const [success, setSuccess] = useState('');
+    const [busyId, setBusyId] = useState(null);
+
+    const [showCreate, setShowCreate] = useState(false);
+    const [editing, setEditing] = useState(null);
+    const [adjusting, setAdjusting] = useState(null);
+
+    const [historyFor, setHistoryFor] = useState(null);
+    const [movements, setMovements] = useState([]);
+    const [mPage, setMPage] = useState(0);
+    const [mTotalPages, setMTotalPages] = useState(0);
+    const [mLoading, setMLoading] = useState(false);
+
+    // Counts for the tabs.
+    useEffect(() => {
+        const controller = new AbortController();
+        axiosInstance
+            .get('/api/product-listings/mine/summary', { signal: controller.signal })
+            .then(res => { if (!controller.signal.aborted) setSummary(res.data); })
+            .catch(() => {});
+        return () => controller.abort();
+    }, [refresh]);
+
+    // Product list for the product tabs.
+    useEffect(() => {
+        if (tab === 'HISTORY') return undefined;
+        const controller = new AbortController();
+
+        async function load() {
+            setLoading(true);
+            try {
+                const params = { page, size: 10 };
+                if (tab === 'DRAFT' || tab === 'PUBLISHED') params.status = tab;
+                if (tab === 'LOW') params.lowStock = true;
+
+                const response = await axiosInstance.get('/api/product-listings/mine', {
+                    params,
+                    signal: controller.signal,
+                });
+                if (!controller.signal.aborted) {
+                    setListings(response.data.content);
+                    setTotalPages(response.data.totalPages);
+                }
+            } catch (err) {
+                if (!controller.signal.aborted) {
+                    setError(errorText(err, 'Could not load your products. Please try again.'));
+                }
+            } finally {
+                if (!controller.signal.aborted) setLoading(false);
+            }
+        }
+
+        load();
+        return () => controller.abort();
+    }, [tab, page, refresh]);
+
+    // Stock history.
+    useEffect(() => {
+        if (tab !== 'HISTORY') return undefined;
+        const controller = new AbortController();
+
+        async function load() {
+            setMLoading(true);
+            try {
+                const params = { page: mPage, size: 15 };
+                if (historyFor) params.listingId = historyFor.id;
+
+                const response = await axiosInstance.get('/api/product-listings/mine/stock-movements', {
+                    params,
+                    signal: controller.signal,
+                });
+                if (!controller.signal.aborted) {
+                    setMovements(response.data.content);
+                    setMTotalPages(response.data.totalPages);
+                }
+            } catch (err) {
+                if (!controller.signal.aborted) {
+                    setError(errorText(err, 'Could not load the stock history.'));
+                }
+            } finally {
+                if (!controller.signal.aborted) setMLoading(false);
+            }
+        }
+
+        load();
+        return () => controller.abort();
+    }, [tab, mPage, historyFor, refresh]);
+
+    const selectTab = (next) => {
+        setTab(next);
+        setPage(0);
+        setMPage(0);
+        setError('');
+        setSuccess('');
+        if (next !== 'HISTORY') setHistoryFor(null);
+    };
+
+    const openHistory = (listing) => {
+        setHistoryFor({ id: listing.id, title: listing.title });
+        setMPage(0);
+        setError('');
+        setSuccess('');
+        setTab('HISTORY');
+    };
+
+    const reload = () => setRefresh(current => current + 1);
+
+    const handleCreate = async (payload) => {
+        await axiosInstance.post('/api/product-listings', payload);
+        setShowCreate(false);
+        setSuccess('Draft saved. Buyers cannot see it until you publish it.');
+        setTab('DRAFT');
+        setPage(0);
+        reload();
+    };
+
+    const handleEdit = async (payload) => {
+        await axiosInstance.put(`/api/product-listings/${editing.id}`, payload);
+        setEditing(null);
+        setSuccess('Product updated. New orders use the new price.');
+        reload();
+    };
+
+    const changePublished = async (listing, publish) => {
+        if (busyId) return;
+
+        const message = publish
+            ? `Publish "${listing.title}"?\n\nBuyers will be able to see it and buy up to ${listing.stockQuantity} at ${money(listing.unitPrice)} each.`
+            : `Unpublish "${listing.title}"?\n\nBuyers will no longer see it. Orders already placed are not affected.`;
+        if (!window.confirm(message)) return;
+
+        setError('');
+        setSuccess('');
+        setBusyId(listing.id);
+        try {
+            await axiosInstance.post(
+                `/api/product-listings/${listing.id}/${publish ? 'publish' : 'unpublish'}`);
+            setSuccess(publish ? 'Published. Buyers can now see this product.' : 'Unpublished. It is now a draft.');
+            reload();
+        } catch (err) {
+            setError(errorText(err, 'Could not change this product. Refresh and try again.'));
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const countFor = (key) => {
+        if (!summary) return null;
+        switch (key) {
+            case 'ALL': return summary.total;
+            case 'DRAFT': return summary.drafts;
+            case 'PUBLISHED': return summary.published;
+            case 'LOW': return summary.lowStock;
+            default: return null;
+        }
+    };
+
+    const emptyText = {
+        ALL: 'No products yet. Use "New product" to save your first draft.',
+        DRAFT: 'No drafts.',
+        PUBLISHED: 'Nothing is published yet.',
+        LOW: 'No products are running low.',
+    }[tab];
+
+    return (
+        <div className={styles.layout}>
+            <Sidebar role="SELLER" />
+
+            <div className={styles.main}>
+                <TopBar />
+
+                <div className={styles.content}>
+                    <div className={styles.pageHeader}>
+                        <div>
+                            <h1 className={styles.pageTitle}>Products</h1>
+                            <p className={styles.pageSubtitle}>
+                                Buy Now items, their prices and how many you have.
+                            </p>
+                        </div>
+                        <button type="button" className={styles.createBtn}
+                                onClick={() => { setShowCreate(current => !current); setError(''); setSuccess(''); }}>
+                            {showCreate ? 'Cancel' : '+ New product'}
+                        </button>
+                    </div>
+
+                    {error && <div className={styles.alertError} role="alert">{error}</div>}
+                    {success && <div className={styles.alertSuccess} role="status">{success}</div>}
+
+                    {summary && summary.lowStock > 0 && tab !== 'LOW' && (
+                        <div className={styles.alertWarn}>
+                            {summary.lowStock} published product{summary.lowStock === 1 ? ' is' : 's are'} low
+                            on stock ({summary.lowThreshold} or fewer).{' '}
+                            <button type="button" className={styles.linkBtn} onClick={() => selectTab('LOW')}>
+                                View them
+                            </button>
+                        </div>
+                    )}
+
+                    {showCreate && (
+                        <div className={styles.formCard}>
+                            <h2 className={styles.formTitle}>New product</h2>
+                            <p className={styles.pageSubtitle}>
+                                It is saved as a draft. Drafts are private until you publish.
+                            </p>
+                            <ProductForm
+                                initial={EMPTY_FORM}
+                                withStock
+                                idPrefix="new"
+                                submitLabel="Save as draft"
+                                onSubmit={handleCreate}
+                                onCancel={() => setShowCreate(false)}
+                            />
+                        </div>
+                    )}
+
+                    <div className={styles.tabs}>
+                        {TABS.map(([key, label]) => (
+                            <button key={key} type="button"
+                                    className={`${styles.tab} ${tab === key ? styles.tabActive : ''}`}
+                                    onClick={() => selectTab(key)}>
+                                {label}
+                                {countFor(key) !== null && (
+                                    <span className={styles.tabCount}>{countFor(key)}</span>
+                                )}
+                            </button>
+                        ))}
+                    </div>
+
+                    {tab === 'HISTORY' ? (
+                        <>
+                            {historyFor && (
+                                <div className={styles.filterChip}>
+                                    Showing: {historyFor.title}
+                                    <button type="button" className={styles.linkBtn}
+                                            onClick={() => { setHistoryFor(null); setMPage(0); }}>
+                                        Show all products
+                                    </button>
+                                </div>
+                            )}
+
+                            {mLoading ? (
+                                <p className={styles.loading}>Loading stock history...</p>
+                            ) : movements.length === 0 ? (
+                                <p className={styles.pageSubtitle}>No stock changes yet.</p>
+                            ) : (
+                                <div className={styles.tableWrap}>
+                                    <table className={styles.table}>
+                                        <thead>
+                                            <tr>
+                                                <th>When</th>
+                                                <th>Product</th>
+                                                <th>Branch</th>
+                                                <th>Reason</th>
+                                                <th>Change</th>
+                                                <th>Stock after</th>
+                                                <th>By</th>
+                                                <th>Note</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {movements.map(m => (
+                                                <tr key={m.id}>
+                                                    <td>{new Date(m.createdAt).toLocaleString('en-ZA')}</td>
+                                                    <td>{m.listingTitle}</td>
+                                                    <td>{m.branchName || (m.branchId ? 'Archived branch' : 'Not in a branch')}</td>
+                                                    <td>{REASON_LABELS[m.reason] || m.reason}</td>
+                                                    <td className={m.delta > 0 ? styles.textGreen : styles.textRed}>
+                                                        {m.delta > 0 ? `+${m.delta}` : m.delta}
+                                                    </td>
+                                                    <td>{m.quantityAfter}</td>
+                                                    <td>{m.actorEmail}</td>
+                                                    <td>{m.note || ''}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+
+                            {mTotalPages > 1 && (
+                                <div className={styles.pager}>
+                                    <button type="button" className={styles.cancelBtn}
+                                            disabled={mPage === 0 || mLoading}
+                                            onClick={() => setMPage(current => current - 1)}>Previous</button>
+                                    <span className={styles.pageSubtitle}>Page {mPage + 1} of {mTotalPages}</span>
+                                    <button type="button" className={styles.cancelBtn}
+                                            disabled={mPage + 1 >= mTotalPages || mLoading}
+                                            onClick={() => setMPage(current => current + 1)}>Next</button>
+                                </div>
+                            )}
+                        </>
+                    ) : (
+                        <>
+                            {loading ? (
+                                <p className={styles.loading}>Loading your products...</p>
+                            ) : listings.length === 0 ? (
+                                <div className={styles.emptyState}>
+                                    <div className={styles.emptyIcon}><Icon name="package" size={30} /></div>
+                                    <p className={styles.emptySub}>{emptyText}</p>
+                                </div>
+                            ) : (
+                                <div className={styles.list}>
+                                    {listings.map(listing => {
+                                        const published = listing.status === 'PUBLISHED';
+                                        const soldOut = listing.stockQuantity < 1;
+                                        const busy = busyId === listing.id;
+
+                                        return (
+                                            <div key={listing.id} className={styles.card}>
+                                                <div className={styles.imageWrap}>
+                                                    {listing.imageUrl ? (
+                                                        <img src={listing.imageUrl} alt={listing.title}
+                                                             className={styles.image} />
+                                                    ) : (
+                                                        <div className={styles.imagePlaceholder}><Icon name="package" size={30} /></div>
+                                                    )}
+                                                </div>
+
+                                                <div className={styles.info}>
+                                                    <h3 className={styles.cardTitle}>{listing.title}</h3>
+                                                    <p className={styles.cardDesc}>{listing.description}</p>
+
+                                                    <div className={styles.meta}>
+                                                        <div className={styles.metaItem}>
+                                                            <span className={styles.metaLabel}>Price per unit</span>
+                                                            <span className={styles.metaValue}>{money(listing.unitPrice)}</span>
+                                                        </div>
+                                                        <div className={styles.metaItem}>
+                                                            <span className={styles.metaLabel}>In stock</span>
+                                                            <span className={`${styles.metaValue} ${listing.lowStock ? styles.textAmber : ''}`}>
+                                                                {soldOut && published ? 'Sold out' : listing.stockQuantity}
+                                                                {listing.lowStock && !soldOut ? ' · Low' : ''}
+                                                            </span>
+                                                        </div>
+                                                        <div className={styles.metaItem}>
+                                                            <span className={styles.metaLabel}>Condition</span>
+                                                            <span className={styles.metaValue}>{conditionLabel(listing.condition)}</span>
+                                                        </div>
+                                                        <div className={styles.metaItem}>
+                                                            <span className={styles.metaLabel}>Status</span>
+                                                            <span className={`${styles.metaValue} ${published ? styles.textGreen : styles.textAmber}`}>
+                                                                {published ? 'Published' : 'Draft'}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+
+                                                    {listing.branches && listing.branches.length > 0 && (
+                                                        <div className={styles.branchRow}>
+                                                            {listing.branches.map(item => (
+                                                                <span key={item.branchId || 'none'}
+                                                                      className={`${styles.branchChip} ${item.main ? styles.branchChipMain : ''}`}>
+                                                                    {item.branchName}: {item.quantity}
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                <div className={styles.actions}>
+                                                    <button type="button" className={styles.actionBtn}
+                                                            onClick={() => setAdjusting(listing)}>
+                                                        Adjust stock
+                                                    </button>
+                                                    <button type="button" className={styles.ghostBtn}
+                                                            onClick={() => setEditing(listing)}>
+                                                        Edit
+                                                    </button>
+                                                    <button type="button" className={styles.ghostBtn}
+                                                            onClick={() => openHistory(listing)}>
+                                                        History
+                                                    </button>
+                                                    <button type="button"
+                                                            className={published ? styles.ghostBtn : styles.actionBtn}
+                                                            disabled={busy}
+                                                            onClick={() => changePublished(listing, !published)}>
+                                                        {busy ? 'Working...' : published ? 'Unpublish' : 'Publish'}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+
+                            {totalPages > 1 && (
+                                <div className={styles.pager}>
+                                    <button type="button" className={styles.cancelBtn}
+                                            disabled={page === 0 || loading}
+                                            onClick={() => setPage(current => current - 1)}>Previous</button>
+                                    <span className={styles.pageSubtitle}>Page {page + 1} of {totalPages}</span>
+                                    <button type="button" className={styles.cancelBtn}
+                                            disabled={page + 1 >= totalPages || loading}
+                                            onClick={() => setPage(current => current + 1)}>Next</button>
+                                </div>
+                            )}
+                        </>
+                    )}
+
+                    <p className={styles.footerLink}>
+                        Auctions are managed on <Link to="/seller/listings">My Listings</Link>.
+                    </p>
+
+                    <div style={{ height: '72px' }} />
+                </div>
+            </div>
+
+            {editing && (
+                <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Edit product">
+                    <div className={styles.dialog}>
+                        <h2 className={styles.formTitle}>Edit product</h2>
+                        <p className={styles.pageSubtitle}>
+                            Price changes apply to new orders only. To change stock, use Adjust stock.
+                        </p>
+                        <ProductForm
+                            key={editing.id}
+                            initial={{
+                                id: editing.id,
+                                title: editing.title,
+                                description: editing.description,
+                                category: editing.category,
+                                condition: editing.condition,
+                                unitPrice: Number(editing.unitPrice).toFixed(2),
+                                imageUrl: editing.imageUrl,
+                            }}
+                            withStock={false}
+                            idPrefix="edit"
+                            submitLabel="Save changes"
+                            onSubmit={handleEdit}
+                            onCancel={() => setEditing(null)}
+                        />
+                    </div>
+                </div>
+            )}
+
+            {adjusting && (
+                <AdjustDialog
+                    listing={adjusting}
+                    branches={(summary && summary.branches) || []}
+                    onClose={() => setAdjusting(null)}
+                    onDone={() => {
+                        setAdjusting(null);
+                        setSuccess('Stock updated.');
+                        reload();
+                    }}
+                />
+            )}
+
+            <BottomNav role="SELLER" />
+        </div>
+    );
+}

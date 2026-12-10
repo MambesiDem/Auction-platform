@@ -3,13 +3,14 @@ import { getAllPages } from '../../api/transactions';
 import { useAuctionSync, auctionState, auctionLabel, toSaLocalDateTime } from '../../utils/auctionLifecycle';
 import { useState, useCallback } from 'react';
 import axiosInstance from '../../api/axiosInstance';
-import { useAuth } from '../../context/AuthContext';
 import { uploadToCloudinary } from '../../utils/uploadToCloudinary';
 import Sidebar from '../../components/Sidebar';
 import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import styles from './SellerListings.module.css';
+import { Link } from 'react-router-dom';
 
+import Icon from '../../components/Icon';
 const EMPTY_FORM = {
     title: '',
     description: '',
@@ -24,7 +25,6 @@ const EMPTY_FORM = {
 const TABS = ['All', 'Active', 'Closed', 'No Winner'];
 
 export default function SellerListings() {
-    const { user } = useAuth();
     const [auctions, setAuctions] = useState([]);
     const [payments, setPayments] = useState([]);
     const [deliveries, setDeliveries] = useState([]);
@@ -44,7 +44,7 @@ export default function SellerListings() {
                 axiosInstance.get('/api/payments/my-earnings'),
                 axiosInstance.get('/api/deliveries/my-sales'),
             ]);
-            const mine = auctionsRes.data.filter(a => a.ownerEmail === user?.email);
+            const mine = auctionsRes.data;
             setAuctions(mine);
             setPayments(paymentsRes.data);
             setDeliveries(deliveriesRes.data);
@@ -53,7 +53,7 @@ export default function SellerListings() {
         } finally {
             setLoading(false);
         }
-    }, [user]);
+    }, []);
 
     const clock = useAuctionSync(fetchData, true);
 
@@ -214,7 +214,7 @@ export default function SellerListings() {
                         <div>
                             <h1 className={styles.pageTitle}>My Listings</h1>
                             <p className={styles.pageSubtitle}>
-                                {auctions.length} listing{auctions.length !== 1 ? 's' : ''} total
+                                {auctions.length} auction{auctions.length !== 1 ? 's' : ''} total
                             </p>
                         </div>
                         <button
@@ -225,7 +225,7 @@ export default function SellerListings() {
                                 setFormSuccess('');
                             }}
                         >
-                            {showForm ? '✕ Cancel' : '+ New Auction'}
+                            {showForm ? 'Cancel' : '+ New Auction'}
                         </button>
                     </div>
 
@@ -367,6 +367,20 @@ export default function SellerListings() {
                             </form>
                         </div>
                     )}
+                    {/* Link to the Products page */}
+                    <div className={styles.formCard}>
+                        <h2 className={styles.formTitle}>Buy Now products</h2>
+                        <p className={styles.pageSubtitle}>
+                            Prices, stock and Buy Now listings now live on the Products page.
+                        </p>
+                        <Link
+                            to="/seller/products"
+                            className={styles.createBtn}
+                            style={{ display: 'inline-block', marginTop: 12, textDecoration: 'none' }}
+                        >
+                            Open Products
+                        </Link>
+                    </div>
 
                     {/* Tabs */}
                     <div className={styles.tabs}>
@@ -385,7 +399,7 @@ export default function SellerListings() {
                     {/* Listings */}
                     {filtered.length === 0 ? (
                         <div className={styles.emptyState}>
-                            <div className={styles.emptyIcon}>🏷️</div>
+                            <div className={styles.emptyIcon}><Icon name="tag" size={30} /></div>
                             <h3 className={styles.emptyTitle}>No listings here</h3>
                             <p className={styles.emptySub}>
                                 {activeTab === 'All'
@@ -429,7 +443,7 @@ export default function SellerListings() {
                                                 />
                                             ) : (
                                                 <div className={styles.listingImagePlaceholder}>
-                                                    🏷️
+                                                    <Icon name="tag" size={30} />
                                                 </div>
                                             )}
                                             <span className={`${styles.listingStatus} ${
@@ -502,14 +516,14 @@ export default function SellerListings() {
                                                         ? 'Waiting for buyer payment'
                                                         : 'Create delivery'}
                                                 >
-                                                    {paymentReady ? '🚚 Create delivery' : '⏳ Awaiting payment'}
+                                                    {paymentReady ? 'Create delivery' : 'Awaiting payment'}
                                                 </button>
                                             )}
 
                                             {/* Delivery exists */}
                                             {!auction.active && deliveryExistsFor(auction.id) && (
                                                 <span className={styles.deliveryCreated}>
-                                                    ✅ Delivery created
+                                                    Delivery created
                                                 </span>
                                             )}
 
@@ -519,7 +533,7 @@ export default function SellerListings() {
                                                     className={styles.actionBtn}
                                                     onClick={() => handleReopen(auction.id)}
                                                 >
-                                                    🔄 Reopen
+                                                    Reopen
                                                 </button>
                                             )}
 
@@ -530,7 +544,7 @@ export default function SellerListings() {
                                                     onClick={() => handleDelete(auction.id)}
                                                     disabled={deletingId === auction.id}
                                                 >
-                                                    {deletingId === auction.id ? '...' : '🗑 Delete'}
+                                                    {deletingId === auction.id ? '...' : 'Delete'}
                                                 </button>
                                             )}
                                         </div>

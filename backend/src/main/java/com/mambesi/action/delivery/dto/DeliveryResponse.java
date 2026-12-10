@@ -1,7 +1,9 @@
 package com.mambesi.action.delivery.dto;
 
 import com.mambesi.action.delivery.DeliveryStatus;
+import com.mambesi.action.location.Addresses;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -22,6 +24,42 @@ public class DeliveryResponse {
     private DeliveryStatus status;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private UUID orderId;
+    private String listingTitle;
+
+    private String pickupArea, dropoffArea;
+    private String pickupLocationName, pickupPhone, dropoffRecipientName, dropoffPhone;
+    private Addresses.View pickupAddress, dropoffAddress;
+
+    // Delivery money. The buyer only ever gets deliveryPrice.
+    // Drivers also get payout (their share), platformShare and distanceKm.
+    private BigDecimal deliveryPrice, payout, platformShare, distanceKm;
+
+    public BigDecimal getDeliveryPrice() { return deliveryPrice; }
+    public void setDeliveryPrice(BigDecimal v) { this.deliveryPrice = v; }
+    public BigDecimal getPayout() { return payout; }
+    public void setPayout(BigDecimal v) { this.payout = v; }
+    public BigDecimal getPlatformShare() { return platformShare; }
+    public void setPlatformShare(BigDecimal v) { this.platformShare = v; }
+    public BigDecimal getDistanceKm() { return distanceKm; }
+    public void setDistanceKm(BigDecimal v) { this.distanceKm = v; }
+
+    public String getPickupArea() { return pickupArea; }
+    public void setPickupArea(String v) { this.pickupArea = v; }
+    public String getDropoffArea() { return dropoffArea; }
+    public void setDropoffArea(String v) { this.dropoffArea = v; }
+    public String getPickupLocationName() { return pickupLocationName; }
+    public void setPickupLocationName(String v) { this.pickupLocationName = v; }
+    public String getPickupPhone() { return pickupPhone; }
+    public void setPickupPhone(String v) { this.pickupPhone = v; }
+    public String getDropoffRecipientName() { return dropoffRecipientName; }
+    public void setDropoffRecipientName(String v) { this.dropoffRecipientName = v; }
+    public String getDropoffPhone() { return dropoffPhone; }
+    public void setDropoffPhone(String v) { this.dropoffPhone = v; }
+    public Addresses.View getPickupAddress() { return pickupAddress; }
+    public void setPickupAddress(Addresses.View v) { this.pickupAddress = v; }
+    public Addresses.View getDropoffAddress() { return dropoffAddress; }
+    public void setDropoffAddress(Addresses.View v) { this.dropoffAddress = v; }
 
     public DeliveryResponse(UUID id, UUID auctionId, String auctionTitle,
                             String sellerEmail, String buyerEmail, String driverEmail,
@@ -47,4 +85,19 @@ public class DeliveryResponse {
     public DeliveryStatus getStatus() { return status; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public UUID getOrderId() {
+        return orderId;
+    }
+
+    public void setOrderId(UUID orderId) {
+        this.orderId = orderId;
+    }
+
+    public String getListingTitle() {
+        return listingTitle;
+    }
+
+    public void setListingTitle(String listingTitle) {
+        this.listingTitle = listingTitle;
+    }
 }

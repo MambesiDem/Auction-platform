@@ -1,6 +1,6 @@
 import { auctionDate, useAuctionSync } from '../../utils/auctionLifecycle';
 import { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { useAuth } from '../../context/AuthContext';
 import Sidebar from '../../components/Sidebar';
@@ -102,7 +102,7 @@ export default function BuyerWatchlist() {
                         </div>
                         <button
                             className={styles.browseBtn}
-                            onClick={() => navigate('/buyer/browse')}
+                            onClick={() => navigate('/')}
                         >
                             + Add more items
                         </button>
@@ -117,7 +117,7 @@ export default function BuyerWatchlist() {
                             </p>
                             <button
                                 className={styles.browseBtn}
-                                onClick={() => navigate('/buyer/browse')}
+                                onClick={() => navigate('/')}
                             >
                                 Browse auctions
                             </button>
@@ -130,7 +130,11 @@ export default function BuyerWatchlist() {
 
                                 return (
                                     <div key={auction.id} className={styles.card}>
-                                        <div className={styles.cardImageWrap}>
+                                        <div
+                                            className={styles.cardImageWrap}
+                                            style={{ cursor: 'pointer' }}
+                                            onClick={() => navigate(`/buyer/auction/${auction.id}`)}
+                                        >
                                             {auction.imageUrl ? (
                                                 <img
                                                     src={auction.imageUrl}
@@ -151,7 +155,7 @@ export default function BuyerWatchlist() {
                                             )}
                                             <button
                                                 className={styles.removeBtn}
-                                                onClick={() => handleRemove(auction.id)}
+                                                onClick={e => { e.stopPropagation(); handleRemove(auction.id); }}
                                                 disabled={removing === auction.id}
                                                 title="Remove from watchlist"
                                             >
@@ -160,7 +164,19 @@ export default function BuyerWatchlist() {
                                         </div>
 
                                         <div className={styles.cardBody}>
-                                            <h3 className={styles.cardTitle}>{auction.title}</h3>
+                                            <h3 className={styles.cardTitle}>
+                                                <Link
+                                                    to={`/buyer/auction/${auction.id}`}
+                                                    style={{ color: 'inherit', textDecoration: 'none' }}
+                                                >
+                                                    {auction.title}
+                                                </Link>
+                                            </h3>
+                                            {auction.sellerName && (
+                                                <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '0 0 6px' }}>
+                                                    by {auction.sellerName}{auction.sellerVerified ? ' ✓' : ''}
+                                                </p>
+                                            )}
                                             <p className={styles.cardDesc}>{auction.description}</p>
                                             <div className={styles.cardFooter}>
                                                 <div>

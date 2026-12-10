@@ -2,6 +2,7 @@ package com.mambesi.action.order;
 
 import com.mambesi.action.auction.AuctionItem;
 import com.mambesi.action.auction.AuctionService;
+import com.mambesi.action.common.AppTime;
 import com.mambesi.action.listing.ProductListing;
 import com.mambesi.action.payment.Payment;
 import com.mambesi.action.payment.PaymentRepository;
@@ -16,7 +17,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import java.time.LocalDateTime;
+
 import java.util.Optional;
 import java.util.UUID;
 
@@ -114,7 +115,7 @@ class OrderCancellationServiceTest {
     void aCheckoutOpenedJustNowBlocksCancellation() {
         Payment pending = mock(Payment.class);
         when(pending.getStatus()).thenReturn(PaymentStatus.PENDING);
-        when(pending.getCreatedAt()).thenReturn(LocalDateTime.now().minusMinutes(1));
+        when(pending.getCreatedAt()).thenReturn(AppTime.now().minusMinutes(1));
         when(payments.findFirstByOrderIdOrderByCreatedAtDescIdDesc(orderId)).thenReturn(Optional.of(pending));
 
         assertThrows(IllegalArgumentException.class, () -> service.cancelUnpaid(orderId, buyer));
@@ -126,7 +127,7 @@ class OrderCancellationServiceTest {
     void anOldAbandonedCheckoutDoesNotBlockCancellation() {
         Payment pending = mock(Payment.class);
         when(pending.getStatus()).thenReturn(PaymentStatus.PENDING);
-        when(pending.getCreatedAt()).thenReturn(LocalDateTime.now().minusHours(2));
+        when(pending.getCreatedAt()).thenReturn(AppTime.now().minusHours(2));
         when(payments.findFirstByOrderIdOrderByCreatedAtDescIdDesc(orderId)).thenReturn(Optional.of(pending));
 
         assertEquals(OrderStatus.CANCELLED, service.cancelUnpaid(orderId, buyer));

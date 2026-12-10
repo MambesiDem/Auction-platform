@@ -1,0 +1,36 @@
+.page { min-height: 100vh; background: var(--bg); }
+
+.bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 20px;
+    background: var(--navy);
+    color: #fff;
+    font-size: 13px;
+    line-height: 1.4;
+}
+.backBtn {
+    background: #fff;
+    color: var(--navy);
+    border: none;
+    border-radius: 20px;
+    padding: 7px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.frame {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 24px 16px 72px;
+    pointer-events: none;
+    user-select: none;
+    cursor: default;
+}

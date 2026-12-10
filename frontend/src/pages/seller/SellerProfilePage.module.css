@@ -156,3 +156,18 @@
 .previewAbout { margin: 6px 0 0; font-size: 13px; color: #374151; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .viewLink { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--navy); text-decoration: none; }
 .viewLink:hover { text-decoration: underline; }
+
+.avatar, .previewAvatar { overflow: hidden; }
+.logoImg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.logoRow { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.logoBox {
+    width: 88px; height: 88px; flex: 0 0 88px;
+    border: 0.5px solid var(--border); border-radius: var(--radius-md);
+    background: var(--white); overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+}
+.logoBox .logoImg { object-fit: contain; }
+.logoEmpty { font-size: 12px; color: var(--text-muted); }
+.logoActions { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.logoRemove { background: none; border: none; padding: 0; color: var(--red); font-size: 13px; font-weight: 600; cursor: pointer; }
+.logoRemove:disabled { opacity: 0.5; cursor: not-allowed; }

@@ -7,6 +7,8 @@ import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import styles from './SellerProfilePage.module.css';
 import SellerLocations from '../../components/SellerLocations';
+import ImagePicker from '../../components/ImagePicker';
+import { uploadToCloudinary, UploadError } from '../../utils/uploadToCloudinary';
 
 import Icon from '../../components/Icon';
 const SELLER_TYPES = [
@@ -46,6 +48,8 @@ function ProfileCard({ profile, onSaved, onNotice }) {
     const [sellerType, setSellerType] = useState(profile.sellerType);
     const [tagline, setTagline] = useState(profile.tagline || '');
     const [about, setAbout] = useState(profile.about || '');
+    const [logoUrl, setLogoUrl] = useState(profile.logoUrl || '');
+    const [uploadingLogo, setUploadingLogo] = useState(false);
     const [saving, setSaving] = useState(false);
 
     const canEdit = EDIT_ROLES.includes(profile.memberRole);
@@ -53,19 +57,26 @@ function ProfileCard({ profile, onSaved, onNotice }) {
         displayName.trim() !== profile.displayName ||
         sellerType !== profile.sellerType ||
         tagline.trim() !== (profile.tagline || '') ||
-        about.trim() !== (profile.about || '');
+        about.trim() !== (profile.about || '') ||
+        logoUrl !== (profile.logoUrl || '');
     const nameValid = displayName.trim().length >= 2;
 
     const handleSave = async (event) => {
         event.preventDefault();
-        if (!canEdit || !changed || !nameValid || saving) return;
+        if (!canEdit || !changed || !nameValid || saving || uploadingLogo) return;
 
         setSaving(true);
 
         try {
             const response = await axiosInstance.put(
                 `/api/seller-profiles/${profile.id}`,
-                { displayName: displayName.trim(), sellerType, tagline: tagline.trim(), about: about.trim() }
+                {
+                    displayName: displayName.trim(),
+                    sellerType,
+                    tagline: tagline.trim(),
+                    about: about.trim(),
+                    logoUrl,
+                }
             );
 
             onSaved(response.data);
@@ -81,11 +92,30 @@ function ProfileCard({ profile, onSaved, onNotice }) {
         }
     };
 
+    // The logo is uploaded as soon as it is chosen, and saved with the other changes.
+    const handleLogoPicked = async (file) => {
+        setUploadingLogo(true);
+        try {
+            setLogoUrl(await uploadToCloudinary(file));
+        } catch (err) {
+            onNotice({
+                type: 'error',
+                text: err instanceof UploadError ? err.message : 'The logo could not be uploaded. Please try again.',
+            });
+        } finally {
+            setUploadingLogo(false);
+        }
+    };
+
     return (
         <form className={styles.card} onSubmit={handleSave}>
             <div className={styles.cardHead}>
                 <div className={styles.avatar} aria-hidden="true">
-                    {profile.displayName?.[0]?.toUpperCase() || 'S'}
+                    {logoUrl ? (
+                        <img src={logoUrl} alt="" className={styles.logoImg} />
+                    ) : (
+                        profile.displayName?.[0]?.toUpperCase() || 'S'
+                    )}
                 </div>
 
                 <div className={styles.headInfo}>
@@ -149,6 +179,42 @@ function ProfileCard({ profile, onSaved, onNotice }) {
             </div>
 
             <div className={styles.field}>
+                <span className={styles.label}>Logo (optional)</span>
+                <div className={styles.logoRow}>
+                    <div className={styles.logoBox}>
+                        {logoUrl ? (
+                            <img src={logoUrl} alt="Your logo" className={styles.logoImg} />
+                        ) : (
+                            <span className={styles.logoEmpty}>No logo</span>
+                        )}
+                    </div>
+                    {canEdit && (
+                        <div className={styles.logoActions}>
+                            <ImagePicker
+                                onPick={handleLogoPicked}
+                                onError={text => onNotice({ type: 'error', text })}
+                                disabled={saving || uploadingLogo}
+                                maxEdge={512}
+                                keepTransparency
+                                chooseLabel={logoUrl ? 'Change logo' : 'Add logo'}
+                                takeLabel="Take photo"
+                            />
+                            {logoUrl && (
+                                <button type="button" className={styles.logoRemove}
+                                        onClick={() => setLogoUrl('')} disabled={saving || uploadingLogo}>
+                                    Remove logo
+                                </button>
+                            )}
+                            {uploadingLogo && <span className={styles.note}>Uploading logo...</span>}
+                        </div>
+                    )}
+                </div>
+                <span className={styles.note}>
+                    A square picture works best. Your logo is saved when you press Save changes.
+                </span>
+            </div>
+
+            <div className={styles.field}>
                 <label className={styles.label} htmlFor={`tagline-${profile.id}`}>
                     Tagline
                 </label>
@@ -184,7 +250,11 @@ function ProfileCard({ profile, onSaved, onNotice }) {
                 <span className={styles.label}>Preview</span>
                 <div className={styles.preview}>
                     <div className={styles.previewAvatar} aria-hidden="true">
-                        {(displayName.trim()[0] || 'S').toUpperCase()}
+                        {logoUrl ? (
+                            <img src={logoUrl} alt="" className={styles.logoImg} />
+                        ) : (
+                            (displayName.trim()[0] || 'S').toUpperCase()
+                        )}
                     </div>
                     <div className={styles.previewBody}>
                         <p className={styles.previewName}>{displayName.trim() || 'Your store name'}</p>
@@ -195,14 +265,15 @@ function ProfileCard({ profile, onSaved, onNotice }) {
                 </div>
                 <Link
                     className={styles.viewLink}
-                    to={`/seller/${profile.slug}`}
+                    to={`/seller/store-preview/${profile.slug}`}
                     target="_blank"
                     rel="noreferrer"
                 >
-                    <Icon name="eye" size={14} /> View your public page
+                    <Icon name="eye" size={14} /> Preview your public page
                 </Link>
                 <span className={styles.note}>
-                    The preview shows unsaved changes. The public page shows what you last saved.
+                    The box above shows unsaved changes. The preview page shows your store exactly as buyers
+                    see it, with what you last saved. It opens in a new tab and cannot be used or changed.
                 </span>
             </div>
 
@@ -216,7 +287,7 @@ function ProfileCard({ profile, onSaved, onNotice }) {
                     <button
                         type="submit"
                         className={styles.saveBtn}
-                        disabled={!changed || !nameValid || saving}
+                        disabled={!changed || !nameValid || saving || uploadingLogo}
                     >
                         {saving ? 'Saving...' : 'Save changes'}
                     </button>

@@ -1,0 +1,41 @@
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.btn {
+    border: 0.5px solid var(--border);
+    background: var(--white);
+    color: var(--navy);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+}
+.btn:hover:not(:disabled) { border-color: var(--navy); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btnPrimary { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+.backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 1000;
+}
+.dialog {
+    background: #000;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    width: 100%;
+    max-width: 560px;
+}
+.video { display: block; width: 100%; max-height: 70vh; background: #000; }
+.dialogActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px;
+    background: var(--white);
+}

@@ -192,6 +192,11 @@ export default function App() {
                                 <SellerAnalytics />
                             </ProtectedRoute>
                         } />
+                        <Route path="/seller/store-preview/:slug" element={
+                            <ProtectedRoute allowedRoles={['SELLER']}>
+                                <SellerPublicPage preview />
+                            </ProtectedRoute>
+                        } />
                         <Route path="/seller/profile" element={
                             <ProtectedRoute allowedRoles={['SELLER']}>
                                 <SellerProfilePage />

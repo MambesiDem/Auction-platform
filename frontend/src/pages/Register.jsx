@@ -1,7 +1,27 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import axiosInstance from '../api/axiosInstance';
+import { SELLER_TYPES } from '../constants/sellerTypes';
 import styles from './Auth.module.css';
+import extras from './RegisterExtras.module.css';
+
+const ROLE_CHOICES = [
+    {
+        value: 'BUYER',
+        title: 'I want to buy',
+        text: 'Browse, bid and buy. You can start selling later from your account.',
+    },
+    {
+        value: 'SELLER',
+        title: 'I want to sell',
+        text: 'Open a seller profile. You can still shop and bid from your business menu.',
+    },
+    {
+        value: 'DRIVER',
+        title: 'I want to deliver',
+        text: 'Collect parcels from sellers and deliver them to buyers.',
+    },
+];
 
 export default function Register() {
     const navigate = useNavigate();
@@ -10,6 +30,8 @@ export default function Register() {
         email: '',
         password: '',
         role: '',
+        sellerType: 'INDIVIDUAL',
+        businessName: '',
     });
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
@@ -18,12 +40,15 @@ export default function Register() {
         setForm({ ...form, [e.target.name]: e.target.value });
     };
 
+    const isSeller = form.role === 'SELLER';
+    const isBusiness = isSeller && form.sellerType !== 'INDIVIDUAL';
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError('');
 
         if (!form.fullName || !form.email || !form.password || !form.role) {
-            setError('All fields are required.');
+            setError('All fields are required. Choose how you will use ConnSB.');
             return;
         }
 
@@ -32,9 +57,28 @@ export default function Register() {
             return;
         }
 
+        if (isBusiness && form.businessName.trim().length < 2) {
+            setError('Enter your business or trading name.');
+            return;
+        }
+
+        const payload = {
+            fullName: form.fullName,
+            email: form.email,
+            password: form.password,
+            role: form.role,
+        };
+
+        if (isSeller) {
+            payload.sellerType = form.sellerType;
+            if (isBusiness) {
+                payload.businessName = form.businessName.trim();
+            }
+        }
+
         try {
             setLoading(true);
-            await axiosInstance.post('/api/users/register', form);
+            await axiosInstance.post('/api/users/register', payload);
             navigate('/login');
         } catch (err) {
             setError(err.response?.data?.message || 'Registration failed. Please try again.');
@@ -48,15 +92,92 @@ export default function Register() {
             <div className={styles.card}>
                 <div className={styles.brand}>
                     <div className={styles.brandDot} />
-                    <span className={styles.brandName}>Bidora</span>
+                    <span className={styles.brandName}>ConnSB</span>
                 </div>
 
                 <h1 className={styles.title}>Create an account</h1>
-                <p className={styles.subtitle}>Join the platform to buy, sell, or deliver.</p>
+                <p className={styles.subtitle}>Choose how you will use ConnSB.</p>
 
                 {error && <div className={styles.error}>{error}</div>}
 
                 <form onSubmit={handleSubmit} noValidate>
+                    <div className={extras.typeBlock}>
+                        <div className={extras.typeGrid} role="radiogroup" aria-label="How you will use ConnSB">
+                            {ROLE_CHOICES.map(option => (
+                                <label
+                                    key={option.value}
+                                    className={`${extras.typeOption} ${
+                                        form.role === option.value ? extras.typeOptionActive : ''
+                                    }`}
+                                >
+                                    <input
+                                        type="radio"
+                                        name="role"
+                                        value={option.value}
+                                        checked={form.role === option.value}
+                                        onChange={handleChange}
+                                    />
+                                    <span>
+                                        <span className={extras.typeTitle}>{option.title}</span>
+                                        <span className={extras.typeText}>{option.text}</span>
+                                    </span>
+                                </label>
+                            ))}
+                        </div>
+                    </div>
+
+                    {isSeller && (
+                        <div className={extras.typeBlock}>
+                            <span className={extras.typeLabel}>How do you sell?</span>
+
+                            <div className={extras.typeGrid} role="radiogroup" aria-label="Seller type">
+                                {SELLER_TYPES.map(option => (
+                                    <label
+                                        key={option.value}
+                                        className={`${extras.typeOption} ${
+                                            form.sellerType === option.value ? extras.typeOptionActive : ''
+                                        }`}
+                                    >
+                                        <input
+                                            type="radio"
+                                            name="sellerType"
+                                            value={option.value}
+                                            checked={form.sellerType === option.value}
+                                            onChange={handleChange}
+                                        />
+                                        <span>
+                                            <span className={extras.typeTitle}>{option.title}</span>
+                                            <span className={extras.typeText}>{option.text}</span>
+                                            <span className={extras.typeText}>
+                                                To get paid you will need: {option.needs}.
+                                            </span>
+                                        </span>
+                                    </label>
+                                ))}
+                            </div>
+
+                            <p className={extras.hint}>
+                                You can list items straight away. Verification is needed before
+                                payouts and higher limits.
+                            </p>
+                        </div>
+                    )}
+
+                    {isBusiness && (
+                        <div className={styles.field}>
+                            <label className={styles.label}>Business or trading name</label>
+                            <input
+                                className={styles.input}
+                                type="text"
+                                name="businessName"
+                                placeholder="e.g. Thabo's Electronics"
+                                maxLength={150}
+                                value={form.businessName}
+                                onChange={handleChange}
+                            />
+                        </div>
+                    )}
+
                     <div className={styles.field}>
                         <label className={styles.label}>Full name</label>
                         <input
@@ -92,21 +213,6 @@ export default function Register() {
                             value={form.password}
                             onChange={handleChange}
                         />
-                    </div>
-
-                    <div className={styles.field}>
-                        <label className={styles.label}>I am a</label>
-                        <select
-                            className={styles.select}
-                            name="role"
-                            value={form.role}
-                            onChange={handleChange}
-                        >
-                            <option value="">Select a role</option>
-                            <option value="BUYER">Buyer</option>
-                            <option value="SELLER">Seller</option>
-                            <option value="DRIVER">Driver</option>
-                        </select>
                     </div>
 
                     <button

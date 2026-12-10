@@ -8,14 +8,26 @@ import com.mambesi.action.notification.EmailService;
 import com.mambesi.action.payment.dto.PaymentResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.mambesi.action.seller.SellerAccess;
 
 import java.util.*;
 
 @Service
 public class PaymentService {
 
+    /** Minutes between delivery and the earliest payout. Override with payment.settlement-minutes. */
+    @org.springframework.beans.factory.annotation.Value("${payment.settlement-minutes:5}")
+    private int settlementMinutes = 5;
+
+
     @org.springframework.beans.factory.annotation.Autowired
     private com.mambesi.action.user.UserRepository users;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private SellerAccess sellerAccess;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private DeliveryQuoteService quotes;
 
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;
@@ -109,7 +121,13 @@ public class PaymentService {
         payment.setOrder(order);
         payment.setBuyer(order.getBuyer());
         payment.setSeller(seller);
-        payment.setTotalAmount(order.getAgreedPrice());
+        payment.setSellerProfile(order.getSellerProfile());
+        // The delivery price is fixed now and added to what the buyer pays.
+        // The item commission and the seller's amount stay worked out on the item price only.
+        var quote = quotes.lock(order);
+        payment.setDeliveryAmount(quote.price().doubleValue());
+        payment.setTotalAmount(
+                Money.value(order.getAgreedPrice()).add(quote.price()).doubleValue());
 
         var fee = Money.fee(order.getAgreedPrice(), order.getCommissionRate());
         payment.setCommissionAmount(fee.doubleValue());
@@ -189,10 +207,7 @@ public class PaymentService {
         Payment payment = payments.findById(notification.paymentId())
                 .orElseThrow();
 
-        // Lock auction if this is an auction order, otherwise rely on order-level lock
-        if (payment.getAuctionItem() != null) {
-            lock(payment.getAuctionItem().getId());
-        }
+        lockCommitment(payment);
         entityManager.refresh(payment);
 
         Optional<Payment> other = payments.findByPayfastPaymentId(
@@ -228,6 +243,7 @@ public class PaymentService {
             extra.setAuctionItem(payment.getAuctionItem());
             extra.setBuyer(payment.getBuyer());
             extra.setSeller(payment.getSeller());
+            extra.setSellerProfile(payment.getSellerProfile());
             extra.setTotalAmount(payment.getTotalAmount());
             extra.setCommissionAmount(0);
             extra.setSellerAmount(0);
@@ -416,10 +432,11 @@ public class PaymentService {
             );
         }
 
-        // Five minutes is a sandbox review window, not a deadline for claims.
+        // The settlement window is a review period, not a deadline for claims.
+        // Five minutes suits testing. Set payment.settlement-minutes for real trading.
         // Scheduling eligibility does not initiate a money transfer.
         if (payment.getReleaseDueAt() == null) {
-            payment.setReleaseDueAt(AppTime.now().plusMinutes(5));
+            payment.setReleaseDueAt(AppTime.now().plusMinutes(settlementMinutes));
             payments.save(payment);
         }
     }
@@ -472,21 +489,34 @@ public class PaymentService {
         return payment;
     }
 
+    // Auction payments share the auction lock. Buy Now payments have no auction,
+    // so the order row is the shared lock instead.
+    private void lockCommitment(Payment payment) {
+        if (payment.getAuctionItem() != null) {
+            lock(payment.getAuctionItem().getId());
+            return;
+        }
+
+        if (payment.getOrder() == null) {
+            throw new IllegalStateException(
+                    "This payment is missing its order reference. Contact support."
+            );
+        }
+
+        entityManager.find(
+                Order.class,
+                payment.getOrder().getId(),
+                jakarta.persistence.LockModeType.PESSIMISTIC_WRITE
+        );
+    }
+
     private Payment lockSettlementPayment(UUID paymentId) {
         Payment payment = payments.findById(paymentId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Payment not found."
                 ));
 
-        // Keep the existing shared auction lock during this migration.
-        // Product checkout needs its own locking support before activation.
-        if (payment.getAuctionItem() == null) {
-            throw new IllegalStateException(
-                    "Settlement for non-auction payments is not enabled yet."
-            );
-        }
-
-        lock(payment.getAuctionItem().getId());
+        lockCommitment(payment);
         entityManager.refresh(payment);
 
         Order order = payment.getOrder();
@@ -515,7 +545,7 @@ public class PaymentService {
                         "Payment not found."
                 ));
 
-        lock(payment.getAuctionItem().getId());
+        lockCommitment(payment);
         entityManager.refresh(payment);
 
         if (reference == null
@@ -607,7 +637,7 @@ public class PaymentService {
                         "Payment not found."
                 ));
 
-        lock(payment.getAuctionItem().getId());
+        lockCommitment(payment);
         entityManager.refresh(payment);
 
         if (reference == null
@@ -681,9 +711,12 @@ public class PaymentService {
     }
 
     public List<Payment> getPaymentsForSeller(String email) {
-        return payments.findBySellerId(
-                users.findByEmail(email).orElseThrow().getId()
-        );
+        Set<UUID> profileIds = sellerAccess.profileIds(
+                users.findByEmail(email).orElseThrow());
+
+        return profileIds.isEmpty()
+                ? List.of()
+                : payments.findBySellerProfileIdIn(profileIds);
     }
 
     public Payment getPaymentByAuctionId(UUID id, String buyer) {
@@ -700,6 +733,16 @@ public class PaymentService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Payment not found."
                 ));
+    }
+
+    @Transactional(readOnly = true)
+    public Payment getPaymentByOrderId(UUID orderId, String buyerEmail) {
+        Payment payment = payments.findFirstByOrderIdOrderByCreatedAtDescIdDesc(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Payment not found."));
+        if (!payment.getBuyer().getEmail().equals(buyerEmail)) {
+            throw new SecurityException("This payment belongs to another buyer.");
+        }
+        return payment;
     }
 
     public List<Payment> getAllPayments() {

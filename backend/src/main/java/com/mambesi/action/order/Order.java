@@ -4,8 +4,11 @@ import com.mambesi.action.auction.AuctionItem;
 import com.mambesi.action.common.AppTime;
 import com.mambesi.action.common.Money;
 import com.mambesi.action.listing.ProductListing;
+import com.mambesi.action.seller.SellerProfile;
 import com.mambesi.action.user.User;
 import jakarta.persistence.*;
+import com.mambesi.action.location.Address;
+import com.mambesi.action.location.StoreLocation;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -46,6 +49,10 @@ public class Order {
     @JoinColumn(name = "seller_id")
     private User seller;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "seller_profile_id")
+    private SellerProfile sellerProfile;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private OrderStatus status;
@@ -81,6 +88,76 @@ public class Order {
 
     @Column(length = 6000)
     private String lastReason;
+
+    // The buyer's chosen drop-off, kept as this order's own copy.
+    @ManyToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    @JoinColumn(name = "dropoff_address_id")
+    private Address dropoffAddress;
+
+    @Column(length = 120)
+    private String dropoffRecipientName;
+
+    @Column(length = 20)
+    private String dropoffPhone;
+
+    // The store location the seller will hand over from. Empty means "use the default".
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pickup_location_id")
+    private StoreLocation pickupLocation;
+
+    public Address getDropoffAddress() { return dropoffAddress; }
+    public void setDropoffAddress(Address v) { this.dropoffAddress = v; }
+    public String getDropoffRecipientName() { return dropoffRecipientName; }
+    public void setDropoffRecipientName(String v) { this.dropoffRecipientName = v; }
+    public String getDropoffPhone() { return dropoffPhone; }
+    public void setDropoffPhone(String v) { this.dropoffPhone = v; }
+    public StoreLocation getPickupLocation() { return pickupLocation; }
+    public void setPickupLocation(StoreLocation v) { this.pickupLocation = v; }
+
+    // Delivery price, fixed when the buyer starts paying. Later address edits never change it.
+    @Column(precision = 19, scale = 2)
+    private BigDecimal deliveryFee;
+
+    @Column(precision = 19, scale = 2)
+    private BigDecimal deliveryDriverAmount;
+
+    @Column(precision = 19, scale = 2)
+    private BigDecimal deliveryPlatformAmount;
+
+    @Column(precision = 6, scale = 1)
+    private BigDecimal deliveryDistanceKm;
+
+    @Column(length = 12)
+    private String deliveryDistanceSource;
+
+    @Column
+    private LocalDateTime deliveryQuotedAt;
+
+    public BigDecimal getDeliveryFee() { return deliveryFee; }
+    public BigDecimal getDeliveryDriverAmount() { return deliveryDriverAmount; }
+    public BigDecimal getDeliveryPlatformAmount() { return deliveryPlatformAmount; }
+    public BigDecimal getDeliveryDistanceKm() { return deliveryDistanceKm; }
+    public String getDeliveryDistanceSource() { return deliveryDistanceSource; }
+    public LocalDateTime getDeliveryQuotedAt() { return deliveryQuotedAt; }
+
+    public void lockDeliveryQuote(BigDecimal fee, BigDecimal driverAmount, BigDecimal platformAmount,
+                                  BigDecimal distanceKm, String source) {
+        this.deliveryFee = fee;
+        this.deliveryDriverAmount = driverAmount;
+        this.deliveryPlatformAmount = platformAmount;
+        this.deliveryDistanceKm = distanceKm;
+        this.deliveryDistanceSource = source;
+        this.deliveryQuotedAt = AppTime.now();
+    }
+
+    public void clearDeliveryQuote() {
+        this.deliveryFee = null;
+        this.deliveryDriverAmount = null;
+        this.deliveryPlatformAmount = null;
+        this.deliveryDistanceKm = null;
+        this.deliveryDistanceSource = null;
+        this.deliveryQuotedAt = null;
+    }
 
     public Order() {}
 
@@ -175,6 +252,9 @@ public class Order {
     public void setStatus(OrderStatus status) {
         this.status = status;
     }
+
+    public SellerProfile getSellerProfile() { return sellerProfile; }
+    public void setSellerProfile(SellerProfile sellerProfile) { this.sellerProfile = sellerProfile; }
 
     public double getCommissionRate() {
         return commissionRate;

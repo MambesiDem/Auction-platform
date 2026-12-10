@@ -16,11 +16,12 @@ axiosInstance.interceptors.request.use((config) => {
     return config;
 });
 
-// Handle 401 globally — token expired or invalid
+// Handle 401 globally: the token expired or is invalid.
+// A visitor has no token, so a 401 for them must not throw them out to the login page.
 axiosInstance.interceptors.response.use(
     (response) => response,
     (error) => {
-        if (error.response?.status === 401) {
+        if (error.response?.status === 401 && localStorage.getItem('token')) {
             localStorage.clear();
             window.location.href = '/login?expired=true';
         }

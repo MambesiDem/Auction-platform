@@ -48,6 +48,26 @@ public class AuctionResponse {
     public void setCommissionRate(Double v){commissionRate=v;}
     public void setPaymentDeadline(LocalDateTime v){paymentDeadline=v;}
 
+    // Public seller facts. Never the seller's email.
+    private UUID sellerProfileId;
+    private String sellerSlug;
+    private String sellerName;
+    private String sellerType;
+    private boolean sellerVerified;
+
+    public void setSeller(UUID id, String slug, String name, String type, boolean verified) {
+        this.sellerProfileId = id;
+        this.sellerSlug = slug;
+        this.sellerName = name;
+        this.sellerType = type;
+        this.sellerVerified = verified;
+    }
+    public UUID getSellerProfileId() { return sellerProfileId; }
+    public String getSellerSlug() { return sellerSlug; }
+    public String getSellerName() { return sellerName; }
+    public String getSellerType() { return sellerType; }
+    public boolean isSellerVerified() { return sellerVerified; }
+
     public AuctionResponse(UUID id, String title, String description,
                            double startingPrice,
                            double currentPrice, boolean active,

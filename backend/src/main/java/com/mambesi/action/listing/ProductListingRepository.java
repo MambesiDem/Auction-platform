@@ -1,15 +1,16 @@
 package com.mambesi.action.listing;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import java.util.List;
 
+import java.util.Collection;
 import java.util.Optional;
-
 import java.util.UUID;
 
 public interface ProductListingRepository
@@ -17,10 +18,39 @@ public interface ProductListingRepository
 
     Page<ProductListing> findBySellerId(UUID sellerId, Pageable pageable);
 
+    Page<ProductListing> findBySellerProfileIdIn(Collection<UUID> profileIds, Pageable pageable);
+
     Page<ProductListing> findByStatus(ProductListing.Status status, Pageable pageable);
 
+    Page<ProductListing> findByStatusAndSellerProfileSlug(
+            ProductListing.Status status, String slug, Pageable pageable);
+
+    // Row lock so two buyers cannot take the same last item at the same time.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT p FROM ProductListing p WHERE p.id = :id")
+    @Query("select p from ProductListing p where p.id = :id")
     Optional<ProductListing> findByIdForUpdate(@Param("id") UUID id);
 
+    Page<ProductListing> findBySellerProfileIdInAndStatus(
+            Collection<UUID> profileIds, ProductListing.Status status, Pageable pageable);
+
+    long countBySellerProfileIdInAndStatus(
+            Collection<UUID> profileIds, ProductListing.Status status);
+
+    @Query(value = "select p from ProductListing p where p.sellerProfile.id in :ids "
+            + "and p.status = :status and p.stockQuantity <= :threshold",
+            countQuery = "select count(p) from ProductListing p where p.sellerProfile.id in :ids "
+                    + "and p.status = :status and p.stockQuantity <= :threshold")
+    Page<ProductListing> findLowStock(@Param("ids") Collection<UUID> ids,
+                                      @Param("status") ProductListing.Status status,
+                                      @Param("threshold") int threshold,
+                                      Pageable pageable);
+
+    @Query("select count(p) from ProductListing p where p.sellerProfile.id in :ids "
+            + "and p.status = :status and p.stockQuantity <= :threshold")
+    long countLowStock(@Param("ids") Collection<UUID> ids,
+                       @Param("status") ProductListing.Status status,
+                       @Param("threshold") int threshold);
+
+    @Query("select p.id from ProductListing p where p.sellerProfile.id = :profileId")
+    List<UUID> findIdsBySellerProfileId(@Param("profileId") UUID profileId);
 }

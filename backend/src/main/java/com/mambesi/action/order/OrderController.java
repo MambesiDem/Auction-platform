@@ -6,13 +6,17 @@ import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.mambesi.action.seller.SellerAccess;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -21,6 +25,12 @@ public class OrderController {
     private final OrderRepository orders;
     private final OrderEventRepository events;
     private final CaseService access;
+
+    @Autowired
+    private SellerAccess sellerAccess;
+
+    @Autowired
+    private OrderCancellationService cancellation;
 
     public OrderController(
             OrderRepository orders,
@@ -46,8 +56,24 @@ public class OrderController {
             UUID productListingId,
             String saleFormat,
             Integer quantity,
-            BigDecimal unitPrice
+            BigDecimal unitPrice,
+            String dropoffArea,
+            com.mambesi.action.location.Addresses.View dropoffAddress,
+            String dropoffRecipientName,
+            UUID pickupLocationId
     ) {}
+
+
+    // Orders this account bought. Sellers who shop see their purchases here, not their sales.
+    @Transactional(readOnly = true)
+    @GetMapping("/purchases")
+    public List<View> purchases(Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+
+        return orders.findByBuyerId(user.getId()).stream()
+                .map(order -> view(order, user))
+                .toList();
+    }
 
     @Transactional(readOnly = true)
     @GetMapping("/mine")
@@ -56,9 +82,12 @@ public class OrderController {
 
         List<Order> result = switch (user.getRole()) {
             case BUYER -> orders.findByBuyerId(user.getId());
-            case SELLER -> orders.findBySellerEmailOrderByCreatedAtDesc(
-                    user.getEmail()
-            );
+            case SELLER -> {
+                Set<UUID> profileIds = sellerAccess.profileIds(user);
+                yield profileIds.isEmpty()
+                        ? List.<Order>of()
+                        : orders.findBySellerProfileIdInOrderByCreatedAtDesc(profileIds);
+            }
             case ADMIN -> orders.findAll();
             default -> throw new SecurityException(
                     "Buyer or seller access is required."
@@ -66,8 +95,15 @@ public class OrderController {
         };
 
         return result.stream()
-                .map(this::view)
+                .map(o -> view(o, user))
                 .toList();
+    }
+
+    /** A buyer cancels an order they have not paid for yet. */
+    @PutMapping("/{id}/cancel")
+    public java.util.Map<String, String> cancel(@PathVariable UUID id, Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        return java.util.Map.of("status", cancellation.cancelUnpaid(id, user).name());
     }
 
     @Transactional(readOnly = true)
@@ -89,7 +125,49 @@ public class OrderController {
         return events.findByOrderIdOrderByRecordedAtAsc(id);
     }
 
+//    private View view(Order order) {
+//        var auction = order.getAuctionItem();
+//        var product = order.getProductListing();
+//
+//        // An order must identify exactly one source listing.
+//        if ((auction == null) == (product == null)) {
+//            throw new IllegalStateException(
+//                    "Order listing reference requires support review."
+//            );
+//        }
+//
+//        User seller = order.getSeller();
+//
+//        if (seller == null) {
+//            throw new IllegalStateException(
+//                    "Order seller reference requires support review."
+//            );
+//        }
+//
+//        return new View(
+//                order.getId(),
+//                auction != null ? auction.getId() : null,
+//                order.getListingTitle(),
+//                order.getListingDescription(),
+//                order.getBuyer().getEmail(),
+//                seller.getEmail(),
+//                order.getStatus().name(),
+//                order.getAgreedPrice(),
+//                order.getCommissionRate(),
+//                order.getPaymentDeadline(),
+//                product != null ? product.getId() : null,
+//                auction != null ? "AUCTION" : "BUY_NOW",
+//                order.getQuantity(),
+//                order.getUnitPrice()
+//        );
+//    }
+
     private View view(Order order) {
+        return view(order, null);
+    }
+
+    private View view(Order order, User viewer) {
+
         var auction = order.getAuctionItem();
         var product = order.getProductListing();
 
@@ -108,6 +186,9 @@ public class OrderController {
             );
         }
 
+        var drop = order.getDropoffAddress();
+        boolean isBuyer = viewer != null && order.getBuyer().getId().equals(viewer.getId());
+
         return new View(
                 order.getId(),
                 auction != null ? auction.getId() : null,
@@ -122,7 +203,11 @@ public class OrderController {
                 product != null ? product.getId() : null,
                 auction != null ? "AUCTION" : "BUY_NOW",
                 order.getQuantity(),
-                order.getUnitPrice()
+                order.getUnitPrice(),
+                drop == null ? null : drop.getSuburb() + ", " + drop.getCity(),
+                isBuyer && drop != null ? com.mambesi.action.location.Addresses.view(drop) : null,
+                isBuyer ? order.getDropoffRecipientName() : null,
+                order.getPickupLocation() != null ? order.getPickupLocation().getId() : null
         );
     }
 }

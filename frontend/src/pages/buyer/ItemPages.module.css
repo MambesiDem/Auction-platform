@@ -1,0 +1,363 @@
+.layout {
+    display: flex;
+    min-height: 100vh;
+    background: var(--bg);
+}
+
+.main {
+    flex: 1;
+    margin-left: 220px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.content {
+    flex: 1;
+    padding: 24px;
+    max-width: 1100px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+.loading {
+    padding: 48px;
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 14px;
+}
+
+.back {
+    background: none;
+    border: none;
+    padding: 0;
+    margin-bottom: 16px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.back:hover {
+    color: var(--navy);
+}
+
+.errorBox {
+    background: #FEF2F2;
+    color: var(--red);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    font-size: 13px;
+}
+
+/* Item page */
+.detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+}
+
+.imageWrap {
+    background: var(--white);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+}
+
+.image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.imagePlaceholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 64px;
+    background: var(--bg);
+}
+
+.info {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.badges {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 10px;
+}
+
+.badgeLive { background: #FEF2F2; color: var(--red); }
+.badgeUpcoming { background: var(--green-light); color: var(--green-dark); }
+.badgeEnded { background: var(--bg); color: var(--text-muted); border: 0.5px solid var(--border); }
+.badgeWarn { background: var(--amber-light); color: #92400E; }
+
+.title {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--text-primary);
+}
+
+.priceBox {
+    background: var(--white);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+}
+
+.priceLabel {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+}
+
+.price {
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--green-dark);
+}
+
+.priceSub {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 4px;
+}
+
+.actions {
+    display: flex;
+    gap: 10px;
+}
+
+.primaryBtn,
+.disabledBtn {
+    flex: 1;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 24px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.primaryBtn {
+    background: var(--navy);
+    color: white;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.primaryBtn:hover {
+    background: var(--navy-light);
+}
+
+.disabledBtn {
+    background: var(--bg);
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
+
+.facts {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px 16px;
+    margin: 0;
+}
+
+.fact dt {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+}
+
+.fact dd {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.note {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+/* Seller block */
+.sellerCard {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--white);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+}
+
+.sellerAvatar,
+.profileAvatar {
+    border-radius: 50%;
+    background: var(--navy);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.sellerAvatar {
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+}
+
+.sellerText {
+    min-width: 0;
+}
+
+.sellerName {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.sellerMeta {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.verified {
+    margin-left: 8px;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--green-light);
+    color: var(--green-dark);
+    vertical-align: middle;
+}
+
+.sellerLink {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--green-dark);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.section {
+    margin-top: 24px;
+    background: var(--white);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 20px;
+}
+
+.sectionTitle {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 12px;
+}
+
+.description {
+    white-space: pre-wrap;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+}
+
+/* Seller profile page */
+.profileHead {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    background: var(--white);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 20px 24px;
+    margin-bottom: 24px;
+}
+
+.profileAvatar {
+    width: 64px;
+    height: 64px;
+    font-size: 26px;
+}
+
+.profileName {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.profileStats {
+    display: flex;
+    gap: 28px;
+    margin-top: 12px;
+}
+
+.statValue {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1;
+}
+
+.statLabel {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 3px;
+}
+
+.emptyBox {
+    text-align: center;
+    padding: 40px 16px;
+    font-size: 14px;
+    color: var(--text-muted);
+}
+
+@media (max-width: 768px) {
+    .main {
+        margin-left: 0;
+    }
+
+    .content {
+        padding: 16px;
+        padding-bottom: 80px;
+    }
+
+    .detail {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .title {
+        font-size: 20px;
+    }
+
+    .profileHead {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+.sellerTagline { margin: 6px 0 0; font-size: 15px; font-weight: 600; color: #1f2937; }
+.sellerAbout { margin: 0 0 24px; max-width: 720px; font-size: 14px; line-height: 1.6; color: #374151; white-space: pre-wrap; overflow-wrap: anywhere; }

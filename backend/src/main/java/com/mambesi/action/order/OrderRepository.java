@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import java.util.Collection;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -20,6 +21,11 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             UUID auctionId
     );
 
+    @EntityGraph(attributePaths = {
+            "buyer", "seller", "auctionItem", "auctionItem.owner"
+    })
+    List<Order> findBySellerProfileIdInOrderByCreatedAtDesc(Collection<UUID> profileIds);
+
     default Optional<Order> findByAuctionItemId(UUID id) {
         return findFirstByAuctionItemIdOrderByCreatedAtDescIdDesc(id);
     }
@@ -28,6 +34,19 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             "buyer", "auctionItem", "auctionItem.owner"
     })
     List<Order> findByBuyerIdOrderByCreatedAtDesc(UUID id);
+
+    boolean existsByBuyerIdAndProductListingIdAndStatus(
+            UUID buyerId, UUID listingId, OrderStatus status);
+
+    @Query("select o.id from Order o "
+            + "where o.status = :status "
+            + "and o.auctionItem is null "
+            + "and o.productListing is not null "
+            + "and o.paymentDeadline <= :now "
+            + "order by o.paymentDeadline")
+    List<UUID> findExpiredBuyNowOrderIds(
+            @Param("status") OrderStatus status,
+            @Param("now") LocalDateTime now);
 
     default List<Order> findByBuyerId(UUID id) {
         return findByBuyerIdOrderByCreatedAtDesc(id);

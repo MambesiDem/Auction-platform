@@ -9,9 +9,13 @@ import com.mambesi.action.common.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import java.util.*;
+import com.mambesi.action.seller.SellerProfile;
+import com.mambesi.action.seller.SellerProfileService;
+import com.mambesi.action.seller.SellerAccess;
 @Service
 public class AuctionService {
     @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager entityManager;
@@ -62,6 +66,9 @@ public class AuctionService {
         a.setExtensionDurationMinutes(3);
         a.setCommissionRate(commission);
         a.setOwner(user(owner));
+        if(a.getSellerProfile()==null)
+            a.setSellerProfile(sellerProfiles.ensureProfile(user(owner),SellerProfile.Type.INDIVIDUAL));
+        sellerAccess.requireListingManager(user(owner),a.getSellerProfile().getId());
         a.setActive(true);
         AuctionItem saved=auctions.save(a);
         AfterCommit.run(()->messages.convertAndSend("/topic/auction-updated",saved.getId().toString()));return saved;
@@ -73,7 +80,9 @@ public class AuctionService {
         return auctions.findOpenForPage(AppTime.now(),page(page,size));
     }
     public List<AuctionItem> getMyListings(String email,int page,int size){
-        return auctions.findByOwnerIdOrderByStartTimeDesc(user(email).getId(),page(page,size));
+        Set<UUID> profileIds=sellerAccess.profileIds(user(email));
+        if(profileIds.isEmpty())return List.of();
+        return auctions.findBySellerProfileIdInOrderByStartTimeDesc(profileIds,page(page,size));
     }
     public List<AuctionItem> getMyWins(String email,int page,int size){
         return auctions.findByWinnerIdOrderByEndTimeDesc(user(email).getId(),page(page,size));
@@ -128,10 +137,24 @@ public class AuctionService {
     @Transactional
     public AuctionItem reopenAuction(UUID id,String owner){
         AuctionItem old=lock(id);requireOwner(old,owner);
-        if(old.isActive() || old.getWinner()!=null) throw new IllegalArgumentException("Only a closed auction without a winner can be relisted.");
+        if(old.isActive() || old.getWinner()!=null)
+            throw new IllegalArgumentException("Only a closed auction without a winner can be relisted.");
         // New identity and empty bid history; the old auction remains untouched.
-        AuctionItem a=new AuctionItem();a.setTitle(old.getTitle());a.setDescription(old.getDescription());a.setImageUrl(old.getImageUrl());a.setStartingPrice(old.getStartingPrice());a.setReservePrice(old.getReservePrice());a.setStartTime(AppTime.now().plusMinutes(1));a.setEndTime(AppTime.now().plusHours(24));return createAuction(a,owner);
+        AuctionItem a=new AuctionItem();
+        a.setTitle(old.getTitle());
+        a.setDescription(old.getDescription());
+        a.setImageUrl(old.getImageUrl());
+        a.setStartingPrice(old.getStartingPrice());
+        a.setReservePrice(old.getReservePrice());
+        a.setStartTime(AppTime.now().plusMinutes(1));
+        a.setEndTime(AppTime.now().plusHours(24));
+        a.setSellerProfile(old.getSellerProfile());
+        return createAuction(a,owner);
     }
+    /** Why an unpaid auction order was cancelled. The reassignment step recognises both. */
+    public static final String PAYMENT_EXPIRED_REASON = "Payment deadline expired without a confirmed or unresolved payment";
+    public static final String BUYER_CANCELLED_REASON = "Buyer cancelled before paying";
+
     @Transactional
     public void expirePaymentAndReassign(UUID id){
         AuctionItem a=lock(id);if(a.isActive() || a.isOfferWorkflowFinished()) return;
@@ -149,8 +172,8 @@ public class AuctionService {
                     PaymentStatus.REVIEW_REQUIRED,PaymentStatus.REFUND_REQUESTED,PaymentStatus.RELEASE_REQUESTED,
                     PaymentStatus.RELEASED)))
                 return;
-            orders.transitionStatus(o.getId(),OrderStatus.CANCELLED,"system","Payment deadline expired without a confirmed or unresolved payment");
-        }else if(current.isPresent() && (current.get().getStatus()!=OrderStatus.CANCELLED || !"Payment deadline expired without a confirmed or unresolved payment".equals(current.get().getLastReason())))
+            orders.transitionStatus(o.getId(),OrderStatus.CANCELLED,"system",PAYMENT_EXPIRED_REASON);
+        }else if(current.isPresent() && (current.get().getStatus()!=OrderStatus.CANCELLED || !(PAYMENT_EXPIRED_REASON.equals(current.get().getLastReason()) || BUYER_CANCELLED_REASON.equals(current.get().getLastReason()))))
             return;
         if(current.isEmpty())
             return;
@@ -181,7 +204,12 @@ public class AuctionService {
     private List<Order> ordersForAuction(UUID id){
         return orderRepository().findByAuctionItemIdIn(List.of(id));
     }
-    @org.springframework.beans.factory.annotation.Autowired private OrderRepository orderRepository;
+    @Autowired
+    private OrderRepository orderRepository;
+    @Autowired
+    private SellerProfileService sellerProfiles;
+    @Autowired
+    private SellerAccess sellerAccess;
     private OrderRepository orderRepository(){return orderRepository;}
     @Transactional public RunnerUpOffer respondToOffer(UUID offerId,String buyer,boolean accept){
         RunnerUpOffer reference=offers.findById(offerId)
@@ -237,8 +265,13 @@ public class AuctionService {
                 .orElseThrow(()->new IllegalArgumentException("User not found."));
     }
     private void requireOwner(AuctionItem a,String email){
-        if(!a.getOwner().getEmail().equals(email))
-            throw new SecurityException("Only the seller can do this.");
+        User actor=user(email);
+        if(a.getSellerProfile()!=null){
+            sellerAccess.requireListingManager(actor,a.getSellerProfile().getId());
+            return;
+        }
+        // Rows written before seller profiles existed fall back to the original owner check.
+        if(!a.getOwner().getEmail().equals(email)) throw new SecurityException("Only the seller can do this.");
     }
     private PageRequest page(int number,int size){
         if(number<0 || size<1 || size>100)

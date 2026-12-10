@@ -1,0 +1,66 @@
+.layout { display: flex; min-height: 100vh; background: var(--bg); }
+.main { flex: 1; margin-left: 220px; min-height: 100vh; display: flex; flex-direction: column; }
+.content { flex: 1; padding: 24px; max-width: 1100px; width: 100%; margin: 0 auto; }
+
+.pageHeader { margin-bottom: 20px; }
+.pageTitle { font-size: 22px; font-weight: 700; color: var(--text-primary); margin-bottom: 2px; }
+.pageSubtitle { font-size: 13px; color: var(--text-secondary); }
+.muted { font-size: 13px; color: var(--text-secondary); }
+
+.alertError {
+    background: var(--red-light); border: 0.5px solid #FECACA; color: var(--red);
+    padding: 10px 14px; border-radius: var(--radius-sm); font-size: 13px; margin-bottom: 16px;
+}
+
+.section {
+    background: var(--white); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); padding: 20px; margin-bottom: 20px;
+}
+.sectionHead {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 16px;
+}
+.sectionTitle { font-size: 16px; font-weight: 700; color: var(--text-primary); }
+.sectionSub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+.addBtn {
+    background: var(--green); color: white; border: none; padding: 9px 20px;
+    border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: background 0.15s; white-space: nowrap;
+}
+.addBtn:hover { background: var(--green-dark); }
+
+.list {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px;
+}
+.card {
+    border: 0.5px solid var(--border); border-radius: var(--radius-md);
+    padding: 16px; background: var(--white); display: flex; flex-direction: column; gap: 8px;
+}
+.cardTop { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cardName { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+
+.stockRow {
+    display: flex; gap: 28px; padding: 10px 0 2px;
+    border-top: 0.5px solid var(--border-light); margin-top: 4px;
+}
+.stockValue { display: block; font-size: 18px; font-weight: 700; color: var(--navy); }
+.stockLabel {
+    display: block; font-size: 10px; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 0.04em;
+}
+
+.empty { text-align: center; padding: 36px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.emptyIcon { font-size: 34px; }
+.emptyTitle { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.linkBtn {
+    margin-top: 6px; background: var(--navy); color: white; padding: 9px 20px;
+    border-radius: 20px; font-size: 13px; font-weight: 600; text-decoration: none;
+}
+
+@media (max-width: 768px) {
+    .main { margin-left: 0; }
+    .content { padding: 16px; }
+    .sectionHead { flex-direction: column; align-items: flex-start; }
+    .list { grid-template-columns: 1fr; }
+}

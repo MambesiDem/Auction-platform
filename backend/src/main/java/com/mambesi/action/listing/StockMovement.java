@@ -1,0 +1,83 @@
+package com.mambesi.action.listing;
+
+import com.mambesi.action.common.AppTime;
+import jakarta.persistence.*;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+/** One line in a listing's stock history. Written once, never changed. */
+@Entity
+@Table(name = "stock_movements")
+public class StockMovement {
+
+    public enum Reason {
+        INITIAL, RESTOCK, SOLD_IN_STORE, DAMAGED, CORRECTION, STOCKTAKE,
+        ONLINE_SALE, RESERVATION_RELEASED, TRANSFER_IN, TRANSFER_OUT
+    }
+
+    @Id
+    @GeneratedValue
+    private UUID id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "product_listing_id", nullable = false, updatable = false)
+    private ProductListing productListing;
+
+    // Null means stock that is not in any branch yet.
+    @Column(name = "branch_id", updatable = false)
+    private UUID branchId;
+
+    @Column(nullable = false, updatable = false)
+    private int delta;
+
+    // Stock at that branch after this change.
+    @Column(name = "quantity_after", nullable = false, updatable = false)
+    private int quantityAfter;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30, updatable = false)
+    private Reason reason;
+
+    @Column(length = 500, updatable = false)
+    private String note;
+
+    @Column(name = "actor_email", nullable = false, updatable = false)
+    private String actorEmail;
+
+    @Column(name = "order_id", updatable = false)
+    private UUID orderId;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    protected StockMovement() {}
+
+    public StockMovement(ProductListing listing, UUID branchId, int delta, int quantityAfter,
+                         Reason reason, String note, String actorEmail, UUID orderId) {
+        this.productListing = listing;
+        this.branchId = branchId;
+        this.delta = delta;
+        this.quantityAfter = quantityAfter;
+        this.reason = reason;
+        this.note = note;
+        this.actorEmail = actorEmail;
+        this.orderId = orderId;
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        createdAt = AppTime.now();
+    }
+
+    public UUID getId() { return id; }
+    public ProductListing getProductListing() { return productListing; }
+    public UUID getBranchId() { return branchId; }
+    public int getDelta() { return delta; }
+    public int getQuantityAfter() { return quantityAfter; }
+    public Reason getReason() { return reason; }
+    public String getNote() { return note; }
+    public String getActorEmail() { return actorEmail; }
+    public UUID getOrderId() { return orderId; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+}

@@ -15,7 +15,7 @@ export default function Navbar() {
         <nav className={styles.nav}>
             <div className={styles.brand}>
                 <div className={styles.brandDot} />
-                <span className={styles.brandName}>Bidora</span>
+                <span className={styles.brandName}>ConnSB</span>
             </div>
             <div className={styles.right}>
                 <span className={styles.userInfo}>

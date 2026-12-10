@@ -8,6 +8,10 @@ import com.mambesi.action.common.*;
 import com.mambesi.action.notification.EmailService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.mambesi.action.seller.SellerAccess;
+import com.mambesi.action.seller.SellerProfile;
+import org.springframework.beans.factory.annotation.Autowired;
+
 
 import java.util.*;
 
@@ -17,8 +21,15 @@ public class DeliveryService {
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     private OrderEventRepository audit;
+
+    @Autowired
+    private SellerAccess sellerAccess;
+
+    @Autowired private DeliveryAddressService deliveryAddresses;
+
+    @Autowired private DriverEarningService driverEarnings;
 
     private final DeliveryRepository deliveries;
     private final AuctionRepository auctions;
@@ -53,11 +64,7 @@ public class DeliveryService {
     public Delivery createDelivery(UUID id, String seller, String evidence) {
         AuctionItem auction = lock(id);
 
-        if (!auction.getOwner().getEmail().equals(seller)) {
-            throw new SecurityException(
-                    "Only the seller can book collection."
-            );
-        }
+        requireFulfilment(auction.getSellerProfile(), auction.getOwner(), seller);
 
         Order order = orders.getByAuctionId(id);
 
@@ -91,10 +98,13 @@ public class DeliveryService {
         delivery.setAuctionItem(auction);
         delivery.setBuyer(order.getBuyer());
         delivery.setSeller(auction.getOwner());
+        delivery.setSellerProfile(auction.getSellerProfile());
         delivery.setPreparationEvidence(evidence);
         delivery.setPickupCode(code());
         delivery.setDeliveryCode(code());
         delivery.setStatus(DeliveryStatus.PENDING);
+
+        deliveryAddresses.snapshot(delivery, order);
 
         deliveries.save(delivery);
 
@@ -106,6 +116,88 @@ public class DeliveryService {
         );
 
         return delivery;
+    }
+
+    @Transactional
+    public Delivery createDeliveryForOrder(UUID orderId, String seller, String evidence) {
+        Order found = orders.findById(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found."));
+
+        // Auction orders keep their own flow and auction lock.
+        if (found.getAuctionItem() != null) {
+            return createDelivery(found.getAuctionItem().getId(), seller, evidence);
+        }
+
+        // Buy Now: the order row is the shared lock, as the auction is for auctions.
+        Order order = entityManager.find(
+                Order.class,
+                orderId,
+                jakarta.persistence.LockModeType.PESSIMISTIC_WRITE
+        );
+        entityManager.refresh(order);
+
+        requireFulfilment(order.getSellerProfile(), order.getSeller(), seller);
+
+        Payment payment = payments
+                .findFirstByOrderIdOrderByCreatedAtDescIdDesc(order.getId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Buyer payment is required before collection."
+                ));
+
+        if (payment.getStatus() != PaymentStatus.HELD
+                || !Set.of(
+                OrderStatus.PREPARATION,
+                OrderStatus.COLLECTION_PENDING
+        ).contains(order.getStatus())) {
+            throw new IllegalArgumentException(
+                    "This order is not ready for collection."
+            );
+        }
+
+        checkEvidence(evidence);
+
+        Optional<Delivery> existing = deliveries.findByOrderId(order.getId());
+
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+
+        Delivery delivery = new Delivery();
+        delivery.setOrder(order);
+        delivery.setBuyer(order.getBuyer());
+        delivery.setSeller(order.getSeller());
+        delivery.setSellerProfile(order.getSellerProfile());
+        delivery.setPreparationEvidence(evidence);
+        delivery.setPickupCode(code());
+        delivery.setDeliveryCode(code());
+        delivery.setStatus(DeliveryStatus.PENDING);
+
+        deliveryAddresses.snapshot(delivery, order);
+
+        deliveries.save(delivery);
+
+        orders.transitionStatus(
+                order.getId(),
+                OrderStatus.COLLECTION_PENDING,
+                seller,
+                "Seller confirmed listed item and preparation evidence; collection offered"
+        );
+
+        return delivery;
+    }
+
+    private String deliveryTitle(Delivery delivery) {
+        Order order = delivery.getOrder();
+
+        if (order != null
+                && order.getListingTitle() != null
+                && !order.getListingTitle().isBlank()) {
+            return order.getListingTitle();
+        }
+
+        return delivery.getAuctionItem() != null
+                ? delivery.getAuctionItem().getTitle()
+                : "your order";
     }
 
     @Transactional
@@ -132,9 +224,11 @@ public class DeliveryService {
         delivery.setStatus(DeliveryStatus.ACCEPTED);
         deliveries.save(delivery);
 
+        String title = deliveryTitle(delivery);
+
         AfterCommit.run(() -> email.sendDeliveryStatusEmail(
                 delivery.getBuyer().getEmail(),
-                delivery.getAuctionItem().getTitle(),
+                title,
                 "ACCEPTED"
         ));
 
@@ -223,11 +317,14 @@ public class DeliveryService {
 
             // Schedule settlement eligibility for this delivery's exact order.
             settlement.scheduleReleaseForOrder(order.getId());
+            driverEarnings.record(delivery, order);
         }
+
+        String title = deliveryTitle(delivery);
 
         AfterCommit.run(() -> email.sendDeliveryStatusEmail(
                 delivery.getBuyer().getEmail(),
-                delivery.getAuctionItem().getTitle(),
+                title,
                 next.name()
         ));
 
@@ -279,6 +376,10 @@ public class DeliveryService {
                             + " attempt(s) remain before support review."
             );
         }
+    }
+
+    public void requireFulfiller(com.mambesi.action.order.Order order, String email) {
+        requireFulfilment(order.getSellerProfile(), order.getSeller(), email);
     }
 
     @Transactional
@@ -383,7 +484,11 @@ public class DeliveryService {
     }
 
     public List<Delivery> getMySales(String email) {
-        return deliveries.findBySellerId(user(email).getId());
+        Set<UUID> profileIds = sellerAccess.profileIds(user(email));
+
+        return profileIds.isEmpty()
+                ? List.of()
+                : deliveries.findBySellerProfileIdIn(profileIds);
     }
 
     public List<Delivery> getAllDeliveries() {
@@ -401,13 +506,55 @@ public class DeliveryService {
                 ));
     }
 
+    // Seller-side actions need permission to fulfil orders for the seller profile.
+// Rows without a profile fall back to the original owner check.
+    private void requireFulfilment(SellerProfile profile, User legacyOwner, String email) {
+        User actor = user(email);
+
+        if (profile != null) {
+            sellerAccess.requireFulfiller(actor, profile.getId());
+            return;
+        }
+
+        if (legacyOwner == null || !legacyOwner.getId().equals(actor.getId())) {
+            throw new SecurityException("Only the seller can book collection.");
+        }
+    }
+
+    /** True when the viewer may act for the seller on this delivery. Decides who sees the pickup code. */
+    public boolean isSellerSide(Delivery delivery, String email) {
+        User viewer = user(email);
+
+        if (delivery.getSellerProfile() != null) {
+            return sellerAccess.membership(viewer, delivery.getSellerProfile().getId())
+                    .map(member -> member.getRole().canFulfil())
+                    .orElse(false);
+        }
+
+        return delivery.getSeller() != null
+                && delivery.getSeller().getId().equals(viewer.getId());
+    }
+
     private Delivery lockedDelivery(UUID id) {
         Delivery delivery = deliveries.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Delivery not found."
                 ));
 
-        lock(delivery.getAuctionItem().getId());
+        if (delivery.getAuctionItem() != null) {
+            lock(delivery.getAuctionItem().getId());
+        } else {
+            // Buy Now: lock the order row instead of an auction.
+            Order order = requireDeliveryOrder(delivery);
+
+            entityManager.find(
+                    Order.class,
+                    order.getId(),
+                    jakarta.persistence.LockModeType.PESSIMISTIC_WRITE
+            );
+            entityManager.refresh(order);
+        }
+
         entityManager.refresh(delivery);
 
         return delivery;

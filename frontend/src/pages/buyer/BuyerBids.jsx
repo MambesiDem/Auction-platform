@@ -111,7 +111,7 @@ export default function BuyerBids() {
                         </div>
                         <button
                             className={styles.browseBtn}
-                            onClick={() => navigate('/buyer/browse')}
+                            onClick={() => navigate('/')}
                         >
                             + Find more auctions
                         </button>
@@ -132,7 +132,7 @@ export default function BuyerBids() {
                             </p>
                             <button
                                 className={styles.browseBtn}
-                                onClick={() => navigate('/buyer/browse')}
+                                onClick={() => navigate('/')}
                             >
                                 Browse auctions
                             </button>

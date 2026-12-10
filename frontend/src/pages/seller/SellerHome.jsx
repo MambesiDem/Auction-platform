@@ -9,31 +9,36 @@ import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import styles from './SellerHome.module.css';
 
+import Icon from '../../components/Icon';
 export default function SellerHome() {
     const { user } = useAuth();
     const navigate = useNavigate();
     const [auctions, setAuctions] = useState([]);
     const [deliveries, setDeliveries] = useState([]);
     const [payments, setPayments] = useState([]);
+    const [productSummary, setProductSummary] = useState(null);
     const [loading, setLoading] = useState(true);
 
     const fetchData = useCallback(async () => {
-        try {
-            const [auctionsRes, deliveriesRes, paymentsRes] = await Promise.all([
+            try {
+            const [auctionsRes, deliveriesRes, paymentsRes, summaryRes] = await Promise.all([
                 getAllPages('/api/auctions/my-listings'),
                 axiosInstance.get('/api/deliveries/my-sales'),
                 axiosInstance.get('/api/payments/my-earnings'),
+                // The Overview still works if the product summary is unavailable.
+                axiosInstance.get('/api/product-listings/mine/summary').catch(() => ({ data: null })),
             ]);
-            const mine = auctionsRes.data.filter(a => a.ownerEmail === user?.email);
+            const mine = auctionsRes.data;
             setAuctions(mine);
             setDeliveries(deliveriesRes.data);
             setPayments(paymentsRes.data);
+            setProductSummary(summaryRes.data);
         } catch (err) {
             console.error('Failed to load seller data', err);
         } finally {
             setLoading(false);
         }
-    }, [user]);
+    }, []);
 
     const clock = useAuctionSync(fetchData, true);
 
@@ -96,7 +101,7 @@ export default function SellerHome() {
                     <div className={styles.hero}>
                         <div className={styles.heroText}>
                             <p className={styles.heroGreeting}>
-                                Good {getTimeOfDay()}, {user?.fullName?.split(' ')[0]} 👋
+                                Good {getTimeOfDay()}, {user?.fullName?.split(' ')[0]}
                             </p>
                             <h1 className={styles.heroTitle}>
                                 Your products create<br/>opportunities. Keep going!
@@ -115,7 +120,7 @@ export default function SellerHome() {
                     {/* Stats */}
                     <div className={styles.stats}>
                         <div className={styles.statCard}>
-                            <div className={styles.statIcon} style={{ background: '#E8F5E9' }}>💰</div>
+                            <div className={styles.statIcon} style={{ background: '#E8F5E9' }}><Icon name="coin" size={20} /></div>
                             <div className={styles.statBody}>
                                 <p className={styles.statValue}>R{totalEarnings.toLocaleString()}</p>
                                 <p className={styles.statLabel}>Total Earnings</p>
@@ -125,15 +130,20 @@ export default function SellerHome() {
                             </div>
                         </div>
                         <div className={styles.statCard}>
-                            <div className={styles.statIcon} style={{ background: '#E3F2FD' }}>🛒</div>
+                            <div className={styles.statIcon} style={{ background: '#E3F2FD' }}><Icon name="cart" size={20} /></div>
                             <div className={styles.statBody}>
-                                <p className={styles.statValue}>{activeAuctions.length}</p>
+                                <p className={styles.statValue}>
+                                    {activeAuctions.length + (productSummary?.published || 0)}
+                                </p>
                                 <p className={styles.statLabel}>Active Listings</p>
-                                <p className={styles.statSub}>{auctions.length} total</p>
+                                <p className={styles.statSub}>
+                                    {activeAuctions.length} auction{activeAuctions.length === 1 ? '' : 's'}
+                                    {productSummary ? ` · ${productSummary.published} product${productSummary.published === 1 ? '' : 's'}` : ''}
+                                </p>
                             </div>
                         </div>
                         <div className={styles.statCard}>
-                            <div className={styles.statIcon} style={{ background: '#F3E5F5' }}>📦</div>
+                            <div className={styles.statIcon} style={{ background: '#F3E5F5' }}><Icon name="package" size={20} /></div>
                             <div className={styles.statBody}>
                                 <p className={styles.statValue}>{itemsSold}</p>
                                 <p className={styles.statLabel}>Items Sold</p>
@@ -145,7 +155,7 @@ export default function SellerHome() {
                             style={{ cursor: 'pointer' }}
                             onClick={() => navigate('/seller/orders')}
                         >
-                            <div className={styles.statIcon} style={{ background: '#FFF3E0' }}>⏰</div>
+                            <div className={styles.statIcon} style={{ background: '#FFF3E0' }}><Icon name="clock" size={20} /></div>
                             <div className={styles.statBody}>
                                 <p className={styles.statValue}>{pendingOrders}</p>
                                 <p className={styles.statLabel}>Pending Orders</p>
@@ -156,28 +166,51 @@ export default function SellerHome() {
                         </div>
                     </div>
 
-                    {/* Create listing CTA */}
-                    <button
-                        className={styles.createCta}
-                        onClick={() => navigate('/seller/listings')}
-                    >
-                        <span>+</span> Create Listing / Auction
-                    </button>
+                    {/* Low stock warning */}
+                    {productSummary && productSummary.lowStock > 0 && (
+                        <div className={styles.alertWarn}>
+                            {productSummary.lowStock} product{productSummary.lowStock === 1 ? ' is' : 's are'} low
+                            on stock ({productSummary.lowThreshold} or fewer).{' '}
+                            <button
+                                type="button"
+                                className={styles.linkBtn}
+                                onClick={() => navigate('/seller/products')}
+                            >
+                                Review stock
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Create buttons */}
+                    <div className={styles.ctaRow}>
+                        <button
+                            className={styles.createCta}
+                            onClick={() => navigate('/seller/products')}
+                        >
+                            <span>+</span> New product
+                        </button>
+                        <button
+                            className={`${styles.createCta} ${styles.createCtaSecondary}`}
+                            onClick={() => navigate('/seller/listings')}
+                        >
+                            <span>+</span> New auction
+                        </button>
+                    </div>
 
                     {/* Quick actions */}
                     <div className={styles.quickActions}>
                         {[
-                            { icon: '🏷️', label: 'Create Auction', to: '/seller/listings' },
-                            { icon: '📦', label: 'Manage Orders', to: '/seller/orders' },
-                            { icon: '📊', label: 'View Analytics', to: '/seller/analytics' },
-                            { icon: '✉️', label: 'Messages', to: '/seller/messages' },
+                            { icon: 'tag', label: 'Create Auction', to: '/seller/listings' },
+                            { icon: 'package', label: 'Manage Orders', to: '/seller/orders' },
+                            { icon: 'chart', label: 'View Analytics', to: '/seller/analytics' },
+                            { icon: 'bag', label: 'Manage Products', to: '/seller/products' },
                         ].map(action => (
                             <button
                                 key={action.label}
                                 className={styles.quickAction}
                                 onClick={() => navigate(action.to)}
                             >
-                                <span className={styles.quickActionIcon}>{action.icon}</span>
+                                <span className={styles.quickActionIcon}><Icon name={action.icon} size={20} /></span>
                                 <span className={styles.quickActionLabel}>{action.label}</span>
                             </button>
                         ))}
@@ -207,7 +240,7 @@ export default function SellerHome() {
                                         );
                                         return (
                                             <div key={delivery.id} className={styles.orderRow}>
-                                                <div className={styles.orderImg}>📦</div>
+                                                <div className={styles.orderImg}><Icon name="package" size={30} /></div>
                                                 <div className={styles.orderInfo}>
                                                     <p className={styles.orderTitle}>
                                                         {delivery.auctionTitle}
@@ -256,7 +289,7 @@ export default function SellerHome() {
                                                     className={styles.auctionImg}
                                                 />
                                             ) : (
-                                                <div className={styles.auctionImgPlaceholder}>🏷️</div>
+                                                <div className={styles.auctionImgPlaceholder}><Icon name="tag" size={30} /></div>
                                             )}
                                             <div className={styles.auctionInfo}>
                                                 <p className={styles.auctionTitle}>{auction.title}</p>
@@ -298,7 +331,7 @@ export default function SellerHome() {
                                                     className={styles.topItemImg}
                                                 />
                                             ) : (
-                                                <div className={styles.topItemImgPlaceholder}>📦</div>
+                                                <div className={styles.topItemImgPlaceholder}><Icon name="package" size={30} /></div>
                                             )}
                                             <div className={styles.topItemInfo}>
                                                 <p className={styles.topItemTitle}>{auction.title}</p>

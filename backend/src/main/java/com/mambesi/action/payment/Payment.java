@@ -1,6 +1,7 @@
 package com.mambesi.action.payment;
 
 import com.mambesi.action.auction.AuctionItem;
+import com.mambesi.action.seller.SellerProfile;
 import com.mambesi.action.user.User;
 import jakarta.persistence.*;
 
@@ -41,6 +42,10 @@ public class Payment {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "seller_id", nullable = false)
     private User seller;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "seller_profile_id")
+    private SellerProfile sellerProfile;
 
     @Column(nullable = false, precision = 19, scale = 2)
     private java.math.BigDecimal totalAmount;
@@ -83,6 +88,9 @@ public class Payment {
     public User getSeller() { return seller; }
     public void setSeller(User seller) { this.seller = seller; }
 
+    public SellerProfile getSellerProfile() { return sellerProfile; }
+    public void setSellerProfile(SellerProfile sellerProfile) { this.sellerProfile = sellerProfile; }
+
     public double getTotalAmount() { return totalAmount == null ? 0.0 : totalAmount.doubleValue(); }
     public void setTotalAmount(double totalAmount) { this.totalAmount = com.mambesi.action.common.Money.value(totalAmount); }
 
@@ -91,6 +99,12 @@ public class Payment {
 
     public double getSellerAmount() { return sellerAmount == null ? 0.0 : sellerAmount.doubleValue(); }
     public void setSellerAmount(double sellerAmount) { this.sellerAmount = com.mambesi.action.common.Money.value(sellerAmount); }
+    // The part of totalAmount that is delivery. Item money stays in the other amounts.
+    @Column(nullable = false, precision = 19, scale = 2)
+    private java.math.BigDecimal deliveryAmount = java.math.BigDecimal.ZERO.setScale(2);
+
+    public double getDeliveryAmount() { return deliveryAmount == null ? 0.0 : deliveryAmount.doubleValue(); }
+    public void setDeliveryAmount(double v) { this.deliveryAmount = com.mambesi.action.common.Money.value(v); }
 
     public PaymentStatus getStatus() { return status; }
     public void setStatus(PaymentStatus status) { this.status = status; }

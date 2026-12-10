@@ -8,15 +8,25 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import java.math.BigDecimal;
+import com.mambesi.action.listing.StockService;
+
+
 @Service
 public class OrderService {
+
     private final OrderRepository orders;
     private final OrderEventRepository events;
+    private final StockService stock;
     @Value("${platform.commission}")
     private double platformCommission;
-    public OrderService(OrderRepository orders,OrderEventRepository events){
+
+    @Value("${buynow.reservation-minutes:10}")
+    private int reservationMinutes;
+
+    public OrderService(OrderRepository orders, OrderEventRepository events, StockService stock){
         this.orders=orders;
         this.events=events;
+        this.stock=stock;
     }
     @Transactional
     public Order createOrderForAuctionWin(AuctionItem auction, User buyer,int minutes) {
@@ -29,6 +39,7 @@ public class OrderService {
         Order o=new Order();
         o.setAuctionItem(auction);
         o.setBuyer(buyer);
+        o.setSellerProfile(auction.getSellerProfile());
         o.setStatus(OrderStatus.AWAITING_PAYMENT);
         o.setAgreedPrice(auction.getCurrentPrice());
 
@@ -49,6 +60,19 @@ public class OrderService {
     @Transactional
     public Order createOrderForBuyNow(ProductListing listing, User buyer,
                                       int quantity) {
+
+        if (listing.getSeller() != null
+                && listing.getSeller().getId().equals(buyer.getId())) {
+            throw new IllegalArgumentException("You cannot buy your own listing.");
+        }
+
+        if (orders.existsByBuyerIdAndProductListingIdAndStatus(
+                buyer.getId(), listing.getId(), OrderStatus.AWAITING_PAYMENT)) {
+            throw new IllegalStateException(
+                    "You already have an unpaid order for this item. "
+                            + "Pay for it from My Orders, or wait for it to expire.");
+        }
+
         if (listing.getStatus() != com.mambesi.action.listing.ProductListing.Status.PUBLISHED) {
             throw new IllegalStateException("Listing is not available for purchase.");
         }
@@ -63,6 +87,7 @@ public class OrderService {
         Order o = new Order();
         o.setProductListing(listing);
         o.setSeller(listing.getSeller());
+        o.setSellerProfile(listing.getSellerProfile());
         o.setBuyer(buyer);
         o.setQuantity(quantity);
         o.setUnitPrice(unitPrice);
@@ -70,11 +95,12 @@ public class OrderService {
         o.setCommissionRate(platformCommission);
         o.setListingTitle(listing.getTitle());
         o.setListingDescription(listing.getDescription());
-        o.setPaymentDeadline(AppTime.now().plusMinutes(15));
+        o.setPaymentDeadline(AppTime.now().plusMinutes(reservationMinutes));
         o.setLastActorEmail("system");
         o.setLastReason("Buy Now order created");
         orders.save(o);
         events.save(new OrderEvent(o, null, o.getStatus(), "system", o.getLastReason()));
+        stock.recordOnlineSale(listing, quantity, buyer.getEmail(), o.getId());
         return o;
     }
     @Transactional

@@ -182,6 +182,12 @@ public class DeliveryController {
         boolean sellerSide = deliveryService.isSellerSide(delivery, viewer);
         boolean buyerSide = delivery.getBuyer().getEmail().equalsIgnoreCase(viewer);
 
+        // A seller does not need the buyer's full email address.
+        if (sellerSide && !admin && !buyerSide && !assignedDriver) {
+            response.setBuyerEmail(
+                    com.mambesi.action.common.Privacy.maskEmail(response.getBuyerEmail()));
+        }
+
         deliveryAddresses.decorate(response, delivery,
                 admin || sellerSide || assignedDriver,
                 admin || buyerSide || assignedDriver);

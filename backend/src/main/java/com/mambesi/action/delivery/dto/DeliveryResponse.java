@@ -81,6 +81,7 @@ public class DeliveryResponse {
     public String getAuctionTitle() { return auctionTitle; }
     public String getSellerEmail() { return sellerEmail; }
     public String getBuyerEmail() { return buyerEmail; }
+    public void setBuyerEmail(String v) { this.buyerEmail = v; }
     public String getDriverEmail() { return driverEmail; }
     public DeliveryStatus getStatus() { return status; }
     public LocalDateTime getCreatedAt() { return createdAt; }

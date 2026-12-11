@@ -123,7 +123,11 @@ public class PaymentController {
     @Transactional(readOnly=true)
     @GetMapping("/my-earnings")
     public List<PaymentResponse> earnings(Authentication a){
-        return service.getPaymentsForSeller(user(a).getEmail()).stream().map(service::mapToResponse).toList();
+        // A seller sees their earnings, not the buyer's full email address.
+        return service.getPaymentsForSeller(user(a).getEmail()).stream()
+                .map(service::mapToResponse)
+                .peek(r -> r.setBuyerEmail(com.mambesi.action.common.Privacy.maskEmail(r.getBuyerEmail())))
+                .toList();
     }
 
     @Transactional(readOnly=true)

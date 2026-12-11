@@ -82,6 +82,7 @@ public class AuctionResponseMapper {
                     owner||admin?a.getOwner().getEmail():null,winner,null,a.getImageUrl(),
                     a.getBidIncrement(),a.getExtensionThresholdMinutes(),a.getExtensionDurationMinutes(),reserve);
 
+            r.setCategory(a.getCategory());
             r.setHasWinner(a.getWinner()!=null);
             r.setCommissionRate(a.getCommissionRate());
             var sellerProfile=a.getSellerProfile();

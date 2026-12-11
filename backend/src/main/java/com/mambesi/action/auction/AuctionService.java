@@ -128,6 +128,41 @@ public class AuctionService {
         auctions.save(a);notifyChanged(a.getId(),"/topic/auction-closed");
         return a;
     }
+    /** Changes an auction that has no bids yet. Once someone has bid, the terms are fixed. */
+    @Transactional
+    public AuctionItem updateAuction(UUID id,com.mambesi.action.auction.dto.AuctionRequest r,String owner){
+        AuctionItem a=lock(id);requireOwner(a,owner);
+        if(!a.isActive() || bids.existsByAuctionItemId(id) || orders.findByAuctionId(id).isPresent())
+            throw new IllegalArgumentException("This auction can no longer be changed because it has a bid or has ended.");
+        if(r.getTitle()==null || r.getTitle().isBlank() || r.getDescription()==null || r.getDescription().isBlank())
+            throw new IllegalArgumentException("Title and description are required.");
+        if(Money.value(r.getStartingPrice()).signum()<=0)
+            throw new IllegalArgumentException("Starting price must be positive.");
+        if(r.getReservePrice()>0 && r.getReservePrice()<r.getStartingPrice())
+            throw new IllegalArgumentException("Reserve must be at least the starting price, or leave it blank.");
+        var now=AppTime.now();
+        boolean started=!now.isBefore(a.getStartTime());
+        // A live auction keeps its start time. One that has not started may move its start to a future time.
+        var start=started?a.getStartTime():r.getStartTime();
+        if(!started && (start==null || !start.isAfter(now)))
+            throw new IllegalArgumentException("Choose a future start time.");
+        if(r.getEndTime()==null || !r.getEndTime().isAfter(start) || !r.getEndTime().isAfter(now))
+            throw new IllegalArgumentException("Choose an end time in the future, after the start.");
+        Money.fee(r.getStartingPrice(),commission);
+        a.setTitle(r.getTitle().trim());
+        a.setDescription(r.getDescription().trim());
+        a.setStartingPrice(r.getStartingPrice());
+        a.setCurrentPrice(r.getStartingPrice());
+        a.setReservePrice(r.getReservePrice());
+        a.setStartTime(start);
+        a.setEndTime(r.getEndTime());
+        a.setCategory(r.getCategory()==null||r.getCategory().isBlank()?null:r.getCategory().trim());
+        // A missing image link keeps the current picture. A blank one removes it.
+        if(r.getImageUrl()!=null) a.setImageUrl(r.getImageUrl().isBlank()?null:r.getImageUrl());
+        AuctionItem saved=auctions.save(a);
+        notifyChanged(id,"/topic/auction-updated");
+        return saved;
+    }
     @Transactional
     public void deleteAuction(UUID id,String owner){
         AuctionItem a=lock(id);requireOwner(a,owner);
@@ -144,6 +179,7 @@ public class AuctionService {
         a.setTitle(old.getTitle());
         a.setDescription(old.getDescription());
         a.setImageUrl(old.getImageUrl());
+        a.setCategory(old.getCategory());
         a.setStartingPrice(old.getStartingPrice());
         a.setReservePrice(old.getReservePrice());
         a.setStartTime(AppTime.now().plusMinutes(1));

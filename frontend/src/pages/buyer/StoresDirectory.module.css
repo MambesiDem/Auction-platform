@@ -60,3 +60,5 @@
 .moreBtn:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .rating { font-size: 12px; font-weight: 600; color: var(--text-primary); margin: 0 0 4px; }
+.avatar { overflow: hidden; }
+.avatarImg { width: 100%; height: 100%; object-fit: cover; display: block; }

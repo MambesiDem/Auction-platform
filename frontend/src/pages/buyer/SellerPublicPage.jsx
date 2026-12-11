@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { getAllPages } from '../../api/transactions';
@@ -7,6 +7,7 @@ import ItemShell from './ItemShell';
 import SellerReviews from './SellerReviews';
 import SellerActions from './SellerActions';
 import styles from './ItemPages.module.css';
+import previewStyles from './SellerPreview.module.css';
 import browse from './BuyerBrowse.module.css';
 
 const TYPE_LABELS = {
@@ -21,7 +22,41 @@ const rand = (value) =>
         maximumFractionDigits: 2,
     })}`;
 
-export default function SellerPublicPage() {
+// A seller looking at their own store the way buyers see it. Nothing in it can be used.
+function PreviewShell({ children, onBack }) {
+    const frameRef = useRef(null);
+
+    useEffect(() => {
+        const frame = frameRef.current;
+        if (!frame) return undefined;
+        // "inert" stops every click, tap and key press inside, and hides it from tab order.
+        frame.setAttribute('inert', '');
+        return () => frame.removeAttribute('inert');
+    }, []);
+
+    return (
+        <div className={previewStyles.page}>
+            <div className={previewStyles.bar} role="status">
+                <div>
+                    <strong>Preview</strong>
+                    <span> This is how buyers see your store. It is read-only, so nothing here can be clicked.</span>
+                </div>
+                <button type="button" className={previewStyles.backBtn} onClick={onBack}>
+                    Back to your profile
+                </button>
+            </div>
+            <div
+                ref={frameRef}
+                className={previewStyles.frame}
+                onClickCapture={event => event.preventDefault()}
+            >
+                {children}
+            </div>
+        </div>
+    );
+}
+
+export default function SellerPublicPage({ preview = false }) {
     const { slug } = useParams();
     const navigate = useNavigate();
     const [card, setCard] = useState(null);
@@ -72,7 +107,10 @@ export default function SellerPublicPage() {
         return () => { cancelled = true; };
     }, [slug]);
 
-    const back = (
+    const Shell = preview ? PreviewShell : ItemShell;
+    const shellProps = preview ? { onBack: () => navigate('/seller/profile') } : {};
+
+    const back = preview ? null : (
         <button type="button" className={styles.back} onClick={() => navigate(-1)}>
             ← Back
         </button>
@@ -80,20 +118,20 @@ export default function SellerPublicPage() {
 
     if (loading) {
         return (
-            <ItemShell>
+            <Shell {...shellProps}>
                 <div className={styles.loading}>Loading...</div>
-            </ItemShell>
+            </Shell>
         );
     }
 
     if (notFound || !card) {
         return (
-            <ItemShell>
+            <Shell {...shellProps}>
                 {back}
                 <div className={styles.errorBox} role="alert">
                     This seller could not be found.
                 </div>
-            </ItemShell>
+            </Shell>
         );
     }
 
@@ -102,12 +140,16 @@ export default function SellerPublicPage() {
         : null;
 
     return (
-        <ItemShell>
+        <Shell {...shellProps}>
             {back}
 
             <div className={styles.profileHead}>
                 <div className={styles.profileAvatar}>
-                    {card.displayName?.[0]?.toUpperCase() || 'S'}
+                    {card.logoUrl ? (
+                        <img src={card.logoUrl} alt={`${card.displayName} logo`} className={styles.avatarImg} />
+                    ) : (
+                        card.displayName?.[0]?.toUpperCase() || 'S'
+                    )}
                 </div>
                 <div>
                     <h1 className={styles.profileName}>
@@ -119,7 +161,13 @@ export default function SellerPublicPage() {
                         {since && <> · Selling since {since}</>}
                     </p>
                     {card.tagline && <p className={styles.sellerTagline}>{card.tagline}</p>}
-                    <SellerActions slug={slug} followers={card.followers} />
+                    {preview ? (
+                        <p className={styles.sellerMeta}>
+                            {card.followers} follower{card.followers === 1 ? '' : 's'}
+                        </p>
+                    ) : (
+                        <SellerActions slug={slug} followers={card.followers} />
+                    )}
                     <div className={styles.profileStats}>
                         <div>
                             <p className={styles.statValue}>
@@ -227,6 +275,6 @@ export default function SellerPublicPage() {
             )}
 
             <SellerReviews slug={slug} />
-        </ItemShell>
+        </Shell>
     );
 }

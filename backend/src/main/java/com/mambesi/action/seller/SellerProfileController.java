@@ -18,7 +18,8 @@ public class SellerProfileController {
             @NotBlank @Size(min = 2, max = 150) String displayName,
             @NotBlank String sellerType,
             @Size(max = 120) String tagline,
-            @Size(max = 1000) String about
+            @Size(max = 1000) String about,
+            @Size(max = 2000) String logoUrl
     ) {}
 
     private final SellerProfileService service;
@@ -42,7 +43,8 @@ public class SellerProfileController {
                 request.displayName(),
                 request.sellerType(),
                 request.tagline(),
-                request.about()
+                request.about(),
+                request.logoUrl()
         );
     }
 }

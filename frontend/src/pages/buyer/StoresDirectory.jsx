@@ -95,7 +95,11 @@ export default function StoresDirectory() {
                     {stores.map(store => (
                         <Link key={store.id} to={`/buyer/seller/${store.slug}`} className={styles.card}>
                             <div className={styles.avatar}>
-                                {store.displayName?.trim().charAt(0).toUpperCase() || '?'}
+                                {store.logoUrl ? (
+                                    <img src={store.logoUrl} alt="" className={styles.avatarImg} />
+                                ) : (
+                                    store.displayName?.trim().charAt(0).toUpperCase() || '?'
+                                )}
                             </div>
                             <div className={styles.cardBody}>
                                 <p className={styles.name}>

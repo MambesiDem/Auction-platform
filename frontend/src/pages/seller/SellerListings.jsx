@@ -3,7 +3,8 @@ import { getAllPages } from '../../api/transactions';
 import { useAuctionSync, auctionState, auctionLabel, toSaLocalDateTime } from '../../utils/auctionLifecycle';
 import { useState, useCallback } from 'react';
 import axiosInstance from '../../api/axiosInstance';
-import { uploadToCloudinary } from '../../utils/uploadToCloudinary';
+import { uploadToCloudinary, UploadError } from '../../utils/uploadToCloudinary';
+import ImagePicker from '../../components/ImagePicker';
 import Sidebar from '../../components/Sidebar';
 import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
@@ -63,22 +64,14 @@ export default function SellerListings() {
         setForm({ ...form, [e.target.name]: e.target.value });
     };
 
-    const handleImageChange = (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        if (!file.type.startsWith('image/')) {
-            setFormError('Please select an image file.');
-            return;
-        }
-        if (file.size > 5 * 1024 * 1024) {
-            setFormError('Image must be smaller than 5MB.');
-            return;
-        }
-        setForm({
-            ...form,
+    // The picker has already shrunk the picture, so large phone photos are fine.
+    const handleImagePicked = (file) => {
+        setFormError('');
+        setForm(current => ({
+            ...current,
             imageFile: file,
             imagePreview: URL.createObjectURL(file)
-        });
+        }));
     };
 
     const handleCreateAuction = async (e) => {
@@ -130,7 +123,11 @@ export default function SellerListings() {
             setShowForm(false);
             fetchData();
         } catch (err) {
-            setFormError(err.response?.data?.message || 'Failed to create auction.');
+            setFormError(
+                err instanceof UploadError
+                    ? err.message
+                    : err.response?.data?.message || 'Failed to create auction.'
+            );
         } finally {
             setFormLoading(false);
         }
@@ -296,11 +293,10 @@ export default function SellerListings() {
                                     </div>
                                     <div className={styles.field}>
                                         <label className={styles.label}>Item image (optional)</label>
-                                        <input
-                                            className={styles.fileInput}
-                                            type="file"
-                                            accept="image/*"
-                                            onChange={handleImageChange}
+                                        <ImagePicker
+                                            onPick={handleImagePicked}
+                                            onError={setFormError}
+                                            disabled={formLoading}
                                         />
                                         {form.imagePreview && (
                                             <div className={styles.imagePreviewWrap}>

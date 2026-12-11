@@ -39,7 +39,8 @@ public class PublicSellerService {
                        long reviewCount,
                        String tagline,
                        String about,
-                       long followers) {}
+                       long followers,
+                       String logoUrl) {}
 
     /** One page of the Stores directory. */
     public record Directory(List<Card> items, int page, int size, long total, boolean hasMore) {}
@@ -125,6 +126,6 @@ public class PublicSellerService {
         return new Card(p.getId(), p.getSlug(), p.getDisplayName(), p.getSellerType().name(),
                 p.getVerificationLevel() > 0, p.getCreatedAt(), auctions, listings,
                 average, reviewCount, p.getTagline(), p.getAbout(),
-                follows.countBySellerProfileId(p.getId()));
+                follows.countBySellerProfileId(p.getId()), p.getLogoUrl());
     }
 }

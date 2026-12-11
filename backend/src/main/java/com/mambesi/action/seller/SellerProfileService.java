@@ -24,7 +24,8 @@ public class SellerProfileService {
             int verificationLevel,
             String memberRole,
             String tagline,
-            String about
+            String about,
+            String logoUrl
     ) {}
 
     private final SellerProfileRepository profiles;
@@ -86,27 +87,39 @@ public class SellerProfileService {
         }
 
         return memberships.stream()
-                .map(member -> {
-                    SellerProfile profile = member.getSellerProfile();
-                    return new ProfileView(
-                            profile.getId(),
-                            profile.getDisplayName(),
-                            profile.getSlug(),
-                            profile.getSellerType().name(),
-                            profile.getStatus().name(),
-                            profile.getVerificationLevel(),
-                            member.getRole().name(),
-                            profile.getTagline(),
-                            profile.getAbout()
-                    );
-                })
+                .map(member -> view(member.getSellerProfile(), member))
                 .toList();
     }
 
-    /** Changes the public name and seller type. Owners and administrators only. */
+    private ProfileView view(SellerProfile profile, SellerMember member) {
+        return new ProfileView(
+                profile.getId(),
+                profile.getDisplayName(),
+                profile.getSlug(),
+                profile.getSellerType().name(),
+                profile.getStatus().name(),
+                profile.getVerificationLevel(),
+                member.getRole().name(),
+                profile.getTagline(),
+                profile.getAbout(),
+                profile.getLogoUrl()
+        );
+    }
+
+    /** Same as the full update, leaving the logo as it is. */
     @Transactional
     public ProfileView update(User user, UUID profileId, String displayName, String sellerType,
                               String tagline, String about) {
+        return update(user, profileId, displayName, sellerType, tagline, about, null);
+    }
+
+    /**
+     * Changes the public name, seller type, tagline, about text and logo.
+     * Owners and administrators only. A null logo leaves it unchanged; a blank one removes it.
+     */
+    @Transactional
+    public ProfileView update(User user, UUID profileId, String displayName, String sellerType,
+                              String tagline, String about, String logoUrl) {
         SellerMember member = members
                 .findByUserIdAndSellerProfileIdAndStatus(
                         user.getId(), profileId, SellerMember.Status.ACTIVE)
@@ -132,19 +145,22 @@ public class SellerProfileService {
         profile.setSellerType(type);
         profile.setTagline(clean(tagline, 120, "The tagline"));
         profile.setAbout(clean(about, 1000, "The about text"));
+        if (logoUrl != null) {
+            profile.setLogoUrl(cleanLogo(logoUrl));
+        }
         profiles.save(profile);
 
-        return new ProfileView(
-                profile.getId(),
-                profile.getDisplayName(),
-                profile.getSlug(),
-                profile.getSellerType().name(),
-                profile.getStatus().name(),
-                profile.getVerificationLevel(),
-                member.getRole().name(),
-                profile.getTagline(),
-                profile.getAbout()
-        );
+        return view(profile, member);
+    }
+
+    /** A logo must be an https link. Blank means "no logo". */
+    private String cleanLogo(String value) {
+        String trimmed = value.trim();
+        if (trimmed.isEmpty()) return null;
+        if (trimmed.length() > 2000 || !trimmed.startsWith("https://") || trimmed.chars().anyMatch(Character::isWhitespace)) {
+            throw new IllegalArgumentException("The logo must be an https image link.");
+        }
+        return trimmed;
     }
 
     /** Trims optional text. Blank becomes null. Too long is rejected, not cut. */

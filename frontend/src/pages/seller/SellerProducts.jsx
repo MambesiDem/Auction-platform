@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
-import { uploadToCloudinary } from '../../utils/uploadToCloudinary';
+import { uploadToCloudinary, UploadError } from '../../utils/uploadToCloudinary';
+import ImagePicker from '../../components/ImagePicker';
 import Sidebar from '../../components/Sidebar';
 import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
@@ -73,7 +74,6 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
     const [form, setForm] = useState(initial);
     const [file, setFile] = useState(null);
     const [removeImage, setRemoveImage] = useState(false);
-    const [fileKey, setFileKey] = useState(0);
     const [preview, setPreview] = useState(null);
     const [working, setWorking] = useState(false);
     const [error, setError] = useState('');
@@ -93,27 +93,14 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
         setForm(current => ({ ...current, [name]: value }));
     };
 
-    const handleFile = (event) => {
-        const chosen = event.target.files?.[0];
+    // The picker has already shrunk the picture, so large phone photos are fine.
+    const handlePick = useCallback((picked) => {
         setError('');
-        if (!chosen) {
-            setFile(null);
-            return;
-        }
-        if (!chosen.type.startsWith('image/') || chosen.size > 5 * 1024 * 1024) {
-            setError('Select an image no larger than 5MB.');
-            event.target.value = '';
-            setFile(null);
-            return;
-        }
-        setFile(chosen);
+        setFile(picked);
         setRemoveImage(false);
-    };
+    }, []);
 
-    const clearFile = () => {
-        setFile(null);
-        setFileKey(current => current + 1);
-    };
+    const clearFile = () => setFile(null);
 
     const handleSubmit = async (event) => {
         event.preventDefault();
@@ -146,8 +133,10 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
             if (file) {
                 try {
                     imageUrl = await uploadToCloudinary(file);
-                } catch {
-                    setError('The image could not be uploaded. Check your connection and try again.');
+                } catch (uploadErr) {
+                    setError(uploadErr instanceof UploadError
+                        ? uploadErr.message
+                        : 'The image could not be uploaded. Check your connection and try again.');
                     return;
                 }
             } else if (removeImage) {
@@ -237,9 +226,9 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
                     )}
 
                     <div className={`${styles.field} ${styles.full}`}>
-                        <label className={styles.label} htmlFor={`${idPrefix}-image`}>
+                        <span className={styles.label}>
                             {withStock ? 'Item image (optional)' : 'Replace image (optional)'}
-                        </label>
+                        </span>
 
                         {currentImage && (
                             <div className={styles.imageRow}>
@@ -254,8 +243,7 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
                             <span className={styles.hint}>The image will be removed when you save.</span>
                         )}
 
-                        <input key={fileKey} id={`${idPrefix}-image`} className={styles.fileInput}
-                               type="file" accept="image/*" onChange={handleFile} />
+                        <ImagePicker onPick={handlePick} onError={setError} disabled={working} />
                         {preview && (
                             <div className={styles.imageRow}>
                                 <img src={preview} alt="Selected preview" className={styles.imagePreview} />

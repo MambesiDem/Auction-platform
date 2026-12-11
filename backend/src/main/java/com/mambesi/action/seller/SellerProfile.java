@@ -38,6 +38,10 @@ public class SellerProfile {
     @Column(length = 1000)
     private String about;
 
+    // Address of the store logo (an https image link). Empty means no logo.
+    @Column(name = "logo_url", length = 2000)
+    private String logoUrl;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Status status = Status.ACTIVE;
@@ -79,6 +83,8 @@ public class SellerProfile {
     public void setTagline(String tagline) { this.tagline = tagline; }
     public String getAbout() { return about; }
     public void setAbout(String about) { this.about = about; }
+    public String getLogoUrl() { return logoUrl; }
+    public void setLogoUrl(String logoUrl) { this.logoUrl = logoUrl; }
     public Status getStatus() { return status; }
     public void setStatus(Status status) { this.status = status; }
     public int getVerificationLevel() { return verificationLevel; }

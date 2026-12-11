@@ -188,13 +188,18 @@ public class OrderController {
 
         var drop = order.getDropoffAddress();
         boolean isBuyer = viewer != null && order.getBuyer().getId().equals(viewer.getId());
+        boolean isAdmin = viewer != null && viewer.getRole() == com.mambesi.action.user.Role.ADMIN;
+        // Sellers see who bought, but only the buyer and an admin see the full address.
+        String buyerEmail = isBuyer || isAdmin
+                ? order.getBuyer().getEmail()
+                : com.mambesi.action.common.Privacy.maskEmail(order.getBuyer().getEmail());
 
         return new View(
                 order.getId(),
                 auction != null ? auction.getId() : null,
                 order.getListingTitle(),
                 order.getListingDescription(),
-                order.getBuyer().getEmail(),
+                buyerEmail,
                 seller.getEmail(),
                 order.getStatus().name(),
                 order.getAgreedPrice(),

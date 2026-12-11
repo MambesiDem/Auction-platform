@@ -57,6 +57,25 @@ export default function SellerHome() {
     ).length;
     const itemsSold = payments.filter(p => p.status === 'RELEASED').length;
 
+    // Things the seller should act on now. Only real counts are listed.
+    const needsCollection = deliveries.filter(d => d.status === 'PENDING').length;
+    const endOfToday = new Date(); endOfToday.setHours(23, 59, 59, 999);
+    const endingToday = activeAuctions.filter(a => new Date(a.endTime) <= endOfToday).length;
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    const attention = [];
+    if (needsCollection > 0) attention.push({
+        text: `${plural(needsCollection, 'paid order needs', 'paid orders need')} a collection booked`,
+        to: '/seller/orders',
+    });
+    if (productSummary && productSummary.lowStock > 0) attention.push({
+        text: `${plural(productSummary.lowStock, 'product is', 'products are')} low on stock`,
+        to: '/seller/items?tab=buynow',
+    });
+    if (endingToday > 0) attention.push({
+        text: `${plural(endingToday, 'auction ends', 'auctions end')} today`,
+        to: '/seller/items?tab=auctions',
+    });
+
     // Recent orders — last 5 deliveries
     const recentOrders = deliveries.slice(0, 5);
 
@@ -166,32 +185,37 @@ export default function SellerHome() {
                         </div>
                     </div>
 
-                    {/* Low stock warning */}
-                    {productSummary && productSummary.lowStock > 0 && (
-                        <div className={styles.alertWarn}>
-                            {productSummary.lowStock} product{productSummary.lowStock === 1 ? ' is' : 's are'} low
-                            on stock ({productSummary.lowThreshold} or fewer).{' '}
-                            <button
-                                type="button"
-                                className={styles.linkBtn}
-                                onClick={() => navigate('/seller/products')}
-                            >
-                                Review stock
-                            </button>
-                        </div>
-                    )}
+                    {/* Needs your attention */}
+                    <div className={styles.attention}>
+                        <h2 className={styles.attentionTitle}>Needs your attention</h2>
+                        {attention.length === 0 ? (
+                            <p className={styles.attentionOk}>You're all caught up.</p>
+                        ) : (
+                            <ul className={styles.attentionList}>
+                                {attention.map(item => (
+                                    <li key={item.text}>
+                                        <button type="button" className={styles.attentionItem}
+                                                onClick={() => navigate(item.to)}>
+                                            <span>{item.text}</span>
+                                            <span className={styles.attentionGo}>Open →</span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
 
                     {/* Create buttons */}
                     <div className={styles.ctaRow}>
                         <button
                             className={styles.createCta}
-                            onClick={() => navigate('/seller/products')}
+                            onClick={() => navigate('/seller/items?new=buynow')}
                         >
-                            <span>+</span> New product
+                            <span>+</span> New Buy Now listing
                         </button>
                         <button
                             className={`${styles.createCta} ${styles.createCtaSecondary}`}
-                            onClick={() => navigate('/seller/listings')}
+                            onClick={() => navigate('/seller/items?new=auction')}
                         >
                             <span>+</span> New auction
                         </button>
@@ -200,10 +224,10 @@ export default function SellerHome() {
                     {/* Quick actions */}
                     <div className={styles.quickActions}>
                         {[
-                            { icon: 'tag', label: 'Create Auction', to: '/seller/listings' },
+                            { icon: 'bag', label: 'Products & Listings', to: '/seller/items' },
                             { icon: 'package', label: 'Manage Orders', to: '/seller/orders' },
                             { icon: 'chart', label: 'View Analytics', to: '/seller/analytics' },
-                            { icon: 'bag', label: 'Manage Products', to: '/seller/products' },
+                            { icon: 'user', label: 'Store profile', to: '/seller/profile' },
                         ].map(action => (
                             <button
                                 key={action.label}
@@ -245,9 +269,6 @@ export default function SellerHome() {
                                                     <p className={styles.orderTitle}>
                                                         {delivery.auctionTitle}
                                                     </p>
-                                                    <p className={styles.orderMeta}>
-                                                        {delivery.buyerEmail}
-                                                    </p>
                                                 </div>
                                                 <div className={styles.orderRight}>
                                                     {payment && (
@@ -271,7 +292,7 @@ export default function SellerHome() {
                                     <h2 className={styles.sectionTitle}>Active Auctions</h2>
                                     <button
                                         className={styles.viewAll}
-                                        onClick={() => navigate('/seller/listings')}
+                                        onClick={() => navigate('/seller/items?tab=auctions')}
                                     >
                                         View all →
                                     </button>

@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { uploadToCloudinary, UploadError } from '../../utils/uploadToCloudinary';
 import ImagePicker from '../../components/ImagePicker';
-import Sidebar from '../../components/Sidebar';
-import BottomNav from '../../components/BottomNav';
-import TopBar from '../../components/TopBar';
+import SellerShell from '../../components/SellerShell';
 import styles from './SellerProducts.module.css';
 
 import Icon from '../../components/Icon';
@@ -478,8 +475,8 @@ function AdjustDialog({ listing, branches, onClose, onDone }) {
 
 /* ---------- Page ---------- */
 
-export default function SellerProducts() {
-    const [tab, setTab] = useState('ALL');
+export default function SellerProducts({ embedded = false, createSignal = 0, initialTab = 'ALL', hideTabs = false }) {
+    const [tab, setTab] = useState(initialTab);
     const [page, setPage] = useState(0);
     const [listings, setListings] = useState([]);
     const [totalPages, setTotalPages] = useState(0);
@@ -492,6 +489,15 @@ export default function SellerProducts() {
 
     const [showCreate, setShowCreate] = useState(false);
     const [editing, setEditing] = useState(null);
+
+    // The page around this one asks for the new-listing form to open.
+    useEffect(() => {
+        if (createSignal > 0) {
+            setShowCreate(true);
+            setError('');
+            setSuccess('');
+        }
+    }, [createSignal]);
     const [adjusting, setAdjusting] = useState(null);
 
     const [historyFor, setHistoryFor] = useState(null);
@@ -645,32 +651,29 @@ export default function SellerProducts() {
     };
 
     const emptyText = {
-        ALL: 'No products yet. Use "New product" to save your first draft.',
+        ALL: 'No Buy Now listings yet. Use "Add item" to save your first draft.',
         DRAFT: 'No drafts.',
         PUBLISHED: 'Nothing is published yet.',
         LOW: 'No products are running low.',
     }[tab];
 
     return (
-        <div className={styles.layout}>
-            <Sidebar role="SELLER" />
-
-            <div className={styles.main}>
-                <TopBar />
-
-                <div className={styles.content}>
-                    <div className={styles.pageHeader}>
-                        <div>
-                            <h1 className={styles.pageTitle}>Products</h1>
-                            <p className={styles.pageSubtitle}>
-                                Buy Now items, their prices and how many you have.
-                            </p>
+        <SellerShell embedded={embedded} layoutClass={styles.layout} mainClass={styles.main}>
+                <div className={embedded ? undefined : styles.content}>
+                    {!embedded && (
+                        <div className={styles.pageHeader}>
+                            <div>
+                                <h1 className={styles.pageTitle}>Buy Now listings</h1>
+                                <p className={styles.pageSubtitle}>
+                                    Items buyers can buy straight away, their prices and how many you have.
+                                </p>
+                            </div>
+                            <button type="button" className={styles.createBtn}
+                                    onClick={() => { setShowCreate(current => !current); setError(''); setSuccess(''); }}>
+                                {showCreate ? 'Cancel' : '+ New Buy Now listing'}
+                            </button>
                         </div>
-                        <button type="button" className={styles.createBtn}
-                                onClick={() => { setShowCreate(current => !current); setError(''); setSuccess(''); }}>
-                            {showCreate ? 'Cancel' : '+ New product'}
-                        </button>
-                    </div>
+                    )}
 
                     {error && <div className={styles.alertError} role="alert">{error}</div>}
                     {success && <div className={styles.alertSuccess} role="status">{success}</div>}
@@ -687,7 +690,7 @@ export default function SellerProducts() {
 
                     {showCreate && (
                         <div className={styles.formCard}>
-                            <h2 className={styles.formTitle}>New product</h2>
+                            <h2 className={styles.formTitle}>New Buy Now listing</h2>
                             <p className={styles.pageSubtitle}>
                                 It is saved as a draft. Drafts are private until you publish.
                             </p>
@@ -702,6 +705,7 @@ export default function SellerProducts() {
                         </div>
                     )}
 
+                    {!hideTabs && (
                     <div className={styles.tabs}>
                         {TABS.map(([key, label]) => (
                             <button key={key} type="button"
@@ -714,6 +718,7 @@ export default function SellerProducts() {
                             </button>
                         ))}
                     </div>
+                    )}
 
                     {tab === 'HISTORY' ? (
                         <>
@@ -885,13 +890,8 @@ export default function SellerProducts() {
                         </>
                     )}
 
-                    <p className={styles.footerLink}>
-                        Auctions are managed on <Link to="/seller/listings">My Listings</Link>.
-                    </p>
-
-                    <div style={{ height: '72px' }} />
+                    {!embedded && <div style={{ height: '72px' }} />}
                 </div>
-            </div>
 
             {editing && (
                 <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Edit product">
@@ -934,7 +934,6 @@ export default function SellerProducts() {
                 />
             )}
 
-            <BottomNav role="SELLER" />
-        </div>
+        </SellerShell>
     );
 }

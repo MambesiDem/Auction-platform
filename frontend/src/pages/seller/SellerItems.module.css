@@ -1,0 +1,82 @@
+.layout { display: flex; min-height: 100vh; background: var(--bg); }
+.main { flex: 1; margin-left: 220px; min-height: 100vh; display: flex; flex-direction: column; }
+.content { flex: 1; padding: 24px; max-width: 1100px; width: 100%; margin: 0 auto; }
+.loading { padding: 40px; text-align: center; color: var(--text-secondary); font-size: 14px; }
+
+.pageHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.pageTitle { font-size: 22px; font-weight: 700; color: var(--text-primary); margin-bottom: 2px; }
+.pageSubtitle { font-size: 13px; color: var(--text-secondary); }
+
+.createBtn {
+    background: var(--green); color: white; border: none; padding: 9px 20px;
+    border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.createBtn:hover { background: var(--green-dark); }
+
+.alertError {
+    background: var(--red-light); border: 0.5px solid #FECACA; color: var(--red);
+    padding: 10px 14px; border-radius: var(--radius-sm); font-size: 13px; margin-bottom: 16px;
+}
+
+.picker {
+    background: var(--white); border: 0.5px solid var(--border); border-radius: var(--radius-md);
+    padding: 18px; margin-bottom: 20px;
+}
+.pickerTitle { font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 12px; }
+.pickerGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pickerCard {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left;
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md);
+    padding: 14px; cursor: pointer;
+}
+.pickerCard:hover { border-color: var(--navy); }
+.pickerIcon { color: var(--navy); }
+.pickerName { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+.pickerText { font-size: 12px; color: var(--text-secondary); }
+
+.tabs { display: flex; gap: 6px; margin-bottom: 20px; flex-wrap: wrap; }
+.tab {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 20px;
+    border: 0.5px solid var(--border); background: var(--white); color: var(--text-secondary);
+    font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.tab:hover { border-color: var(--navy); color: var(--navy); }
+.tabActive { background: var(--navy); color: white; border-color: var(--navy); }
+.tabActive:hover { color: white; }
+.tabCount { background: rgba(128,128,128,0.2); padding: 1px 6px; border-radius: 10px; font-size: 10px; font-weight: 600; }
+
+.list { display: flex; flex-direction: column; gap: 8px; }
+.row {
+    display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+    background: var(--white); border: 0.5px solid var(--border); border-radius: var(--radius-md);
+    padding: 10px 12px; cursor: pointer;
+}
+.row:hover { border-color: var(--navy); }
+.thumb { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+.thumbEmpty {
+    width: 48px; height: 48px; border-radius: 8px; background: var(--bg); color: var(--text-muted);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.rowMain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.rowTitle { font-size: 14px; font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowMeta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+.badgeBuy, .badgeAuction { padding: 1px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; }
+.badgeBuy { background: var(--green-light); color: var(--green-dark); }
+.badgeAuction { background: #E3F2FD; color: #1565C0; }
+.lowTag { background: #FEF3C7; color: #92400E; padding: 1px 8px; border-radius: 10px; font-size: 10px; font-weight: 700; }
+.rowRight { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
+.rowPrice { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+.status { font-size: 11px; color: var(--text-muted); }
+
+.empty {
+    background: var(--white); border: 0.5px dashed var(--border); border-radius: var(--radius-md);
+    padding: 36px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.emptyTitle { font-size: 16px; font-weight: 700; color: var(--text-primary); }
+.emptyText { font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+
+@media (max-width: 768px) {
+    .main { margin-left: 0; }
+    .content { padding: 16px; }
+    .pickerGrid { grid-template-columns: 1fr; }
+}

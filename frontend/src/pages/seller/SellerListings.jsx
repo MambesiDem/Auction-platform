@@ -1,15 +1,12 @@
 import { latestPayment } from '../../utils/auctionLifecycle';
 import { getAllPages } from '../../api/transactions';
 import { useAuctionSync, auctionState, auctionLabel, toSaLocalDateTime } from '../../utils/auctionLifecycle';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import axiosInstance from '../../api/axiosInstance';
 import { uploadToCloudinary, UploadError } from '../../utils/uploadToCloudinary';
 import ImagePicker from '../../components/ImagePicker';
-import Sidebar from '../../components/Sidebar';
-import BottomNav from '../../components/BottomNav';
-import TopBar from '../../components/TopBar';
+import SellerShell from '../../components/SellerShell';
 import styles from './SellerListings.module.css';
-import { Link } from 'react-router-dom';
 
 import Icon from '../../components/Icon';
 const EMPTY_FORM = {
@@ -25,7 +22,7 @@ const EMPTY_FORM = {
 
 const TABS = ['All', 'Active', 'Closed', 'No Winner'];
 
-export default function SellerListings() {
+export default function SellerListings({ embedded = false, createSignal = 0 }) {
     const [auctions, setAuctions] = useState([]);
     const [payments, setPayments] = useState([]);
     const [deliveries, setDeliveries] = useState([]);
@@ -35,6 +32,15 @@ export default function SellerListings() {
     const [formSuccess, setFormSuccess] = useState('');
     const [formLoading, setFormLoading] = useState(false);
     const [showForm, setShowForm] = useState(false);
+
+    // The page around this one asks for the new-auction form to open.
+    useEffect(() => {
+        if (createSignal > 0) {
+            setShowForm(true);
+            setFormError('');
+            setFormSuccess('');
+        }
+    }, [createSignal]);
     const [activeTab, setActiveTab] = useState('All');
     const [deletingId, setDeletingId] = useState(null);
 
@@ -189,42 +195,34 @@ export default function SellerListings() {
     };
 
     if (loading) return (
-        <div className={styles.layout}>
-            <Sidebar role="SELLER" />
-            <div className={styles.main}>
-                <TopBar />
-                <div className={styles.loading}>Loading listings...</div>
-            </div>
-            <BottomNav role="SELLER" />
-        </div>
+        <SellerShell embedded={embedded} layoutClass={styles.layout} mainClass={styles.main}>
+            <div className={styles.loading}>Loading auctions...</div>
+        </SellerShell>
     );
 
     return (
-        <div className={styles.layout}>
-            <Sidebar role="SELLER" />
-
-            <div className={styles.main}>
-                <TopBar />
-
-                <div className={styles.content}>
-                    <div className={styles.pageHeader}>
-                        <div>
-                            <h1 className={styles.pageTitle}>My Listings</h1>
-                            <p className={styles.pageSubtitle}>
-                                {auctions.length} auction{auctions.length !== 1 ? 's' : ''} total
-                            </p>
+        <SellerShell embedded={embedded} layoutClass={styles.layout} mainClass={styles.main}>
+                <div className={embedded ? undefined : styles.content}>
+                    {!embedded && (
+                        <div className={styles.pageHeader}>
+                            <div>
+                                <h1 className={styles.pageTitle}>Auctions</h1>
+                                <p className={styles.pageSubtitle}>
+                                    {auctions.length} auction{auctions.length !== 1 ? 's' : ''} total
+                                </p>
+                            </div>
+                            <button
+                                className={styles.createBtn}
+                                onClick={() => {
+                                    setShowForm(!showForm);
+                                    setFormError('');
+                                    setFormSuccess('');
+                                }}
+                            >
+                                {showForm ? 'Cancel' : '+ New Auction'}
+                            </button>
                         </div>
-                        <button
-                            className={styles.createBtn}
-                            onClick={() => {
-                                setShowForm(!showForm);
-                                setFormError('');
-                                setFormSuccess('');
-                            }}
-                        >
-                            {showForm ? 'Cancel' : '+ New Auction'}
-                        </button>
-                    </div>
+                    )}
 
                     {/* Success message */}
                     {formSuccess && (
@@ -363,20 +361,6 @@ export default function SellerListings() {
                             </form>
                         </div>
                     )}
-                    {/* Link to the Products page */}
-                    <div className={styles.formCard}>
-                        <h2 className={styles.formTitle}>Buy Now products</h2>
-                        <p className={styles.pageSubtitle}>
-                            Prices, stock and Buy Now listings now live on the Products page.
-                        </p>
-                        <Link
-                            to="/seller/products"
-                            className={styles.createBtn}
-                            style={{ display: 'inline-block', marginTop: 12, textDecoration: 'none' }}
-                        >
-                            Open Products
-                        </Link>
-                    </div>
 
                     {/* Tabs */}
                     <div className={styles.tabs}>
@@ -550,11 +534,8 @@ export default function SellerListings() {
                         </div>
                     )}
 
-                    <div style={{ height: '72px' }} />
+                    {!embedded && <div style={{ height: '72px' }} />}
                 </div>
-            </div>
-
-            <BottomNav role="SELLER" />
-        </div>
+        </SellerShell>
     );
 }

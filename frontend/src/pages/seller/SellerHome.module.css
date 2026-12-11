@@ -594,3 +594,14 @@
 
 .createCtaSecondary { background: var(--navy); }
 .createCtaSecondary:hover { background: var(--navy-light); }
+.attention { background: var(--white); border: 0.5px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 16px; }
+.attentionTitle { font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; }
+.attentionOk { font-size: 13px; color: var(--text-secondary); }
+.attentionList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.attentionItem {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left;
+    background: #FEF3C7; border: 0.5px solid #FDE68A; color: #92400E; border-radius: var(--radius-sm);
+    padding: 9px 12px; font-size: 13px; cursor: pointer;
+}
+.attentionItem:hover { border-color: #F59E0B; }
+.attentionGo { font-weight: 700; white-space: nowrap; }

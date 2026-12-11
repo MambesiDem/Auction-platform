@@ -19,18 +19,16 @@ export const buyerLinks = [
     { to: '/buyer/settings', icon: 'settings', label: 'Settings' },
 ];
 
+// Only pages that exist are listed. Messages, Payments and Settings return when they are built.
 export const sellerLinks = [
     { to: '/seller/dashboard', icon: 'home', label: 'Overview' },
     { to: '/seller/orders', icon: 'package', label: 'Orders' },
-    { to: '/seller/products', icon: 'bag', label: 'Products' },
+    // Individuals see "My Items". Businesses see "Products & Listings".
+    { to: '/seller/items', icon: 'bag', label: 'My Items', businessLabel: 'Products & Listings' },
     // Only shown to businesses. An individual seller has a single pickup location on their profile.
     { to: '/seller/branches', icon: 'store', label: 'Branches', businessOnly: true },
-    { to: '/seller/listings', icon: 'tag', label: 'Auctions' },
     { to: '/seller/analytics', icon: 'chart', label: 'Analytics' },
-    { to: '/seller/messages', icon: 'mail', label: 'Messages', showBadge: true },
-    { to: '/seller/payments', icon: 'card', label: 'Payments' },
-    { to: '/seller/profile', icon: 'user', label: 'Profile' },
-    { to: '/seller/settings', icon: 'settings', label: 'Settings' },
+    { to: '/seller/profile', icon: 'user', label: 'Store profile' },
 ];
 
 export const driverLinks = [
@@ -48,7 +46,9 @@ export function menuFor(role, pathname, { hasBranches = false } = {}) {
     if (role === 'DRIVER') return driverLinks;
     if (role === 'SELLER') {
         if (isShopPath(pathname)) return buyerLinks;
-        return sellerLinks.filter(link => !link.businessOnly || hasBranches);
+        return sellerLinks
+            .filter(link => !link.businessOnly || hasBranches)
+            .map(link => (hasBranches && link.businessLabel ? { ...link, label: link.businessLabel } : link));
     }
     return buyerLinks;
 }

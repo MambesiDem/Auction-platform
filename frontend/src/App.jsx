@@ -20,8 +20,7 @@ import AuctionDetail from './pages/buyer/AuctionDetail';
 import BuyNowDetail from './pages/buyer/BuyNowDetail';
 import SellerPublicPage from './pages/buyer/SellerPublicPage';
 import SellerHome from './pages/seller/SellerHome';
-import SellerListings from './pages/seller/SellerListings';
-import SellerProducts from './pages/seller/SellerProducts';
+import SellerItems from './pages/seller/SellerItems';
 import SellerBranches from './pages/seller/SellerBranches';
 import SellerOrders from './pages/seller/SellerOrders';
 import SellerAnalytics from './pages/seller/SellerAnalytics';
@@ -167,16 +166,14 @@ export default function App() {
                             </ProtectedRoute>
                         } />
 
-                        <Route path="/seller/listings" element={
+                        <Route path="/seller/items" element={
                             <ProtectedRoute allowedRoles={['SELLER']}>
-                                <SellerListings />
+                                <SellerItems />
                             </ProtectedRoute>
                         } />
-                        <Route path="/seller/products" element={
-                            <ProtectedRoute allowedRoles={['SELLER']}>
-                                <SellerProducts />
-                            </ProtectedRoute>
-                        } />
+                        {/* Old addresses keep working */}
+                        <Route path="/seller/products" element={<Navigate to="/seller/items?tab=buynow" replace />} />
+                        <Route path="/seller/listings" element={<Navigate to="/seller/items?tab=auctions" replace />} />
                         <Route path="/seller/branches" element={
                             <ProtectedRoute allowedRoles={['SELLER']}>
                                 <SellerBranches />
@@ -202,16 +199,10 @@ export default function App() {
                                 <SellerProfilePage />
                             </ProtectedRoute>
                         } />
-                        <Route path="/seller/settings" element={
-                            <ProtectedRoute allowedRoles={['SELLER']}>
-                                <SellerHome />
-                            </ProtectedRoute>
-                        } />
-                        <Route path="/seller/payments" element={
-                            <ProtectedRoute allowedRoles={['SELLER']}>
-                                <SellerHome />
-                            </ProtectedRoute>
-                        } />
+                        {/* These pages do not exist yet, so they go to the Overview */}
+                        <Route path="/seller/settings" element={<Navigate to="/seller/dashboard" replace />} />
+                        <Route path="/seller/payments" element={<Navigate to="/seller/dashboard" replace />} />
+                        <Route path="/seller/messages" element={<Navigate to="/seller/dashboard" replace />} />
 
                         {/* Driver only */}
                         <Route path="/driver/dashboard" element={

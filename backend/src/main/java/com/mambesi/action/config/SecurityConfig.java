@@ -38,6 +38,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,"/api/auctions/won/**").hasAuthority("ADMIN")
                         .requestMatchers(new RegexRequestMatcher("/api/auctions/[0-9a-fA-F-]{36}","GET")).permitAll()
                         .requestMatchers(HttpMethod.POST,"/api/auctions").hasAuthority("SELLER")
+                        .requestMatchers(HttpMethod.PUT,"/api/auctions/*").hasAuthority("SELLER")
                         .requestMatchers(HttpMethod.DELETE,"/api/auctions/*").hasAuthority("SELLER")
                         .requestMatchers(HttpMethod.PUT,"/api/auctions/*/close").hasAuthority("ADMIN")
                         .requestMatchers(HttpMethod.PUT,"/api/auctions/*/reopen").hasAuthority("SELLER")

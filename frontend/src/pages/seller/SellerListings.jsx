@@ -17,8 +17,18 @@ const EMPTY_FORM = {
     endTime: '',
     imageFile: null,
     imagePreview: null,
+    keepImage: false,
+    category: '',
     reservePrice: '',
 };
+
+const CATEGORY_SUGGESTIONS = [
+    'Electronics', 'Fashion', 'Furniture', 'Vehicles',
+    'Art', 'Collectables', 'Home', 'Other',
+];
+
+// The server sends local times like 2026-12-12T10:00:00. The date field wants no seconds.
+const toInputTime = (value) => (value ? String(value).slice(0, 16) : '');
 
 const TABS = ['All', 'Active', 'Closed', 'No Winner'];
 
@@ -32,10 +42,14 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
     const [formSuccess, setFormSuccess] = useState('');
     const [formLoading, setFormLoading] = useState(false);
     const [showForm, setShowForm] = useState(false);
+    // The auction being changed, or null when a new one is being created.
+    const [editing, setEditing] = useState(null);
 
     // The page around this one asks for the new-auction form to open.
     useEffect(() => {
         if (createSignal > 0) {
+            setEditing(null);
+            setForm(EMPTY_FORM);
             setShowForm(true);
             setFormError('');
             setFormSuccess('');
@@ -80,6 +94,33 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
         }));
     };
 
+    const startEdit = (auction) => {
+        setEditing(auction);
+        setForm({
+            title: auction.title || '',
+            description: auction.description || '',
+            startingPrice: String(auction.startingPrice ?? ''),
+            startTime: toInputTime(auction.startTime),
+            endTime: toInputTime(auction.endTime),
+            imageFile: null,
+            imagePreview: auction.imageUrl || null,
+            keepImage: Boolean(auction.imageUrl),
+            category: auction.category || '',
+            reservePrice: '',
+        });
+        setFormError('');
+        setFormSuccess('');
+        setShowForm(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const closeForm = () => {
+        setShowForm(false);
+        setEditing(null);
+        setForm(EMPTY_FORM);
+        setFormError('');
+    };
+
     const handleCreateAuction = async (e) => {
         e.preventDefault();
         setFormError('');
@@ -99,8 +140,10 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
         const now = new Date();
         const start = new Date(startTime);
         const end = new Date(endTime);
+        // An auction that has already started keeps its start time.
+        const startLocked = editing && new Date(editing.startTime) <= now;
 
-        if (start < new Date(now.getTime() + 60000)) {
+        if (!startLocked && start < new Date(now.getTime() + 60000)) {
             setFormError('Start time must be at least 1 minute in the future.');
             return;
         }
@@ -111,28 +154,41 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
 
         try {
             setFormLoading(true);
-            let imageUrl = null;
+            // null = no picture. When editing: undefined keeps the picture, '' removes it.
+            let imageUrl = editing ? undefined : null;
             if (form.imageFile) {
                 imageUrl = await uploadToCloudinary(form.imageFile);
+            } else if (editing && !form.keepImage) {
+                imageUrl = '';
             }
-            await axiosInstance.post('/api/auctions', {
+            const payload = {
                 title,
                 description,
                 startingPrice: parseFloat(startingPrice),
-                startTime: toSaLocalDateTime(startTime),
+                startTime: startLocked
+                    ? toSaLocalDateTime(editing.startTime)
+                    : toSaLocalDateTime(startTime),
                 endTime: toSaLocalDateTime(endTime),
                 imageUrl,
+                category: form.category.trim() || null,
                 reservePrice: form.reservePrice ? parseFloat(form.reservePrice) : 0,
-            });
+            };
+            if (editing) {
+                await axiosInstance.put(`/api/auctions/${editing.id}`, payload);
+                setFormSuccess('Auction updated.');
+            } else {
+                await axiosInstance.post('/api/auctions', payload);
+                setFormSuccess('Auction created. Bids increase by at least R5. Accepted bids in the last three minutes reset the remaining time to three minutes.');
+            }
             setForm(EMPTY_FORM);
-            setFormSuccess('Auction created. Bids increase by at least R5. Accepted bids in the last three minutes reset the remaining time to three minutes.');
+            setEditing(null);
             setShowForm(false);
             fetchData();
         } catch (err) {
             setFormError(
                 err instanceof UploadError
                     ? err.message
-                    : err.response?.data?.message || 'Failed to create auction.'
+                    : err.response?.data?.message || (editing ? 'Failed to update auction.' : 'Failed to create auction.')
             );
         } finally {
             setFormLoading(false);
@@ -214,6 +270,8 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                             <button
                                 className={styles.createBtn}
                                 onClick={() => {
+                                    setEditing(null);
+                                    setForm(EMPTY_FORM);
                                     setShowForm(!showForm);
                                     setFormError('');
                                     setFormSuccess('');
@@ -232,7 +290,12 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                     {/* Create auction form */}
                     {showForm && (
                         <div className={styles.formCard}>
-                            <h2 className={styles.formTitle}>Create New Auction</h2>
+                            <h2 className={styles.formTitle}>{editing ? 'Edit auction' : 'Create New Auction'}</h2>
+                            {editing && (
+                                <p className={styles.pageSubtitle}>
+                                    You can change this auction until the first bid. After that its terms are fixed.
+                                </p>
+                            )}
                             {formError && (
                                 <div className={styles.alertError}>{formError}</div>
                             )}
@@ -259,6 +322,22 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                                             onChange={handleChange}
                                             rows={3}
                                         />
+                                    </div>
+                                    <div className={styles.field}>
+                                        <label className={styles.label}>Category (optional)</label>
+                                        <input
+                                            className={styles.input}
+                                            type="text"
+                                            name="category"
+                                            list="auction-categories"
+                                            placeholder="e.g. Electronics"
+                                            value={form.category}
+                                            onChange={handleChange}
+                                            maxLength={100}
+                                        />
+                                        <datalist id="auction-categories">
+                                            {CATEGORY_SUGGESTIONS.map(name => <option key={name} value={name} />)}
+                                        </datalist>
                                     </div>
                                     <div className={styles.field}>
                                         <label className={styles.label}>Starting price (R)</label>
@@ -309,7 +388,8 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                                                     onClick={() => setForm({
                                                         ...form,
                                                         imageFile: null,
-                                                        imagePreview: null
+                                                        imagePreview: null,
+                                                        keepImage: false
                                                     })}
                                                 >
                                                     Remove
@@ -325,6 +405,7 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                                             name="startTime"
                                             value={form.startTime}
                                             onChange={handleChange}
+                                            disabled={Boolean(editing && new Date(editing.startTime) <= new Date())}
                                         />
                                     </div>
                                     <div className={styles.field}>
@@ -342,11 +423,7 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                                     <button
                                         type="button"
                                         className={styles.cancelBtn}
-                                        onClick={() => {
-                                            setShowForm(false);
-                                            setForm(EMPTY_FORM);
-                                            setFormError('');
-                                        }}
+                                        onClick={closeForm}
                                     >
                                         Cancel
                                     </button>
@@ -355,7 +432,7 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                                         className={styles.submitBtn}
                                         disabled={formLoading}
                                     >
-                                        {formLoading ? 'Creating...' : 'Create Auction'}
+                                        {formLoading ? 'Saving...' : (editing ? 'Save changes' : 'Create Auction')}
                                     </button>
                                 </div>
                             </form>
@@ -408,6 +485,8 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                                 const deliveryLocked = auctionDelivery &&
                                     auctionDelivery.status !== 'PENDING' &&
                                     auctionDelivery.status !== 'CANCELLED';
+                                const canEdit = auctionState(auction, clock) !== 'Closed'
+                                    && !auction.hasBids && !auction.winnerEmail && !auction.orderStatus;
                                 const canDelete = !auction.hasBids && !auction.winnerEmail && !auction.orderStatus
                                     && !auctionPayment && !auctionDelivery && !paymentLocked && !deliveryLocked;
 
@@ -514,6 +593,16 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                                                     onClick={() => handleReopen(auction.id)}
                                                 >
                                                     Reopen
+                                                </button>
+                                            )}
+
+                                            {/* Edit, until the first bid */}
+                                            {canEdit && (
+                                                <button
+                                                    className={styles.actionBtn}
+                                                    onClick={() => startEdit(auction)}
+                                                >
+                                                    Edit
                                                 </button>
                                             )}
 

@@ -22,6 +22,8 @@ public class AuctionResponse {
     private double startingPrice;
     private boolean reserveMet;
     private boolean hasWinner;
+    private String category;
+    public String getCategory(){return category;} public void setCategory(String v){category=v;}
     public boolean isHasWinner(){return hasWinner;} public void setHasWinner(boolean value){hasWinner=value;}
     private boolean hasBids;
     private long bidCount;

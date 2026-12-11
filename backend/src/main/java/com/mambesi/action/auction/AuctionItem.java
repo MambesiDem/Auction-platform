@@ -63,6 +63,9 @@ public class AuctionItem {
     @Column(length=2000)
     private String imageUrl;
 
+    @Column(length=100)
+    private String category;
+
     @Column(nullable = false)
     private int extensionThresholdMinutes = 3;
 
@@ -181,6 +184,8 @@ public class AuctionItem {
 
     public void setPaymentDeadline(LocalDateTime paymentDeadline) { this.paymentDeadline = paymentDeadline; }
 
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
     public String getImageUrl() { return imageUrl; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
     public int getExtensionThresholdMinutes() { return extensionThresholdMinutes; }

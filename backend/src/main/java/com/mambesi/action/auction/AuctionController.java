@@ -23,6 +23,7 @@ public class AuctionController {
         a.setStartTime(r.getStartTime());
         a.setEndTime(r.getEndTime());
         a.setImageUrl(r.getImageUrl());
+        a.setCategory(r.getCategory());
         return one(service.createAuction(a,user(auth).getEmail()),auth);
     }
 
@@ -80,6 +81,11 @@ public class AuctionController {
     @GetMapping("/{id}/my-bid")
     public Double bid(@PathVariable UUID id,Authentication a){
         Double v=service.getMyHighestBid(id,user(a).getEmail());return v==null?0:v;
+    }
+    /** A seller changes an auction. Only allowed until the first bid. */
+    @PutMapping("/{id}")
+    public AuctionResponse update(@PathVariable UUID id,@Valid @RequestBody AuctionRequest r,Authentication auth){
+        return one(service.updateAuction(id,r,user(auth).getEmail()),auth);
     }
     @DeleteMapping("/{id}")
     public void delete(@PathVariable UUID id,Authentication a){

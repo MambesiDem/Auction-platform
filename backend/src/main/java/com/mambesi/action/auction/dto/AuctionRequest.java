@@ -23,6 +23,7 @@ public class AuctionRequest {
     private LocalDateTime endTime;
 
     @Size(max=2000) private String imageUrl;
+    @Size(max=100, message="Category must be at most 100 characters") private String category;
     private int extensionThresholdMinutes = 3;
     private int extensionDurationMinutes = 3;
     private double bidIncrement = 5.0;
@@ -42,4 +43,5 @@ public class AuctionRequest {
     public LocalDateTime getStartTime() { return startTime; }
     public LocalDateTime getEndTime() { return endTime; }
     public String getImageUrl() { return imageUrl; }
+    public String getCategory() { return category; }
 }

@@ -283,6 +283,12 @@ export default function SellerHome() {
                         >
                             <span>+</span> New auction
                         </button>
+                        <button
+                            className={`${styles.createCta} ${styles.createCtaSecondary}`}
+                            onClick={() => navigate('/seller/sales?new=1')}
+                        >
+                            <span>+</span> New sale
+                        </button>
                     </div>
 
                     {/* Quick actions */}
@@ -290,6 +296,7 @@ export default function SellerHome() {
                         {[
                             { icon: 'bag', label: 'Products & Listings', to: '/seller/items' },
                             { icon: 'package', label: 'Manage Orders', to: '/seller/orders' },
+                            { icon: 'coin', label: 'Sales', to: '/seller/sales' },
                             { icon: 'chart', label: 'View Analytics', to: '/seller/analytics' },
                             { icon: 'user', label: 'Store profile', to: '/seller/profile' },
                         ].map(action => (

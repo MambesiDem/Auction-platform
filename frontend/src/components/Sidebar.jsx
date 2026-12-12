@@ -23,6 +23,7 @@ export const buyerLinks = [
 export const sellerLinks = [
     { to: '/seller/dashboard', icon: 'home', label: 'Overview' },
     { to: '/seller/orders', icon: 'package', label: 'Orders' },
+    { to: '/seller/sales', icon: 'coin', label: 'Sales' },
     // Individuals see "My Items". Businesses see "Products & Listings".
     { to: '/seller/items', icon: 'bag', label: 'My Items', businessLabel: 'Products & Listings' },
     // Only shown to businesses. An individual seller has a single pickup location on their profile.

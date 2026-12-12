@@ -605,3 +605,19 @@
 }
 .attentionItem:hover { border-color: #F59E0B; }
 .attentionGo { font-weight: 700; white-space: nowrap; }
+
+.checkHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.checkHide { background: none; border: none; color: var(--text-muted); font-size: 12px; cursor: pointer; }
+.checkItem {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-sm);
+    padding: 9px 12px; font-size: 13px; color: var(--text-primary); cursor: pointer;
+}
+.checkItem:hover:not(:disabled) { border-color: var(--navy); }
+.checkDone { color: var(--text-muted); text-decoration: line-through; cursor: default; }
+.checkBox {
+    width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--border);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 11px;
+    color: white; flex-shrink: 0;
+}
+.checkDone .checkBox { background: var(--green); border-color: var(--green); }

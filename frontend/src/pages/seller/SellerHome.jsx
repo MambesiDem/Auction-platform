@@ -1,6 +1,6 @@
 import { getAllPages } from '../../api/transactions';
 import { useAuctionSync, auctionState, auctionLabel } from '../../utils/auctionLifecycle';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { useAuth } from '../../context/AuthContext';
@@ -18,6 +18,36 @@ export default function SellerHome() {
     const [payments, setPayments] = useState([]);
     const [productSummary, setProductSummary] = useState(null);
     const [loading, setLoading] = useState(true);
+    // Set-up facts for the first-time checklist. null = not known yet.
+    const [setup, setSetup] = useState(null);
+    const [hideChecklist, setHideChecklist] = useState(() => {
+        try { return localStorage.getItem('sellerChecklistHidden') === 'true'; } catch (e) { return false; }
+    });
+
+    useEffect(() => {
+        let stopped = false;
+        axiosInstance.get('/api/seller-profiles/mine')
+            .then(async res => {
+                const profile = res.data[0];
+                if (!profile) return;
+                let hasPickup = false;
+                try {
+                    const places = await axiosInstance.get(`/api/seller-profiles/${profile.id}/locations`);
+                    hasPickup = Array.isArray(places.data) && places.data.length > 0;
+                } catch (e) { /* the checklist just leaves this step open */ }
+                if (!stopped) setSetup({
+                    storeDone: Boolean(profile.logoUrl || (profile.about && profile.about.trim())),
+                    hasPickup,
+                });
+            })
+            .catch(() => {});
+        return () => { stopped = true; };
+    }, []);
+
+    const dismissChecklist = () => {
+        setHideChecklist(true);
+        try { localStorage.setItem('sellerChecklistHidden', 'true'); } catch (e) { /* not saved */ }
+    };
 
     const fetchData = useCallback(async () => {
             try {
@@ -56,6 +86,15 @@ export default function SellerHome() {
         d => !['DELIVERED', 'CANCELLED'].includes(d.status)
     ).length;
     const itemsSold = payments.filter(p => p.status === 'RELEASED').length;
+
+    // First-time set-up steps. They tick themselves when the work is done.
+    const hasItems = auctions.length > 0 || (productSummary && productSummary.total > 0);
+    const steps = setup ? [
+        { text: 'Tell buyers about your store: add a logo or an About', done: setup.storeDone, to: '/seller/profile' },
+        { text: 'Add a pickup address so drivers know where to collect', done: setup.hasPickup, to: '/seller/profile' },
+        { text: 'Add your first item', done: hasItems, to: '/seller/items?new=buynow' },
+    ] : [];
+    const showChecklist = steps.length > 0 && !hideChecklist && steps.some(step => !step.done);
 
     // Things the seller should act on now. Only real counts are listed.
     const needsCollection = deliveries.filter(d => d.status === 'PENDING').length;
@@ -184,6 +223,31 @@ export default function SellerHome() {
                             </div>
                         </div>
                     </div>
+
+                    {/* First-time checklist */}
+                    {showChecklist && (
+                        <div className={styles.attention}>
+                            <div className={styles.checkHead}>
+                                <h2 className={styles.attentionTitle}>Get your store ready</h2>
+                                <button type="button" className={styles.checkHide} onClick={dismissChecklist}>
+                                    Hide
+                                </button>
+                            </div>
+                            <ul className={styles.attentionList}>
+                                {steps.map(step => (
+                                    <li key={step.text}>
+                                        <button type="button"
+                                                className={`${styles.checkItem} ${step.done ? styles.checkDone : ''}`}
+                                                onClick={() => navigate(step.to)}
+                                                disabled={step.done}>
+                                            <span className={styles.checkBox}>{step.done ? '✓' : ''}</span>
+                                            <span>{step.text}</span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
 
                     {/* Needs your attention */}
                     <div className={styles.attention}>

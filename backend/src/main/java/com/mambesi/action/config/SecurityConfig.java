@@ -80,6 +80,9 @@ public class SecurityConfig {
                                 "/api/sellers/*/report").authenticated()
                         .requestMatchers("/api/cases/**").authenticated()
 
+                        .requestMatchers("/api/in-person-sales",
+                                "/api/in-person-sales/**").hasAuthority("SELLER")
+
                         .requestMatchers(HttpMethod.POST,
                                 "/api/product-listings").hasAuthority("SELLER")
                         .requestMatchers(HttpMethod.POST,

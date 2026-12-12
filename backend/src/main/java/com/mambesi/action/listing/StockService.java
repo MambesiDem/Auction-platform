@@ -153,6 +153,34 @@ public class StockService {
         }
     }
 
+    /**
+     * Units sold at the counter. They come out of the same stock that online buyers use.
+     * The caller already holds the listing row locked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordInPersonSale(ProductListing listing, UUID branchId, int quantity,
+                                   String actor, UUID saleId, String note) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Enter a quantity of at least one.");
+        }
+        checkBucket(listing, branchId);
+        apply(listing, branchId, -quantity, StockMovement.Reason.SOLD_IN_STORE, note, actor, saleId);
+    }
+
+    /**
+     * A voided sale puts its units back. If the branch has since been archived, the units
+     * go to the main branch instead. The caller already holds the listing row locked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void restoreFromVoidedSale(ProductListing listing, UUID branchId, int quantity,
+                                      String actor, UUID saleId, String note) {
+        UUID target = branchId;
+        if (target != null && !isActive(target)) {
+            target = mainBranch(profileId(listing)).map(StoreLocation::getId).orElse(null);
+        }
+        apply(listing, target, quantity, StockMovement.Reason.CORRECTION, note, actor, saleId);
+    }
+
     // ------------------------------------------------------------------
     // Changes made by people
     // ------------------------------------------------------------------
@@ -191,7 +219,7 @@ public class StockService {
         }
 
         checkBucket(listing, branchId);
-        return apply(listing, branchId, amount, reason, note, user.getEmail());
+        return apply(listing, branchId, amount, reason, note, user.getEmail(), null);
     }
 
     /** Set one branch's exact count after counting shelves. Managers only. */
@@ -215,7 +243,7 @@ public class StockService {
         if (delta == 0) {
             throw new IllegalArgumentException("The count matches the current stock.");
         }
-        return apply(listing, branchId, delta, StockMovement.Reason.STOCKTAKE, note, user.getEmail());
+        return apply(listing, branchId, delta, StockMovement.Reason.STOCKTAKE, note, user.getEmail(), null);
     }
 
     // ------------------------------------------------------------------
@@ -340,7 +368,7 @@ public class StockService {
     // ------------------------------------------------------------------
 
     private ProductListing apply(ProductListing listing, UUID branchId, int delta,
-                                 StockMovement.Reason reason, String note, String actor) {
+                                 StockMovement.Reason reason, String note, String actor, UUID saleId) {
         long nextTotal = (long) listing.getStockQuantity() + delta;
         if (nextTotal < 0) {
             throw new IllegalArgumentException("Stock cannot go below zero.");
@@ -374,7 +402,7 @@ public class StockService {
         listing.setStockQuantity((int) nextTotal);
         listings.save(listing);
         movements.save(new StockMovement(listing, branchId, delta, bucketAfter,
-                reason, note, actor, null));
+                reason, note, actor, null, saleId));
         return listing;
     }
 

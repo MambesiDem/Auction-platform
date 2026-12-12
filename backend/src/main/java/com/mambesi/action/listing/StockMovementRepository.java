@@ -25,4 +25,6 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, UU
     Page<StockMovement> findForListing(@Param("listingId") UUID listingId, Pageable pageable);
 
     List<StockMovement> findByOrderIdAndReason(UUID orderId, StockMovement.Reason reason);
+
+    List<StockMovement> findBySaleIdAndReason(UUID saleId, StockMovement.Reason reason);
 }

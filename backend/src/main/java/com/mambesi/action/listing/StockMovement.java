@@ -48,6 +48,10 @@ public class StockMovement {
     @Column(name = "order_id", updatable = false)
     private UUID orderId;
 
+    // Set when this change came from an in-person sale or from voiding one.
+    @Column(name = "sale_id", updatable = false)
+    private UUID saleId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -65,6 +69,12 @@ public class StockMovement {
         this.orderId = orderId;
     }
 
+    public StockMovement(ProductListing listing, UUID branchId, int delta, int quantityAfter,
+                         Reason reason, String note, String actorEmail, UUID orderId, UUID saleId) {
+        this(listing, branchId, delta, quantityAfter, reason, note, actorEmail, orderId);
+        this.saleId = saleId;
+    }
+
     @PrePersist
     protected void onCreate() {
         createdAt = AppTime.now();
@@ -79,5 +89,6 @@ public class StockMovement {
     public String getNote() { return note; }
     public String getActorEmail() { return actorEmail; }
     public UUID getOrderId() { return orderId; }
+    public UUID getSaleId() { return saleId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

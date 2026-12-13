@@ -13,7 +13,8 @@ public class StockMovement {
 
     public enum Reason {
         INITIAL, RESTOCK, SOLD_IN_STORE, DAMAGED, CORRECTION, STOCKTAKE,
-        ONLINE_SALE, RESERVATION_RELEASED, TRANSFER_IN, TRANSFER_OUT
+        ONLINE_SALE, RESERVATION_RELEASED, TRANSFER_IN, TRANSFER_OUT,
+        AUCTION_COMMIT, AUCTION_RELEASED
     }
 
     @Id
@@ -47,6 +48,10 @@ public class StockMovement {
 
     @Column(name = "order_id", updatable = false)
     private UUID orderId;
+
+    // Set when a unit was set aside for an auction, or given back from one.
+    @Column(name = "auction_id", updatable = false)
+    private UUID auctionId;
 
     // Set when this change came from receiving stock or from reversing a receipt.
     @Column(name = "receipt_id", updatable = false)
@@ -86,6 +91,13 @@ public class StockMovement {
         this.receiptId = receiptId;
     }
 
+    public StockMovement(ProductListing listing, UUID branchId, int delta, int quantityAfter,
+                         Reason reason, String note, String actorEmail, UUID orderId,
+                         UUID saleId, UUID receiptId, UUID auctionId) {
+        this(listing, branchId, delta, quantityAfter, reason, note, actorEmail, orderId, saleId, receiptId);
+        this.auctionId = auctionId;
+    }
+
     @PrePersist
     protected void onCreate() {
         createdAt = AppTime.now();
@@ -102,5 +114,6 @@ public class StockMovement {
     public UUID getOrderId() { return orderId; }
     public UUID getSaleId() { return saleId; }
     public UUID getReceiptId() { return receiptId; }
+    public UUID getAuctionId() { return auctionId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

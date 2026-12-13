@@ -23,6 +23,9 @@ public class AuctionResponse {
     private boolean reserveMet;
     private boolean hasWinner;
     private String category;
+    private java.util.UUID productListingId; private boolean stockCommitted;
+    public java.util.UUID getProductListingId(){return productListingId;} public void setProductListingId(java.util.UUID v){productListingId=v;}
+    public boolean isStockCommitted(){return stockCommitted;} public void setStockCommitted(boolean v){stockCommitted=v;}
     public String getCategory(){return category;} public void setCategory(String v){category=v;}
     public boolean isHasWinner(){return hasWinner;} public void setHasWinner(boolean value){hasWinner=value;}
     private boolean hasBids;

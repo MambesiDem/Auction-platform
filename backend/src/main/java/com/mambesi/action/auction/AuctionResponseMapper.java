@@ -83,6 +83,8 @@ public class AuctionResponseMapper {
                     a.getBidIncrement(),a.getExtensionThresholdMinutes(),a.getExtensionDurationMinutes(),reserve);
 
             r.setCategory(a.getCategory());
+            r.setProductListingId(a.getProductListingId());
+            r.setStockCommitted(a.isStockCommitted());
             r.setHasWinner(a.getWinner()!=null);
             r.setCommissionRate(a.getCommissionRate());
             var sellerProfile=a.getSellerProfile();

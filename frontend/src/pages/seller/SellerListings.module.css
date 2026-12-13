@@ -454,3 +454,4 @@
     margin: 16px 0 24px;
     min-width: 0;
 }
+.hint { font-size: 11px; color: var(--text-secondary); }

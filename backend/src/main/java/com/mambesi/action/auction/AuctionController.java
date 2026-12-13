@@ -24,7 +24,7 @@ public class AuctionController {
         a.setEndTime(r.getEndTime());
         a.setImageUrl(r.getImageUrl());
         a.setCategory(r.getCategory());
-        return one(service.createAuction(a,user(auth).getEmail()),auth);
+        return one(service.createAuction(a,user(auth).getEmail(),r.getProductId(),r.getBranchId()),auth);
     }
 
     @Transactional(readOnly=true)

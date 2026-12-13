@@ -14,4 +14,7 @@ public interface SellerMemberRepository extends JpaRepository<SellerMember, UUID
 
     Optional<SellerMember> findByUserIdAndSellerProfileIdAndStatus(
             UUID userId, UUID sellerProfileId, SellerMember.Status status);
+
+    List<SellerMember> findBySellerProfileIdAndRoleAndStatus(
+            UUID sellerProfileId, SellerMember.Role role, SellerMember.Status status);
 }

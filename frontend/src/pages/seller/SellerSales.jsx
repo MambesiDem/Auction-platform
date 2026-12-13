@@ -22,13 +22,24 @@ const newKey = () => (window.crypto && window.crypto.randomUUID
 
 const errorText = (err, fallback) => err.response?.data?.message || fallback;
 
-const isToday = (value) => {
-    const date = new Date(value);
-    const now = new Date();
-    return date.getFullYear() === now.getFullYear()
-        && date.getMonth() === now.getMonth()
-        && date.getDate() === now.getDate();
+const PERIODS = [
+    ['today', 'Today'],
+    ['7', 'Last 7 days'],
+    ['month', 'This month'],
+    ['30', 'Last 30 days'],
+];
+
+// The start of the chosen period, in the browser's local time.
+const periodStart = (period) => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    if (period === 'month') start.setDate(1);
+    else if (period !== 'today') start.setDate(start.getDate() - (Number(period) - 1));
+    return start;
 };
+
+// Online payments that count as sales: confirmed by the payment provider and not refunded.
+const COUNTED_ONLINE = ['HELD', 'RELEASE_REQUESTED', 'RELEASED'];
 
 // Sales made face to face. They use the same stock as online sales.
 export default function SellerSales() {
@@ -38,6 +49,11 @@ export default function SellerSales() {
     const [hasMore, setHasMore] = useState(false);
     const [loading, setLoading] = useState(true);
     const [notice, setNotice] = useState(null);
+
+    // The report: online and in-person sales side by side.
+    const [period, setPeriod] = useState('today');
+    const [report, setReport] = useState(null);
+    const [reportError, setReportError] = useState('');
 
     const [selling, setSelling] = useState(false);
     const [products, setProducts] = useState([]);
@@ -73,6 +89,44 @@ export default function SellerSales() {
     }, []);
 
     useEffect(() => { loadSales(0); }, [loadSales]);
+
+    const loadReport = useCallback(async (chosen) => {
+        setReportError('');
+        try {
+            const start = periodStart(chosen);
+
+            // In-person sales, newest first. Stop once they are older than the period.
+            let inPerson = [];
+            for (let next = 0; next < 25; next += 1) {
+                const response = await axiosInstance.get('/api/in-person-sales/mine', {
+                    params: { page: next, size: 100 },
+                });
+                const rows = response.data.content;
+                inPerson = inPerson.concat(rows);
+                const oldest = rows.length ? new Date(rows[rows.length - 1].createdAt) : null;
+                if (response.data.last || !oldest || oldest < start) break;
+            }
+            inPerson = inPerson.filter(sale =>
+                sale.status === 'COMPLETED' && new Date(sale.createdAt) >= start);
+
+            const paymentsRes = await axiosInstance.get('/api/payments/my-earnings');
+            const online = (paymentsRes.data || []).filter(payment =>
+                COUNTED_ONLINE.includes(payment.status)
+                && payment.paidAt && new Date(payment.paidAt) >= start);
+
+            setReport({
+                onlineCount: online.length,
+                onlineTotal: online.reduce((sum, p) => sum + (p.totalAmount || 0), 0),
+                onlineFees: online.reduce((sum, p) => sum + (p.commissionAmount || 0), 0),
+                personCount: inPerson.length,
+                personTotal: inPerson.reduce((sum, sale) => sum + Number(sale.total), 0),
+            });
+        } catch (err) {
+            setReportError(errorText(err, 'Could not load the sales report.'));
+        }
+    }, []);
+
+    useEffect(() => { loadReport(period); }, [loadReport, period]);
 
     const openSale = useCallback(async () => {
         setSelling(true);
@@ -186,6 +240,7 @@ export default function SellerSales() {
             setCart([]);
             requestKey.current = newKey();
             loadSales(0);
+            loadReport(period);
             // Refresh stock so the next sale sees the new numbers.
             const refreshed = await axiosInstance.get('/api/product-listings/mine', {
                 params: { page: 0, size: 100 },
@@ -205,13 +260,14 @@ export default function SellerSales() {
             await axiosInstance.post(`/api/in-person-sales/${sale.id}/void`, { reason: reason.trim() });
             setNotice({ type: 'success', text: `Sale ${sale.receiptNumber} voided and the stock put back.` });
             loadSales(0);
+            loadReport(period);
         } catch (err) {
             setNotice({ type: 'error', text: errorText(err, 'Could not void the sale.') });
         }
     };
 
-    const completedToday = sales.filter(s => s.status === 'COMPLETED' && isToday(s.createdAt));
-    const todayTotal = completedToday.reduce((sum, s) => sum + Number(s.total), 0);
+    const allTotal = report ? report.onlineTotal + report.personTotal : 0;
+    const onlineShare = allTotal > 0 ? Math.round((report.onlineTotal / allTotal) * 100) : 0;
     const branchName = (id) => (branches.find(item => item.id === id) || {}).name;
 
     return (
@@ -394,14 +450,60 @@ export default function SellerSales() {
                 )}
 
                 {!selling && (
-                    <div className={styles.todayBar}>
-                        <div>
-                            <span className={styles.todayLabel}>Today</span>
-                            <strong className={styles.todayValue}>{money(todayTotal)}</strong>
+                    <div className={styles.report}>
+                        <div className={styles.reportHead}>
+                            <h2 className={styles.listTitle}>Sales report</h2>
+                            <select className={styles.periodSelect} value={period}
+                                    onChange={e => setPeriod(e.target.value)}>
+                                {PERIODS.map(([key, label]) => (
+                                    <option key={key} value={key}>{label}</option>
+                                ))}
+                            </select>
                         </div>
-                        <span className={styles.muted}>
-                            {completedToday.length} sale{completedToday.length === 1 ? '' : 's'}
-                        </span>
+                        {reportError && <div className={styles.alertError} role="alert">{reportError}</div>}
+                        {report ? (
+                            <>
+                                <div className={styles.reportTotal}>
+                                    <span className={styles.todayLabel}>All sales</span>
+                                    <strong className={styles.todayValue}>{money(allTotal)}</strong>
+                                    <span className={styles.muted}>
+                                        {report.onlineCount + report.personCount} sale{report.onlineCount + report.personCount === 1 ? '' : 's'}
+                                    </span>
+                                </div>
+                                {allTotal > 0 && (
+                                    <div className={styles.splitBar} aria-hidden="true">
+                                        <span className={styles.splitOnline} style={{ width: `${onlineShare}%` }} />
+                                        <span className={styles.splitPerson} style={{ width: `${100 - onlineShare}%` }} />
+                                    </div>
+                                )}
+                                <div className={styles.reportGrid}>
+                                    <div className={styles.reportCard}>
+                                        <span className={styles.channelOnline}>Online</span>
+                                        <strong>{money(report.onlineTotal)}</strong>
+                                        <span className={styles.muted}>
+                                            {report.onlineCount} order{report.onlineCount === 1 ? '' : 's'}
+                                        </span>
+                                        <span className={styles.muted}>
+                                            ConnSB fee {money(report.onlineFees)}
+                                        </span>
+                                    </div>
+                                    <div className={styles.reportCard}>
+                                        <span className={styles.channelPerson}>In person</span>
+                                        <strong>{money(report.personTotal)}</strong>
+                                        <span className={styles.muted}>
+                                            {report.personCount} sale{report.personCount === 1 ? '' : 's'}
+                                        </span>
+                                        <span className={styles.muted}>No ConnSB fee</span>
+                                    </div>
+                                </div>
+                                <p className={styles.hint}>
+                                    Online counts orders once the payment is confirmed. Refunded orders are left out.
+                                    In-person counts completed sales. Voided sales are left out.
+                                </p>
+                            </>
+                        ) : (
+                            !reportError && <p className={styles.muted}>Loading the report...</p>
+                        )}
                     </div>
                 )}
 

@@ -115,3 +115,24 @@
     .content { padding: 16px; }
     .twoCol { grid-template-columns: 1fr; }
 }
+
+.report {
+    background: var(--white); border: 0.5px solid var(--border); border-radius: var(--radius-md);
+    padding: 16px; margin-bottom: 22px; display: flex; flex-direction: column; gap: 12px;
+}
+.reportHead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.reportHead .listTitle { margin-bottom: 0; }
+.periodSelect {
+    padding: 7px 12px; border: 0.5px solid var(--border); border-radius: 20px;
+    font-size: 12px; background: var(--white); color: var(--text-primary);
+}
+.reportTotal { display: flex; flex-direction: column; gap: 2px; }
+.splitBar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--bg); }
+.splitOnline { background: var(--navy); }
+.splitPerson { background: var(--green); }
+.reportGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.reportCard { background: var(--bg); border-radius: var(--radius-sm); padding: 12px; display: flex; flex-direction: column; gap: 3px; }
+.reportCard strong { font-size: 18px; color: var(--text-primary); }
+.channelOnline, .channelPerson { font-size: 12px; font-weight: 700; }
+.channelOnline { color: var(--navy); }
+.channelPerson { color: var(--green-dark); }

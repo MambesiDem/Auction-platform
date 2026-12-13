@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { getAllPages } from '../../api/transactions';
 import { useAuctionSync, auctionState, auctionLabel } from '../../utils/auctionLifecycle';
@@ -124,10 +124,15 @@ export default function SellerItems() {
                             Everything you sell on ConnSB, as Buy Now listings or auctions.
                         </p>
                     </div>
-                    <button type="button" className={styles.createBtn}
-                            onClick={() => setPicking(current => !current)}>
-                        {picking ? 'Cancel' : '+ Add item'}
-                    </button>
+                    <div className={styles.headerActions}>
+                        <Link to="/seller/receive-stock" className={styles.secondaryLink}>
+                            Receive stock
+                        </Link>
+                        <button type="button" className={styles.createBtn}
+                                onClick={() => setPicking(current => !current)}>
+                            {picking ? 'Cancel' : '+ Add item'}
+                        </button>
+                    </div>
                 </div>
 
                 {picking && (

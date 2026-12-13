@@ -26,5 +26,7 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, UU
 
     List<StockMovement> findByOrderIdAndReason(UUID orderId, StockMovement.Reason reason);
 
+    List<StockMovement> findByReceiptIdAndReason(UUID receiptId, StockMovement.Reason reason);
+
     List<StockMovement> findBySaleIdAndReason(UUID saleId, StockMovement.Reason reason);
 }

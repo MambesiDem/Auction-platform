@@ -80,3 +80,10 @@
     .content { padding: 16px; }
     .pickerGrid { grid-template-columns: 1fr; }
 }
+
+.headerActions { display: flex; align-items: center; gap: 10px; }
+.secondaryLink {
+    padding: 8px 16px; border-radius: 20px; border: 0.5px solid var(--border); background: var(--white);
+    color: var(--navy); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.secondaryLink:hover { border-color: var(--navy); }

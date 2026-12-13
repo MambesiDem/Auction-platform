@@ -297,6 +297,7 @@ export default function SellerHome() {
                             { icon: 'bag', label: 'Products & Listings', to: '/seller/items' },
                             { icon: 'package', label: 'Manage Orders', to: '/seller/orders' },
                             { icon: 'coin', label: 'Sales', to: '/seller/sales' },
+                            { icon: 'truck', label: 'Receive stock', to: '/seller/receive-stock' },
                             { icon: 'chart', label: 'View Analytics', to: '/seller/analytics' },
                             { icon: 'user', label: 'Store profile', to: '/seller/profile' },
                         ].map(action => (

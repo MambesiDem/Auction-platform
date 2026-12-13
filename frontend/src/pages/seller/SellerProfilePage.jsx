@@ -11,6 +11,7 @@ import ImagePicker from '../../components/ImagePicker';
 import { uploadToCloudinary, UploadError } from '../../utils/uploadToCloudinary';
 
 import Icon from '../../components/Icon';
+import PayoutDetailsCard from '../../components/PayoutDetailsCard';
 const SELLER_TYPES = [
     {
         value: 'INDIVIDUAL',
@@ -379,6 +380,7 @@ export default function SellerProfilePage() {
                                     onSaved={handleSaved}
                                     onNotice={setNotice}
                                 />
+                                {profile.memberRole === 'OWNER' && <PayoutDetailsCard profile={profile} />}
                                 {profile.sellerType === 'INDIVIDUAL' ? (
                                     <SellerLocations profile={profile} />
                                 ) : (

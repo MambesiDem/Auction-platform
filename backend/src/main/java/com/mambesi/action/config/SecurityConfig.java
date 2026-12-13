@@ -118,6 +118,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/seller-profiles/*").hasAuthority("SELLER")
 
+                        .requestMatchers("/api/seller-profiles/*/payout-details").hasAuthority("SELLER")
+
+                        .requestMatchers(HttpMethod.GET,"/api/admin/payout-details").hasAuthority("ADMIN")
+
                         .requestMatchers("/api/seller-profiles/*/locations",
                                 "/api/seller-profiles/*/locations/**").hasAuthority("SELLER")
                         .requestMatchers("/api/addresses",

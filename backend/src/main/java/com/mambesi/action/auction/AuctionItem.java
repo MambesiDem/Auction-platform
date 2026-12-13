@@ -18,6 +18,16 @@ public class AuctionItem {
     @Version
     private Long version;
     @Column private Double commissionRate;
+    // The product this auction takes its unit from. Empty for a one-off item that is not in stock.
+    @Column(name = "product_listing_id") private java.util.UUID productListingId;
+    @Column(name = "stock_branch_id") private java.util.UUID stockBranchId;
+    @Column(name = "stock_committed") private Boolean stockCommitted = false;
+    public java.util.UUID getProductListingId(){return productListingId;}
+    public void setProductListingId(java.util.UUID v){productListingId=v;}
+    public java.util.UUID getStockBranchId(){return stockBranchId;}
+    public void setStockBranchId(java.util.UUID v){stockBranchId=v;}
+    public boolean isStockCommitted(){return Boolean.TRUE.equals(stockCommitted);}
+    public void setStockCommitted(boolean b){stockCommitted=b;}
     @Column private Boolean offerWorkflowFinished = false;
     public boolean isOfferWorkflowFinished(){return Boolean.TRUE.equals(offerWorkflowFinished);}
     public void setOfferWorkflowFinished(boolean b){offerWorkflowFinished=b;}

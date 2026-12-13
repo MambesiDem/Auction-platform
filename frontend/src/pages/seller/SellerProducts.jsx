@@ -45,6 +45,8 @@ const REASON_LABELS = {
     RESERVATION_RELEASED: 'Reservation released',
     TRANSFER_IN: 'Moved in',
     TRANSFER_OUT: 'Moved out',
+    AUCTION_COMMIT: 'Set aside for an auction',
+    AUCTION_RELEASED: 'Returned from an auction',
 };
 
 const EMPTY_FORM = {

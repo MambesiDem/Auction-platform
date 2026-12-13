@@ -48,8 +48,16 @@ public class AuctionService {
         email=e;
         messages=m;
     }
+    @Autowired private com.mambesi.action.listing.StockService stockService;
+    @Autowired private com.mambesi.action.listing.ProductListingRepository productListings;
+
     @Transactional
     public AuctionItem createAuction(AuctionItem a,String owner){
+        return createAuction(a,owner,null,null);
+    }
+    /** productId, when given, is the product whose stock supplies the one unit being auctioned. */
+    @Transactional
+    public AuctionItem createAuction(AuctionItem a,String owner,UUID productId,UUID branchId){
         if(a.getTitle()==null || a.getTitle().isBlank() || a.getDescription()==null || a.getDescription().isBlank())
             throw new IllegalArgumentException("Title and description are required.");
         if(a.getStartTime()==null || a.getEndTime()==null || !a.getStartTime().isAfter(AppTime.now()) || !a.getEndTime().isAfter(a.getStartTime()))
@@ -71,7 +79,28 @@ public class AuctionService {
         sellerAccess.requireListingManager(user(owner),a.getSellerProfile().getId());
         a.setActive(true);
         AuctionItem saved=auctions.save(a);
+        if(productId!=null) commitStock(saved,productId,branchId,owner);
         AfterCommit.run(()->messages.convertAndSend("/topic/auction-updated",saved.getId().toString()));return saved;
+    }
+    /** Takes one unit out of the shared stock for this auction. */
+    private void commitStock(AuctionItem a,UUID productId,UUID branchId,String owner){
+        com.mambesi.action.listing.ProductListing product=productListings.findByIdForUpdate(productId)
+                .orElseThrow(()->new IllegalArgumentException("Product not found."));
+        if(product.getSellerProfile()==null || !product.getSellerProfile().getId().equals(a.getSellerProfile().getId()))
+            throw new IllegalArgumentException("You can only auction your own products.");
+        stockService.commitForAuction(product,branchId,owner,a.getId(),"Set aside for auction: "+a.getTitle());
+        a.setProductListingId(productId);
+        a.setStockBranchId(branchId);
+        a.setStockCommitted(true);
+        auctions.save(a);
+    }
+    /** Gives the unit back when the auction ends without a sale. Safe to call more than once. */
+    private void releaseStock(AuctionItem a,String reason){
+        if(!a.isStockCommitted() || a.getProductListingId()==null) return;
+        com.mambesi.action.listing.ProductListing product=productListings.findByIdForUpdate(a.getProductListingId()).orElse(null);
+        if(product!=null)
+            stockService.releaseFromAuction(product,a.getStockBranchId(),"system",a.getId(),reason+": "+a.getTitle());
+        a.setStockCommitted(false);
     }
     public List<AuctionItem> getAllAuctions(int page,int size){
         return auctions.findForPage(page(page,size));
@@ -124,6 +153,8 @@ public class AuctionService {
             a.setPaymentDeadline(o.getPaymentDeadline());
             AfterCommit.run(()->email
                     .sendAuctionWonEmail(b.getBidder().getEmail(),a.getTitle(),b.getAmount(),paymentMinutes));
+        }else{
+            releaseStock(a,"Auction ended without a sale");
         }
         auctions.save(a);notifyChanged(a.getId(),"/topic/auction-closed");
         return a;
@@ -167,6 +198,7 @@ public class AuctionService {
     public void deleteAuction(UUID id,String owner){
         AuctionItem a=lock(id);requireOwner(a,owner);
         if(bids.existsByAuctionItemId(id) || orders.findByAuctionId(id).isPresent() || payments.findByAuctionItemId(id).isPresent() || deliveries.findByAuctionItemId(id).isPresent()) throw new IllegalArgumentException("This auction has transaction history and cannot be deleted. Keep it for your records.");
+        releaseStock(a,"Auction deleted");
         auctions.delete(a);notifyChanged(id,"/topic/auction-updated");
     }
     @Transactional
@@ -185,7 +217,8 @@ public class AuctionService {
         a.setStartTime(AppTime.now().plusMinutes(1));
         a.setEndTime(AppTime.now().plusHours(24));
         a.setSellerProfile(old.getSellerProfile());
-        return createAuction(a,owner);
+        // A relisted auction sets aside a fresh unit from the same product, if it still has one.
+        return createAuction(a,owner,old.getProductListingId(),old.getStockBranchId());
     }
     /** Why an unpaid auction order was cancelled. The reassignment step recognises both. */
     public static final String PAYMENT_EXPIRED_REASON = "Payment deadline expired without a confirmed or unresolved payment";
@@ -235,6 +268,7 @@ public class AuctionService {
             if(candidates.size()<100) break;
         }
         a.setOfferWorkflowFinished(true);
+        releaseStock(a,"No buyer completed the purchase");
         auctions.save(a);
     }
     private List<Order> ordersForAuction(UUID id){

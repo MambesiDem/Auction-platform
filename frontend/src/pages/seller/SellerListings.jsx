@@ -19,6 +19,9 @@ const EMPTY_FORM = {
     imagePreview: null,
     keepImage: false,
     category: '',
+    productId: '',
+    branchId: '',
+    presetImageUrl: '',
     reservePrice: '',
 };
 
@@ -44,6 +47,10 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
     const [showForm, setShowForm] = useState(false);
     // The auction being changed, or null when a new one is being created.
     const [editing, setEditing] = useState(null);
+
+    // Products the seller can take the auctioned unit from.
+    const [stockProducts, setStockProducts] = useState([]);
+    const [stockBranches, setStockBranches] = useState([]);
 
     // The page around this one asks for the new-auction form to open.
     useEffect(() => {
@@ -92,6 +99,42 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
             imageFile: file,
             imagePreview: URL.createObjectURL(file)
         }));
+    };
+
+    // When the form opens for a new auction, load the seller's products and branches.
+    useEffect(() => {
+        if (!showForm || editing) return undefined;
+        let stopped = false;
+        Promise.all([
+            axiosInstance.get('/api/product-listings/mine', { params: { page: 0, size: 100 } }),
+            axiosInstance.get('/api/product-listings/mine/summary'),
+        ]).then(([productRes, summaryRes]) => {
+            if (stopped) return;
+            setStockProducts((productRes.data.content || []).filter(item => item.stockQuantity > 0));
+            setStockBranches((summaryRes.data && summaryRes.data.branches) || []);
+        }).catch(() => {
+            if (!stopped) { setStockProducts([]); setStockBranches([]); }
+        });
+        return () => { stopped = true; };
+    }, [showForm, editing]);
+
+    const chooseProduct = (id) => {
+        const product = stockProducts.find(item => item.id === id);
+        setForm(current => {
+            if (!product) return { ...current, productId: '', branchId: '' };
+            const main = stockBranches.find(item => item.main) || stockBranches[0];
+            return {
+                ...current,
+                productId: id,
+                branchId: main ? main.id : '',
+                // Fill in what the seller has not typed yet.
+                title: current.title || product.title,
+                description: current.description || product.description || '',
+                category: current.category || product.category || '',
+                imagePreview: current.imagePreview || product.imageUrl || null,
+                presetImageUrl: current.imageFile ? current.presetImageUrl : (product.imageUrl || current.presetImageUrl),
+            };
+        });
     };
 
     const startEdit = (auction) => {
@@ -158,6 +201,9 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
             let imageUrl = editing ? undefined : null;
             if (form.imageFile) {
                 imageUrl = await uploadToCloudinary(form.imageFile);
+            } else if (!editing && form.presetImageUrl && form.imagePreview) {
+                // The picture comes from the chosen product.
+                imageUrl = form.presetImageUrl;
             } else if (editing && !form.keepImage) {
                 imageUrl = '';
             }
@@ -171,6 +217,8 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                 endTime: toSaLocalDateTime(endTime),
                 imageUrl,
                 category: form.category.trim() || null,
+                productId: editing ? undefined : (form.productId || null),
+                branchId: editing ? undefined : (form.branchId || null),
                 reservePrice: form.reservePrice ? parseFloat(form.reservePrice) : 0,
             };
             if (editing) {
@@ -323,6 +371,41 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                                             rows={3}
                                         />
                                     </div>
+                                    {!editing && stockProducts.length > 0 && (
+                                        <div className={styles.field}>
+                                            <label className={styles.label}>Take it from your stock (optional)</label>
+                                            <select
+                                                className={styles.input}
+                                                value={form.productId}
+                                                onChange={e => chooseProduct(e.target.value)}
+                                            >
+                                                <option value="">No, this is a one-off item</option>
+                                                {stockProducts.map(item => (
+                                                    <option key={item.id} value={item.id}>
+                                                        {item.title} ({item.stockQuantity} in stock)
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <span className={styles.hint}>
+                                                One unit is set aside for this auction, so it cannot also be sold
+                                                online or at the counter. It goes back if the auction ends without a sale.
+                                            </span>
+                                        </div>
+                                    )}
+                                    {!editing && form.productId && stockBranches.length > 0 && (
+                                        <div className={styles.field}>
+                                            <label className={styles.label}>From which branch?</label>
+                                            <select
+                                                className={styles.input}
+                                                value={form.branchId}
+                                                onChange={e => setForm(current => ({ ...current, branchId: e.target.value }))}
+                                            >
+                                                {stockBranches.map(item => (
+                                                    <option key={item.id} value={item.id}>{item.name}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    )}
                                     <div className={styles.field}>
                                         <label className={styles.label}>Category (optional)</label>
                                         <input
@@ -389,6 +472,7 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                                                         ...form,
                                                         imageFile: null,
                                                         imagePreview: null,
+                                                        presetImageUrl: '',
                                                         keepImage: false
                                                     })}
                                                 >

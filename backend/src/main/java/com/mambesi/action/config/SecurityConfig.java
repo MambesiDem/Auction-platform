@@ -124,6 +124,8 @@ public class SecurityConfig {
 
                         .requestMatchers("/api/seller-profiles/*/verification").hasAuthority("SELLER")
 
+                        .requestMatchers(HttpMethod.GET,"/api/inventory/overview").hasAuthority("SELLER")
+
                         .requestMatchers("/api/admin/verification-requests",
                                 "/api/admin/verification-requests/*").hasAuthority("ADMIN")
 

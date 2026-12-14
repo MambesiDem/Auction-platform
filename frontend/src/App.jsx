@@ -23,6 +23,7 @@ import SellerHome from './pages/seller/SellerHome';
 import SellerItems from './pages/seller/SellerItems';
 import SellerSales from './pages/seller/SellerSales';
 import SellerFinances from './pages/seller/SellerFinances';
+import SellerInventory from './pages/seller/SellerInventory';
 import SellerReceiveStock from './pages/seller/SellerReceiveStock';
 import SellerBranches from './pages/seller/SellerBranches';
 import SellerOrders from './pages/seller/SellerOrders';
@@ -172,6 +173,11 @@ export default function App() {
                         <Route path="/seller/receive-stock" element={
                             <ProtectedRoute allowedRoles={['SELLER']}>
                                 <SellerReceiveStock />
+                            </ProtectedRoute>
+                        } />
+                        <Route path="/seller/inventory" element={
+                            <ProtectedRoute allowedRoles={['SELLER']}>
+                                <SellerInventory />
                             </ProtectedRoute>
                         } />
                         <Route path="/seller/finances" element={

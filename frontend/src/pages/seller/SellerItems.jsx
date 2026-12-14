@@ -125,6 +125,11 @@ export default function SellerItems() {
                         </p>
                     </div>
                     <div className={styles.headerActions}>
+                        {business && (
+                            <Link to="/seller/inventory" className={styles.secondaryLink}>
+                                Inventory
+                            </Link>
+                        )}
                         <Link to="/seller/receive-stock" className={styles.secondaryLink}>
                             Receive stock
                         </Link>

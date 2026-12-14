@@ -26,6 +26,8 @@ export const sellerLinks = [
     { to: '/seller/sales', icon: 'coin', label: 'Sales' },
     // Individuals see "My Items". Businesses see "Products & Listings".
     { to: '/seller/items', icon: 'bag', label: 'My Items', businessLabel: 'Products & Listings' },
+    // Businesses see the whole stock picture. Individuals reach it from My Items.
+    { to: '/seller/inventory', icon: 'tag', label: 'Inventory', businessOnly: true },
     // Only shown to businesses. An individual seller has a single pickup location on their profile.
     { to: '/seller/branches', icon: 'store', label: 'Branches', businessOnly: true },
     // Individuals see "Earnings". Businesses see "Finances".

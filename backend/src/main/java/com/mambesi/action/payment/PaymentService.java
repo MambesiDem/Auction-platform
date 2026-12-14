@@ -29,6 +29,9 @@ public class PaymentService {
     @org.springframework.beans.factory.annotation.Autowired
     private DeliveryQuoteService quotes;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.mambesi.action.payout.PayoutGate payoutGate;
+
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;
 
@@ -602,6 +605,9 @@ public class PaymentService {
                         "Settlement is paused or not eligible."
                 );
             }
+
+            // Money only goes to a verified store that has told us where to send it.
+            payoutGate.requirePayable(payment.getSellerProfile());
 
             payment.setSettlementReference(reference);
             payment.setReleasedAt(AppTime.now());

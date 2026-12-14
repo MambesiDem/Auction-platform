@@ -73,6 +73,12 @@ export default function PayoutDetailsCard({ profile }) {
                 We show only the last 4 digits of the account number once it is saved.
             </p>
 
+            {profile.verificationLevel < 1 && (
+                <p className={styles.note} style={{ color: 'var(--red, #b3261e)' }}>
+                    Your earnings are paid out once your store is verified. Request verification on this page.
+                </p>
+            )}
+
             {saved && !editing && (
                 <div style={{ marginTop: 12, fontSize: 14, lineHeight: 1.7 }}>
                     <div><strong>{saved.bankName}</strong> · {saved.accountType.toLowerCase()} account</div>

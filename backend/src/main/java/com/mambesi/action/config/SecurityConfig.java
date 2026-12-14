@@ -113,7 +113,8 @@ public class SecurityConfig {
                                 "/api/product-listings/*/buy").hasAuthority("BUYER")
 
                         .requestMatchers(HttpMethod.GET,
-                                "/api/seller-profiles/mine").hasAuthority("SELLER")
+                                "/api/seller-profiles/mine",
+                                "/api/seller-profiles/active").hasAuthority("SELLER")
 
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/seller-profiles/*").hasAuthority("SELLER")

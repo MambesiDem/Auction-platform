@@ -24,8 +24,28 @@ public class SellerProfileController {
 
     private final SellerProfileService service;
 
-    public SellerProfileController(SellerProfileService service) {
+    public SellerProfileController(SellerProfileService service, SellerAccess access) {
         this.service = service;
+        this.access = access;
+    }
+
+    public record ActiveRequest(@jakarta.validation.constraints.NotNull UUID profileId) {}
+
+    public record ActiveView(UUID profileId) {}
+
+    private final SellerAccess access;
+
+    @GetMapping("/active")
+    public ActiveView active(Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        // A new seller has no store until the first visit creates one.
+        service.mine(user);
+        return new ActiveView(access.activeProfileId(user).orElse(null));
+    }
+
+    @PutMapping("/active")
+    public ActiveView switchStore(@Valid @RequestBody ActiveRequest request, Authentication authentication) {
+        return new ActiveView(access.setActiveProfile((User) authentication.getPrincipal(), request.profileId()));
     }
 
     @GetMapping("/mine")

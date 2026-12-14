@@ -83,17 +83,37 @@ export default function Sidebar({ role }) {
             .catch(() => {});
     }, [role]);
 
-    // Businesses get a Branches page. Individual sellers do not.
+    // The stores this person belongs to, and the one they are working in.
+    const [stores, setStores] = useState([]);
+    const [activeId, setActiveId] = useState(null);
+
+    // Businesses get a Branches page. Individual sellers do not. This follows the active store.
     useEffect(() => {
         if (role !== 'SELLER') return;
-        axiosInstance.get('/api/seller-profiles/mine')
-            .then(res => {
-                const business = res.data.some(p => p.sellerType !== 'INDIVIDUAL');
+        Promise.all([
+            axiosInstance.get('/api/seller-profiles/mine'),
+            axiosInstance.get('/api/seller-profiles/active'),
+        ])
+            .then(([mine, active]) => {
+                const current = mine.data.find(p => p.id === active.data.profileId) || mine.data[0];
+                const business = !!current && current.sellerType !== 'INDIVIDUAL';
                 sessionStorage.setItem('hasBranches', String(business));
                 setHasBranches(business);
+                setStores(mine.data);
+                setActiveId(current ? current.id : null);
             })
             .catch(() => {});
     }, [role]);
+
+    const switchStore = async (id) => {
+        try {
+            await axiosInstance.put('/api/seller-profiles/active', { profileId: id });
+            // Every page reads the active store, so a fresh load is the simplest way to be sure.
+            window.location.assign('/seller/dashboard');
+        } catch (err) {
+            // Stay where we are. The select shows the store that is still active.
+        }
+    };
 
     if (topNav) return null;
 
@@ -117,6 +137,22 @@ export default function Sidebar({ role }) {
 
             {business && (
                 <div className={styles.businessTag}>Business Management</div>
+            )}
+
+            {business && stores.length > 1 && (
+                <div className={styles.storeSwitch}>
+                    <label className={styles.storeLabel} htmlFor="active-store">Working in</label>
+                    <select
+                        id="active-store"
+                        className={styles.storeSelect}
+                        value={activeId || ''}
+                        onChange={e => switchStore(e.target.value)}
+                    >
+                        {stores.map(store => (
+                            <option key={store.id} value={store.id}>{store.displayName}</option>
+                        ))}
+                    </select>
+                </div>
             )}
 
             <nav className={styles.nav}>

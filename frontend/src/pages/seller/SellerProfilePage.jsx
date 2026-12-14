@@ -12,6 +12,7 @@ import { uploadToCloudinary, UploadError } from '../../utils/uploadToCloudinary'
 
 import Icon from '../../components/Icon';
 import PayoutDetailsCard from '../../components/PayoutDetailsCard';
+import VerificationCard from '../../components/VerificationCard';
 const SELLER_TYPES = [
     {
         value: 'INDIVIDUAL',
@@ -380,6 +381,7 @@ export default function SellerProfilePage() {
                                     onSaved={handleSaved}
                                     onNotice={setNotice}
                                 />
+                                {profile.memberRole === 'OWNER' && <VerificationCard profile={profile} />}
                                 {profile.memberRole === 'OWNER' && <PayoutDetailsCard profile={profile} />}
                                 {profile.sellerType === 'INDIVIDUAL' ? (
                                     <SellerLocations profile={profile} />
@@ -415,7 +417,6 @@ export default function SellerProfilePage() {
                     <div className={styles.card}>
                         <h3 className={styles.soonTitle}>Coming to your profile</h3>
                         <ul className={styles.soonList}>
-                            <li>Identity and business verification, with badges buyers can see</li>
                             <li>A map to pick each location's position, so buyers and drivers can find you</li>
                             <li>Team members, so staff can manage listings and orders</li>
                         </ul>

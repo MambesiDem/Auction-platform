@@ -44,7 +44,7 @@ public class StoreLocationService {
     private final StockService stock;
 
     // Active locations allowed at each verification level. Level 0 is an unverified profile.
-    @Value("${sellers.max-locations-by-level:1,3,20,100}")
+    @Value("${sellers.max-locations-by-level:3,3,20,100}")
     private int[] maxByLevel;
 
     public StoreLocationService(StoreLocationRepository locations,

@@ -122,6 +122,11 @@ public class SecurityConfig {
 
                         .requestMatchers(HttpMethod.GET,"/api/admin/payout-details").hasAuthority("ADMIN")
 
+                        .requestMatchers("/api/seller-profiles/*/verification").hasAuthority("SELLER")
+
+                        .requestMatchers("/api/admin/verification-requests",
+                                "/api/admin/verification-requests/*").hasAuthority("ADMIN")
+
                         .requestMatchers("/api/seller-profiles/*/locations",
                                 "/api/seller-profiles/*/locations/**").hasAuthority("SELLER")
                         .requestMatchers("/api/addresses",

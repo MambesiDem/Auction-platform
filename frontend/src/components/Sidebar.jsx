@@ -28,6 +28,8 @@ export const sellerLinks = [
     { to: '/seller/items', icon: 'bag', label: 'My Items', businessLabel: 'Products & Listings' },
     // Only shown to businesses. An individual seller has a single pickup location on their profile.
     { to: '/seller/branches', icon: 'store', label: 'Branches', businessOnly: true },
+    // Individuals see "Earnings". Businesses see "Finances".
+    { to: '/seller/finances', icon: 'card', label: 'Earnings', businessLabel: 'Finances' },
     { to: '/seller/analytics', icon: 'chart', label: 'Analytics' },
     { to: '/seller/profile', icon: 'user', label: 'Store profile' },
 ];

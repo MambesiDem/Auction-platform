@@ -23,18 +23,28 @@ export const buyerLinks = [
 export const sellerLinks = [
     { to: '/seller/dashboard', icon: 'home', label: 'Overview' },
     { to: '/seller/orders', icon: 'package', label: 'Orders' },
-    { to: '/seller/sales', icon: 'coin', label: 'Sales' },
+    { to: '/seller/sales', icon: 'coin', label: 'Sales', roles: ['OWNER', 'ADMINISTRATOR', 'STORE_MANAGER', 'SALES'] },
     // Individuals see "My Items". Businesses see "Products & Listings".
     { to: '/seller/items', icon: 'bag', label: 'My Items', businessLabel: 'Products & Listings' },
     // Businesses see the whole stock picture. Individuals reach it from My Items.
     { to: '/seller/inventory', icon: 'tag', label: 'Inventory', businessOnly: true },
     // Only shown to businesses. An individual seller has a single pickup location on their profile.
-    { to: '/seller/branches', icon: 'store', label: 'Branches', businessOnly: true },
+    { to: '/seller/branches', icon: 'store', label: 'Branches', businessOnly: true, roles: ['OWNER', 'ADMINISTRATOR', 'STORE_MANAGER'] },
     // Individuals see "Earnings". Businesses see "Finances".
-    { to: '/seller/finances', icon: 'card', label: 'Earnings', businessLabel: 'Finances' },
+    { to: '/seller/finances', icon: 'card', label: 'Earnings', businessLabel: 'Finances', roles: ['OWNER', 'ADMINISTRATOR'] },
     { to: '/seller/analytics', icon: 'chart', label: 'Analytics' },
-    { to: '/seller/profile', icon: 'user', label: 'Store profile' },
+    // Only the owner manages who works for the store.
+    { to: '/seller/team', icon: 'user-plus', label: 'Team', businessOnly: true, roles: ['OWNER'] },
+    { to: '/seller/profile', icon: 'user', label: 'Store profile', roles: ['OWNER', 'ADMINISTRATOR'] },
 ];
+
+// Plain names for the role shown under the store name.
+const ROLE_NAMES = {
+    ADMINISTRATOR: 'Administrator',
+    STORE_MANAGER: 'Store manager',
+    SALES: 'Sales',
+    VIEWER: 'Viewer (view only)',
+};
 
 export const driverLinks = [
     { to: '/driver/dashboard', icon: 'home', label: 'Home' },
@@ -47,12 +57,14 @@ export const driverLinks = [
 
 // One place decides which menu a person sees. A seller who is shopping sees the shop menu.
 // hasBranches: the seller runs a business, so the Branches page is shown.
-export function menuFor(role, pathname, { hasBranches = false } = {}) {
+// storeRole: what the person is in the store they are working in. Pages their role cannot use are left out.
+export function menuFor(role, pathname, { hasBranches = false, storeRole = 'OWNER' } = {}) {
     if (role === 'DRIVER') return driverLinks;
     if (role === 'SELLER') {
         if (isShopPath(pathname)) return buyerLinks;
         return sellerLinks
             .filter(link => !link.businessOnly || hasBranches)
+            .filter(link => !link.roles || link.roles.includes(storeRole))
             .map(link => (hasBranches && link.businessLabel ? { ...link, label: link.businessLabel } : link));
     }
     return buyerLinks;
@@ -62,6 +74,9 @@ export default function Sidebar({ role }) {
     const [unread, setUnread] = useState(0);
     const [hasBranches, setHasBranches] = useState(
         () => sessionStorage.getItem('hasBranches') === 'true'
+    );
+    const [storeRole, setStoreRole] = useState(
+        () => sessionStorage.getItem('storeRole') || 'OWNER'
     );
     const { pathname } = useLocation();
 
@@ -83,41 +98,24 @@ export default function Sidebar({ role }) {
             .catch(() => {});
     }, [role]);
 
-    // The stores this person belongs to, and the one they are working in.
-    const [stores, setStores] = useState([]);
-    const [activeId, setActiveId] = useState(null);
-
-    // Businesses get a Branches page. Individual sellers do not. This follows the active store.
+    // Businesses get a Branches page. Individual sellers do not. Staff see only what their role allows.
     useEffect(() => {
         if (role !== 'SELLER') return;
-        Promise.all([
-            axiosInstance.get('/api/seller-profiles/mine'),
-            axiosInstance.get('/api/seller-profiles/active'),
-        ])
-            .then(([mine, active]) => {
-                const current = mine.data.find(p => p.id === active.data.profileId) || mine.data[0];
-                const business = !!current && current.sellerType !== 'INDIVIDUAL';
+        axiosInstance.get('/api/seller-profiles/mine')
+            .then(res => {
+                const business = res.data.some(p => p.sellerType !== 'INDIVIDUAL');
                 sessionStorage.setItem('hasBranches', String(business));
                 setHasBranches(business);
-                setStores(mine.data);
-                setActiveId(current ? current.id : null);
+                const mineRole = (res.data[0] && res.data[0].memberRole) || 'OWNER';
+                sessionStorage.setItem('storeRole', mineRole);
+                setStoreRole(mineRole);
             })
             .catch(() => {});
     }, [role]);
 
-    const switchStore = async (id) => {
-        try {
-            await axiosInstance.put('/api/seller-profiles/active', { profileId: id });
-            // Every page reads the active store, so a fresh load is the simplest way to be sure.
-            window.location.assign('/seller/dashboard');
-        } catch (err) {
-            // Stay where we are. The select shows the store that is still active.
-        }
-    };
-
     if (topNav) return null;
 
-    const links = menuFor(role, pathname, { hasBranches });
+    const links = menuFor(role, pathname, { hasBranches, storeRole });
     const business = role === 'SELLER' && !isShopPath(pathname);
     // The shop menu. The top bar hides this sidebar when it shows the top navigation instead.
     const shopping = role === 'BUYER' || (role === 'SELLER' && isShopPath(pathname));
@@ -139,20 +137,8 @@ export default function Sidebar({ role }) {
                 <div className={styles.businessTag}>Business Management</div>
             )}
 
-            {business && stores.length > 1 && (
-                <div className={styles.storeSwitch}>
-                    <label className={styles.storeLabel} htmlFor="active-store">Working in</label>
-                    <select
-                        id="active-store"
-                        className={styles.storeSelect}
-                        value={activeId || ''}
-                        onChange={e => switchStore(e.target.value)}
-                    >
-                        {stores.map(store => (
-                            <option key={store.id} value={store.id}>{store.displayName}</option>
-                        ))}
-                    </select>
-                </div>
+            {business && storeRole !== 'OWNER' && (
+                <div className={styles.roleTag}>Your role here: {ROLE_NAMES[storeRole] || storeRole}</div>
             )}
 
             <nav className={styles.nav}>

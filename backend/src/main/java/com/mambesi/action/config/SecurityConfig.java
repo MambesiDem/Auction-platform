@@ -113,8 +113,7 @@ public class SecurityConfig {
                                 "/api/product-listings/*/buy").hasAuthority("BUYER")
 
                         .requestMatchers(HttpMethod.GET,
-                                "/api/seller-profiles/mine",
-                                "/api/seller-profiles/active").hasAuthority("SELLER")
+                                "/api/seller-profiles/mine").hasAuthority("SELLER")
 
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/seller-profiles/*").hasAuthority("SELLER")
@@ -124,6 +123,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,"/api/admin/payout-details").hasAuthority("ADMIN")
 
                         .requestMatchers("/api/seller-profiles/*/verification").hasAuthority("SELLER")
+
+                        .requestMatchers("/api/seller-profiles/*/team",
+                                "/api/seller-profiles/*/team/*").hasAuthority("SELLER")
 
                         .requestMatchers(HttpMethod.GET,"/api/inventory/overview").hasAuthority("SELLER")
 

@@ -717,8 +717,14 @@ public class PaymentService {
     }
 
     public List<Payment> getPaymentsForSeller(String email) {
-        Set<UUID> profileIds = sellerAccess.profileIds(
-                users.findByEmail(email).orElseThrow());
+        var seller = users.findByEmail(email).orElseThrow();
+
+        // Earnings, commission and payouts are for owners and administrators only.
+        Set<UUID> profileIds = sellerAccess.profileIds(seller).stream()
+                .filter(id -> sellerAccess.membership(seller, id)
+                        .map(m -> m.getRole().canViewFinances())
+                        .orElse(false))
+                .collect(java.util.stream.Collectors.toSet());
 
         return profileIds.isEmpty()
                 ? List.of()

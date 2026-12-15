@@ -15,6 +15,12 @@ public interface SellerMemberRepository extends JpaRepository<SellerMember, UUID
     Optional<SellerMember> findByUserIdAndSellerProfileIdAndStatus(
             UUID userId, UUID sellerProfileId, SellerMember.Status status);
 
+    @EntityGraph(attributePaths = {"user"})
+    List<SellerMember> findBySellerProfileIdAndStatusOrderByCreatedAtAsc(
+            UUID sellerProfileId, SellerMember.Status status);
+
+    Optional<SellerMember> findBySellerProfileIdAndUserId(UUID sellerProfileId, UUID userId);
+
     List<SellerMember> findBySellerProfileIdAndRoleAndStatus(
             UUID sellerProfileId, SellerMember.Role role, SellerMember.Status status);
 }

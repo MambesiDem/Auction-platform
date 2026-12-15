@@ -31,16 +31,13 @@ public class SellerProfileService {
     private final SellerProfileRepository profiles;
     private final SellerMemberRepository members;
     private final UserRepository users;
-    private final SellerAccess access;
 
     public SellerProfileService(SellerProfileRepository profiles,
                                 SellerMemberRepository members,
-                                UserRepository users,
-                                SellerAccess access) {
+                                UserRepository users) {
         this.profiles = profiles;
         this.members = members;
         this.users = users;
-        this.access = access;
     }
 
     @Transactional
@@ -55,13 +52,7 @@ public class SellerProfileService {
                 user.getId(), SellerMember.Status.ACTIVE);
 
         if (!existing.isEmpty()) {
-            // The store the person is working in, not just their oldest one.
-            UUID active = access.activeProfileId(user).orElse(existing.get(0).getSellerProfile().getId());
-            return existing.stream()
-                    .map(SellerMember::getSellerProfile)
-                    .filter(p -> p.getId().equals(active))
-                    .findFirst()
-                    .orElse(existing.get(0).getSellerProfile());
+            return existing.get(0).getSellerProfile();
         }
 
         String name = displayName == null || displayName.isBlank()

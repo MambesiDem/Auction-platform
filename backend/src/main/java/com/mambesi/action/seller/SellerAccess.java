@@ -4,7 +4,6 @@ import com.mambesi.action.user.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -15,54 +14,23 @@ import java.util.stream.Collectors;
 public class SellerAccess {
 
     private final SellerMemberRepository members;
-    private final ActiveSellerStoreRepository activeStores;
 
-    public SellerAccess(SellerMemberRepository members, ActiveSellerStoreRepository activeStores) {
+    public SellerAccess(SellerMemberRepository members) {
         this.members = members;
-        this.activeStores = activeStores;
     }
 
-    /**
-     * The store the user is working in: the one they chose, if they still belong to it,
-     * otherwise their oldest. Empty when they belong to no store yet.
-     */
-    @Transactional(readOnly = true)
-    public Optional<UUID> activeProfileId(User user) {
-        if (user == null) {
-            return Optional.empty();
-        }
-
-        List<SellerMember> all = members
-                .findByUserIdAndStatusOrderByCreatedAtAsc(user.getId(), SellerMember.Status.ACTIVE);
-        if (all.isEmpty()) {
-            return Optional.empty();
-        }
-
-        Optional<UUID> chosen = activeStores.findById(user.getId())
-                .map(ActiveSellerStore::getSellerProfileId)
-                .filter(id -> all.stream().anyMatch(m -> m.getSellerProfile().getId().equals(id)));
-
-        return chosen.isPresent() ? chosen : Optional.of(all.get(0).getSellerProfile().getId());
-    }
-
-    /** Switches the store the user is working in. They must belong to it. */
-    @Transactional
-    public UUID setActiveProfile(User user, UUID profileId) {
-        if (!isMember(user, profileId)) {
-            throw new SecurityException("You are not a member of that store.");
-        }
-
-        ActiveSellerStore row = activeStores.findById(user.getId())
-                .orElseGet(() -> new ActiveSellerStore(user.getId(), profileId));
-        row.setSellerProfileId(profileId);
-        activeStores.save(row);
-        return profileId;
-    }
-
-    /** The store the user is working in, as a set, for every list that is scoped to a store. */
+    /** Profiles the user is an active member of. */
     @Transactional(readOnly = true)
     public Set<UUID> profileIds(User user) {
-        return activeProfileId(user).map(Set::of).orElse(Set.of());
+        if (user == null) {
+            return Set.of();
+        }
+
+        return members
+                .findByUserIdAndStatusOrderByCreatedAtAsc(user.getId(), SellerMember.Status.ACTIVE)
+                .stream()
+                .map(member -> member.getSellerProfile().getId())
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     @Transactional(readOnly = true)

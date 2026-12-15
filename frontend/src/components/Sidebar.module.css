@@ -193,6 +193,4 @@
 .business .bottom {
     border-top-color: #D5DCE8;
 }
-.storeSwitch { padding: 0 16px 10px; display: flex; flex-direction: column; gap: 4px; }
-.storeLabel { font-size: 11px; color: var(--text-secondary); }
-.storeSelect { width: 100%; padding: 8px 10px; border-radius: 8px; border: 0.5px solid var(--border); background: var(--white); font-size: 13px; color: var(--text-primary); }
+.roleTag { margin: 0 16px 10px; padding: 6px 10px; border-radius: 8px; background: #FFF1D6; color: #7A5A00; font-size: 12px; font-weight: 600; }

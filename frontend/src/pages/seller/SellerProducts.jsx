@@ -1,3 +1,4 @@
+import { code128Svg } from '../../components/barcode128';
 import { useCallback, useEffect, useState } from 'react';
 import axiosInstance from '../../api/axiosInstance';
 import { uploadToCloudinary, UploadError } from '../../utils/uploadToCloudinary';
@@ -403,6 +404,143 @@ function PublishDialog({ listing, onClose, onDone }) {
     );
 }
 
+/* ---------- Barcodes dialog ---------- */
+
+function BarcodePicture({ code }) {
+    const bars = code128Svg(code);
+    if (!bars) return <span className={styles.hint}>This code cannot be drawn as a label.</span>;
+    return (
+        <svg viewBox={`0 0 ${bars.width} 60`} width="100%" height="60" preserveAspectRatio="none"
+             role="img" aria-label={`Barcode ${code}`}>
+            <rect width={bars.width} height="60" fill="#fff" />
+            <path d={bars.path} fill="#000" />
+        </svg>
+    );
+}
+
+function printLabel(listing, code) {
+    const bars = code128Svg(code);
+    if (!bars) return;
+    const esc = text => String(text).replace(/[&<>"]/g, c => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const win = window.open('', '_blank', 'width=420,height=360');
+    if (!win) return;
+    win.document.write(`<!doctype html><title>Label</title>
+<style>body{font-family:Arial,sans-serif;margin:0;padding:12px;text-align:center}
+.l{width:60mm;margin:0 auto}.t{font-size:12px;font-weight:700}.p{font-size:14px;margin:2px 0}
+.c{font-family:monospace;font-size:12px;letter-spacing:1px}@media print{@page{margin:4mm}}</style>
+<div class="l"><div class="t">${esc(listing.title)}</div>
+<div class="p">R${Number(listing.unitPrice).toFixed(2)}</div>
+<svg viewBox="0 0 ${bars.width} 60" width="100%" height="50" preserveAspectRatio="none">
+<rect width="${bars.width}" height="60" fill="#fff"/><path d="${bars.path}" fill="#000"/></svg>
+<div class="c">${esc(code)}</div></div>
+<script>window.onload=function(){window.print()}</script>`);
+    win.document.close();
+}
+
+function BarcodeDialog({ listing, onClose }) {
+    const [codes, setCodes] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [typed, setTyped] = useState('');
+    const [working, setWorking] = useState(false);
+    const [error, setError] = useState('');
+
+    useEffect(() => {
+        let cancelled = false;
+        axiosInstance.get(`/api/barcodes/product/${listing.id}`)
+            .then(res => { if (!cancelled) setCodes(res.data); })
+            .catch(err => { if (!cancelled) setError(errorText(err, 'Could not load the barcodes.')); })
+            .finally(() => { if (!cancelled) setLoading(false); });
+        return () => { cancelled = true; };
+    }, [listing.id]);
+
+    const run = async (request, after) => {
+        if (working) return;
+        setWorking(true);
+        setError('');
+        try {
+            const res = await request();
+            setCodes(res.data);
+            if (after) after();
+        } catch (err) {
+            setError(errorText(err, 'Could not save the barcode.'));
+        } finally {
+            setWorking(false);
+        }
+    };
+
+    const addTyped = (event) => {
+        event.preventDefault();
+        if (!typed.trim()) return;
+        run(() => axiosInstance.post(`/api/barcodes/product/${listing.id}`, { code: typed.trim() }),
+            () => setTyped(''));
+    };
+
+    return (
+        <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Barcodes">
+            <div className={styles.dialog}>
+                <h2 className={styles.formTitle}>Barcodes</h2>
+                <p className={styles.pageSubtitle}>
+                    {listing.title}. Scan the code on the pack, or make your own and print a label.
+                </p>
+                {error && <div className={styles.alertError} role="alert">{error}</div>}
+
+                <form onSubmit={addTyped} className={styles.formGrid}>
+                    <div className={`${styles.field} ${styles.full}`}>
+                        <label className={styles.label} htmlFor="bc-code">Scan or type a barcode</label>
+                        <input id="bc-code" className={styles.input} value={typed} autoFocus
+                               onChange={e => setTyped(e.target.value)} maxLength={48}
+                               placeholder="Point the scanner here and scan" />
+                    </div>
+                    <div className={styles.formActions}>
+                        <button type="submit" className={styles.submitBtn} disabled={working || !typed.trim()}>
+                            Add barcode
+                        </button>
+                        <button type="button" className={styles.ghostBtn} disabled={working}
+                                onClick={() => run(() => axiosInstance.post(
+                                    `/api/barcodes/product/${listing.id}/generate`))}>
+                            Make a barcode
+                        </button>
+                    </div>
+                </form>
+
+                {loading ? (
+                    <p className={styles.loading}>Loading...</p>
+                ) : codes.length === 0 ? (
+                    <p className={styles.pageSubtitle}>No barcodes yet.</p>
+                ) : (
+                    <div className={styles.list}>
+                        {codes.map(item => (
+                            <div key={item.id} style={{ borderTop: '1px solid #e5e7eb', padding: '10px 0' }}>
+                                <BarcodePicture code={item.code} />
+                                <div style={{ display: 'flex', justifyContent: 'space-between',
+                                              alignItems: 'center', gap: 8, marginTop: 4 }}>
+                                    <span>{item.code} <span className={styles.hint}>
+                                        ({item.internal ? 'made here' : 'from the pack'})</span></span>
+                                    <span>
+                                        <button type="button" className={styles.ghostBtn}
+                                                onClick={() => printLabel(listing, item.code)}>Print label</button>
+                                        <button type="button" className={styles.linkDanger} disabled={working}
+                                                onClick={() => {
+                                                    if (window.confirm(`Remove barcode ${item.code}?`)) {
+                                                        run(() => axiosInstance.delete(`/api/barcodes/${item.id}`));
+                                                    }
+                                                }}>Remove</button>
+                                    </span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+
+                <div className={styles.formActions}>
+                    <button type="button" className={styles.cancelBtn} onClick={onClose}>Close</button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 /* ---------- Adjust stock dialog ---------- */
 
 function AdjustDialog({ listing, branches, onClose, onDone }) {
@@ -636,6 +774,7 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
     }, [createSignal]);
     const [adjusting, setAdjusting] = useState(null);
     const [publishing, setPublishing] = useState(null);
+    const [barcoding, setBarcoding] = useState(null);
 
     const [historyFor, setHistoryFor] = useState(null);
     const [movements, setMovements] = useState([]);
@@ -1000,6 +1139,10 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
                                                         Adjust stock
                                                     </button>
                                                     <button type="button" className={styles.ghostBtn}
+                                                            onClick={() => setBarcoding(listing)}>
+                                                        Barcodes
+                                                    </button>
+                                                    <button type="button" className={styles.ghostBtn}
                                                             onClick={() => setEditing(listing)}>
                                                         Edit
                                                     </button>
@@ -1063,6 +1206,10 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
                         />
                     </div>
                 </div>
+            )}
+
+            {barcoding && (
+                <BarcodeDialog listing={barcoding} onClose={() => setBarcoding(null)} />
             )}
 
             {publishing && (

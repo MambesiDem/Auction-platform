@@ -30,7 +30,9 @@ public class StockReceiptController {
             @Size(max = 150) String supplierName,
             @Size(max = 100) String reference,
             @Size(max = 500) String note,
-            @NotEmpty @Size(max = 50) List<@Valid LineRequest> lines
+            @NotEmpty @Size(max = 50) List<@Valid LineRequest> lines,
+            // Optional. When set, the stock goes into this storage area and is not for sale yet.
+            UUID storageAreaId
     ) {}
 
     public record ReverseRequest(@NotBlank @Size(max = 500) String reason) {}
@@ -40,7 +42,8 @@ public class StockReceiptController {
     public record ReceiptView(UUID id, String receiptNumber, StockReceipt.Status status,
                               StockReceipt.Source source, String supplierName, String reference,
                               String note, UUID branchId, String receivedBy, LocalDateTime createdAt,
-                              LocalDateTime reversedAt, String reverseReason, List<LineView> lines) {}
+                              LocalDateTime reversedAt, String reverseReason, List<LineView> lines,
+                              UUID storageAreaId) {}
 
     private final StockReceiptService service;
 
@@ -56,7 +59,8 @@ public class StockReceiptController {
                 .toList();
         return view(service.record(user, new StockReceiptService.ReceiptInput(
                 request.requestKey(), request.branchId(), request.source(),
-                request.supplierName(), request.reference(), request.note(), lines)));
+                request.supplierName(), request.reference(), request.note(), lines,
+                request.storageAreaId())));
     }
 
     @GetMapping("/mine")
@@ -80,6 +84,7 @@ public class StockReceiptController {
                 r.getLines().stream()
                         .map(l -> new LineView(l.getProductListingId(), l.getTitle(),
                                 l.getQuantity(), l.getUnitCost()))
-                        .toList());
+                        .toList(),
+                r.getStorageAreaId());
     }
 }

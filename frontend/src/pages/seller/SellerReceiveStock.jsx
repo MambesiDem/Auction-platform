@@ -34,6 +34,9 @@ export default function SellerReceiveStock() {
     const [products, setProducts] = useState([]);
     const [branches, setBranches] = useState([]);
     const [branchId, setBranchId] = useState('');
+    // Storage areas. An empty choice means the stock goes straight into the sellable stock.
+    const [areas, setAreas] = useState([]);
+    const [areaId, setAreaId] = useState('');
     const [search, setSearch] = useState('');
     const [cart, setCart] = useState([]);
     const [source, setSource] = useState('SUPPLIER');
@@ -65,15 +68,24 @@ export default function SellerReceiveStock() {
 
     useEffect(() => { loadReceipts(0); }, [loadReceipts]);
 
+    // The storage areas are also used to name where an earlier receipt went.
+    useEffect(() => {
+        axiosInstance.get('/api/storage/overview')
+            .then(res => setAreas(res.data.areas || []))
+            .catch(() => {});
+    }, []);
+
     const openForm = useCallback(async () => {
         setReceiving(true);
         setDone(null);
         setFormError('');
         try {
-            const [productRes, summaryRes] = await Promise.all([
+            const [productRes, summaryRes, storageRes] = await Promise.all([
                 axiosInstance.get('/api/product-listings/mine', { params: { page: 0, size: 100 } }),
                 axiosInstance.get('/api/product-listings/mine/summary'),
+                axiosInstance.get('/api/storage/overview').catch(() => ({ data: { areas: [] } })),
             ]);
+            setAreas(storageRes.data.areas || []);
             setProducts(productRes.data.content || []);
             const options = (summaryRes.data && summaryRes.data.branches) || [];
             setBranches(options);
@@ -100,6 +112,7 @@ export default function SellerReceiveStock() {
         setReference('');
         setNote('');
         setSource('SUPPLIER');
+        setAreaId('');
         setFormError('');
         setDone(null);
         requestKey.current = newKey();
@@ -157,6 +170,7 @@ export default function SellerReceiveStock() {
                 supplierName: supplierName.trim() || null,
                 reference: reference.trim() || null,
                 note: note.trim() || null,
+                storageAreaId: areaId || null,
                 lines: cart.map(line => ({
                     productId: line.product.id,
                     quantity: Number(line.quantity),
@@ -187,6 +201,8 @@ export default function SellerReceiveStock() {
     };
 
     const branchName = (id) => (branches.find(item => item.id === id) || {}).name;
+    const areaName = (id) => (areas.find(item => item.id === id) || {}).name;
+    const branchAreas = areas.filter(area => area.branchId === branchId);
     const sourceLabel = (key) => (SOURCES.find(([value]) => value === key) || [])[1] || key;
 
     return (
@@ -218,6 +234,11 @@ export default function SellerReceiveStock() {
                                 <span className={styles.receiptIcon}><Icon name="check" size={28} /></span>
                                 <h2 className={styles.sellTitle}>Stock received</h2>
                                 <p className={styles.receiptNumber}>{done.receiptNumber}</p>
+                                {done.storageAreaId && areaName(done.storageAreaId) && (
+                                    <p className={styles.muted}>
+                                        Kept in {areaName(done.storageAreaId)}. Move it to sellable stock when it is ready to sell.
+                                    </p>
+                                )}
                                 <ul className={styles.receiptLines}>
                                     {done.lines.map(line => (
                                         <li key={line.productId}>
@@ -275,9 +296,24 @@ export default function SellerReceiveStock() {
                                     <label className={styles.field}>
                                         <span className={styles.label}>Going into</span>
                                         <select className={styles.input} value={branchId}
-                                                onChange={e => setBranchId(e.target.value)}>
+                                                onChange={e => { setBranchId(e.target.value); setAreaId(''); }}>
                                             {branches.map(item => (
                                                 <option key={item.id} value={item.id}>{item.name}</option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                )}
+
+                                {branchAreas.length > 0 && (
+                                    <label className={styles.field}>
+                                        <span className={styles.label}>Where is it kept?</span>
+                                        <select className={styles.input} value={areaId}
+                                                onChange={e => setAreaId(e.target.value)}>
+                                            <option value="">Ready to sell (sellable stock)</option>
+                                            {branchAreas.map(area => (
+                                                <option key={area.id} value={area.id}>
+                                                    Keep in {area.name} (not for sale yet)
+                                                </option>
                                             ))}
                                         </select>
                                     </label>
@@ -381,6 +417,7 @@ export default function SellerReceiveStock() {
                                             {receipt.supplierName ? ` · ${receipt.supplierName}` : ''}
                                             {receipt.reference ? ` · ${receipt.reference}` : ''}
                                             {receipt.branchId && branchName(receipt.branchId) ? ` · ${branchName(receipt.branchId)}` : ''}
+                                            {receipt.storageAreaId && areaName(receipt.storageAreaId) ? ` · Kept in ${areaName(receipt.storageAreaId)}` : ''}
                                         </span>
                                         <span className={styles.saleItems}>
                                             {receipt.lines.map(line => `${line.quantity} × ${line.title}`).join(', ')}

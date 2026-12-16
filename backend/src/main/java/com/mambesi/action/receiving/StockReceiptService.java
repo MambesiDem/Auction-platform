@@ -6,6 +6,7 @@ import com.mambesi.action.listing.StockMovement;
 import com.mambesi.action.listing.StockMovementRepository;
 import com.mambesi.action.listing.StockService;
 import com.mambesi.action.seller.SellerAccess;
+import com.mambesi.action.storage.StorageService;
 import com.mambesi.action.user.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -31,24 +32,34 @@ public class StockReceiptService {
 
     public record ReceiptInput(String requestKey, UUID branchId, StockReceipt.Source source,
                                String supplierName, String reference, String note,
-                               List<LineInput> lines) {}
+                               List<LineInput> lines, UUID storageAreaId) {
+        /** A receipt into the sellable stock, as before. */
+        public ReceiptInput(String requestKey, UUID branchId, StockReceipt.Source source,
+                            String supplierName, String reference, String note,
+                            List<LineInput> lines) {
+            this(requestKey, branchId, source, supplierName, reference, note, lines, null);
+        }
+    }
 
     private final StockReceiptRepository receipts;
     private final ProductListingRepository listings;
     private final StockMovementRepository movements;
     private final StockService stock;
     private final SellerAccess access;
+    private final StorageService storage;
 
     public StockReceiptService(StockReceiptRepository receipts,
                                ProductListingRepository listings,
                                StockMovementRepository movements,
                                StockService stock,
-                               SellerAccess access) {
+                               SellerAccess access,
+                               StorageService storage) {
         this.receipts = receipts;
         this.listings = listings;
         this.movements = movements;
         this.stock = stock;
         this.access = access;
+        this.storage = storage;
     }
 
     @Transactional
@@ -106,10 +117,17 @@ public class StockReceiptService {
         requireRole(user, sellerId, profileId,
                 "You do not have permission to receive stock for this seller.");
 
+        // Stock can be put straight into a storage area instead of the sellable stock.
+        UUID areaId = input.storageAreaId();
+        if (areaId != null) {
+            storage.validateReceiveTarget(profileId, input.branchId(), areaId);
+        }
+
         StockReceipt receipt = new StockReceipt();
         receipt.setSellerId(sellerId);
         receipt.setSellerProfileId(profileId);
         receipt.setBranchId(input.branchId());
+        receipt.setStorageAreaId(areaId);
         receipt.setSource(input.source());
         receipt.setSupplierName(clean(input.supplierName(), 150));
         receipt.setReference(clean(input.reference(), 100));
@@ -140,9 +158,14 @@ public class StockReceiptService {
         StockReceipt saved = receipts.save(receipt);
 
         for (StockReceiptLine line : saved.getLines()) {
-            stock.recordReceipt(locked.get(line.getProductListingId()), input.branchId(),
-                    line.getQuantity(), user.getEmail(), saved.getId(),
-                    "Stock received " + saved.getReceiptNumber());
+            ProductListing listing = locked.get(line.getProductListingId());
+            String note = "Stock received " + saved.getReceiptNumber();
+            if (areaId != null) {
+                storage.receiveIntoArea(listing, areaId, line.getQuantity(), user.getEmail(), saved.getId(), note);
+            } else {
+                stock.recordReceipt(listing, input.branchId(),
+                        line.getQuantity(), user.getEmail(), saved.getId(), note);
+            }
         }
         return saved;
     }
@@ -179,10 +202,15 @@ public class StockReceiptService {
         for (StockMovement movement : added) {
             ProductListing listing = locked.get(movement.getProductListing().getId());
             if (listing == null) continue;
+            String note = "Receipt " + receipt.getReceiptNumber() + " reversed: " + reason;
             try {
-                stock.reverseReceipt(listing, movement.getBranchId(), movement.getDelta(),
-                        user.getEmail(), receipt.getId(),
-                        "Receipt " + receipt.getReceiptNumber() + " reversed: " + reason);
+                if (movement.getStorageAreaId() != null) {
+                    storage.reverseReceived(listing, movement.getStorageAreaId(), movement.getDelta(),
+                            user.getEmail(), receipt.getId(), note);
+                } else {
+                    stock.reverseReceipt(listing, movement.getBranchId(), movement.getDelta(),
+                            user.getEmail(), receipt.getId(), note);
+                }
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException(
                         "This receipt cannot be reversed because some of its stock has already "

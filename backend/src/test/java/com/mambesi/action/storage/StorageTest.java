@@ -277,4 +277,28 @@ class StorageTest {
         assertThrows(IllegalArgumentException.class,
                 () -> storage.moveToStorage(owner, p.getId(), foreign, 1, null));
     }
+
+    @Test
+    void productWithNoStockCanBeSavedThenFilledFromStorage() {
+        ProductListing p = new ProductListing();
+        p.setSeller(owner);
+        p.setSellerProfile(profile);
+        p.setTitle("Empty shelf item");
+        p.setDescription("Saved before any stock arrived");
+        p.setCategory("Drinks");
+        p.setCondition(ProductListing.Condition.NEW);
+        p.setUnitPrice(new BigDecimal("9.00"));
+        p.setStockQuantity(0);
+        ProductListing saved = listings.save(p);
+        stock.recordInitial(saved, owner.getEmail());
+        assertEquals(0, sellable(saved));
+
+        UUID back = area("Back room");
+        receiveIntoArea(saved, back, 12);
+        assertEquals(0, sellable(saved));
+
+        storage.moveToSellable(owner, saved.getId(), back, 5, "Put on sale when published");
+        assertEquals(5, sellable(saved));
+        assertEquals(7, view(saved).stored());
+    }
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import SellerShell from '../../components/SellerShell';
+import BarcodeCamera, { cameraScanSupported } from '../../components/BarcodeCamera';
 import styles from './SellerStorage.module.css';
 
 const errorText = (err, fallback) => err.response?.data?.message || fallback;
@@ -50,6 +51,10 @@ export default function SellerStorage() {
     const [products, setProducts] = useState([]);
     const [notice, setNotice] = useState(null);
     const [busy, setBusy] = useState(false);
+    const [scanText, setScanText] = useState('');
+    const [scanned, setScanned] = useState(null);
+    const [scanNote, setScanNote] = useState(null);
+    const [camera, setCamera] = useState(false);
 
     const [newBranch, setNewBranch] = useState('');
     const [newName, setNewName] = useState('');
@@ -170,6 +175,34 @@ export default function SellerStorage() {
     const hasAreas = data.areas.length > 0;
     const awayValid = awayProduct && awayArea && Number.isInteger(Number(awayQuantity)) && Number(awayQuantity) >= 1;
 
+    // Count by scanning: the scanned product is shown on its own, ready for "Set count".
+    const findByCode = async (rawCode) => {
+        const code = String(rawCode || '').trim();
+        if (!code) return;
+        setScanNote(null);
+        try {
+            const res = await axiosInstance.get('/api/barcodes/lookup', { params: { code } });
+            setScanned(res.data.id);
+            const inStorage = data && data.products.some(item => item.id === res.data.id);
+            setScanNote({
+                bad: !inStorage,
+                text: inStorage
+                    ? `Showing ${res.data.title}. Count it and press Set count.`
+                    : `${res.data.title} has nothing in storage.`,
+            });
+        } catch (err) {
+            setScanNote({ bad: true, text: errorText(err, `No product has the barcode ${code}.`) });
+        }
+    };
+
+    const onScanKey = (event) => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        const code = scanText;
+        setScanText('');
+        findByCode(code);
+    };
+
     return (
         <SellerShell layoutClass={styles.layout} mainClass={styles.main}>
             <div className={styles.content}>
@@ -267,11 +300,35 @@ export default function SellerStorage() {
 
                 <div className={styles.panel}>
                     <h2 className={styles.panelTitle}>What is in storage</h2>
+                    <div className={styles.form}>
+                        <input className={styles.input} value={scanText} aria-label="Scan a barcode"
+                               placeholder="Scan a barcode to find a product"
+                               onChange={e => setScanText(e.target.value)} onKeyDown={onScanKey} />
+                        {cameraScanSupported() && (
+                            <button type="button" className={styles.smallBtn}
+                                    onClick={() => setCamera(open => !open)}>
+                                {camera ? 'Close camera' : 'Scan with camera'}
+                            </button>
+                        )}
+                        {scanned && (
+                            <button type="button" className={styles.smallBtn}
+                                    onClick={() => { setScanned(null); setScanNote(null); }}>
+                                Show all
+                            </button>
+                        )}
+                    </div>
+                    {camera && (
+                        <BarcodeCamera onScan={findByCode} onClose={() => setCamera(false)} />
+                    )}
+                    {scanNote && (
+                        <p className={styles.muted} role="status"
+                           style={scanNote.bad ? { color: '#b42318' } : undefined}>{scanNote.text}</p>
+                    )}
                     {data.products.length === 0 ? (
                         <p className={styles.muted}>
                             Nothing is kept in storage. Choose where stock is kept when you receive it, or put sellable stock away below.
                         </p>
-                    ) : data.products.map(product => (
+                    ) : data.products.filter(product => !scanned || product.id === scanned).map(product => (
                         <div key={product.id} className={styles.product}>
                             <div className={styles.productHead}>
                                 <span className={styles.productTitle}>{product.title}</span>

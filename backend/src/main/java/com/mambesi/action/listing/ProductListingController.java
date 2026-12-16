@@ -7,6 +7,7 @@ import com.mambesi.action.order.OrderService;
 import com.mambesi.action.seller.SellerAccess;
 import com.mambesi.action.seller.SellerProfile;
 import com.mambesi.action.seller.SellerProfileService;
+import com.mambesi.action.storage.StorageService;
 import com.mambesi.action.user.User;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -33,6 +34,7 @@ public class ProductListingController {
     private final OrderService orders;
     private final SellerProfileService sellerProfiles;
     private final SellerAccess sellerAccess;
+    private final StorageService storage;
 
     @Value("${stock.low-threshold:5}")
     private int lowThreshold;
@@ -43,7 +45,8 @@ public class ProductListingController {
                                     StoreLocationRepository locations,
                                     OrderService orders,
                                     SellerProfileService sellerProfiles,
-                                    SellerAccess sellerAccess) {
+                                    SellerAccess sellerAccess,
+                                    StorageService storage) {
         this.listings = listings;
         this.movements = movements;
         this.stock = stock;
@@ -51,6 +54,7 @@ public class ProductListingController {
         this.orders = orders;
         this.sellerProfiles = sellerProfiles;
         this.sellerAccess = sellerAccess;
+        this.storage = storage;
     }
 
     public record CreateRequest(
@@ -59,9 +63,12 @@ public class ProductListingController {
             @NotBlank @Size(max = 100) String category,
             @NotNull ProductListing.Condition condition,
             @NotNull @DecimalMin(value = "0.01") @Digits(integer = 17, fraction = 2) BigDecimal unitPrice,
-            @NotNull @Min(1) Integer stockQuantity,
+            @NotNull @Min(0) @Max(1000000) Integer stockQuantity,
             @Size(max = 2000) String imageUrl
     ) {}
+
+    /** Optional body of publish: bring units out of a storage area first. */
+    public record PublishRequest(UUID storageAreaId, @Min(1) @Max(1000000) Integer quantity) {}
 
     /** imageUrl: null keeps the current image, blank removes it. */
     public record EditRequest(
@@ -332,11 +339,25 @@ public class ProductListingController {
 
     @PostMapping("/{id}/publish")
     @Transactional
-    public View publish(@PathVariable UUID id, Authentication authentication) {
+    public View publish(@PathVariable UUID id,
+                        @Valid @RequestBody(required = false) PublishRequest request,
+                        Authentication authentication) {
         User user = (User) authentication.getPrincipal();
         ProductListing listing = lockOwned(id, user);
         if (listing.getStatus() == ProductListing.Status.PUBLISHED) {
             return withBranches(listing);
+        }
+        // "Use existing stock": units kept in a storage area become sellable, then it goes live.
+        if (request != null && request.storageAreaId() != null) {
+            if (request.quantity() == null) {
+                throw new IllegalArgumentException("Enter how many units to put on sale.");
+            }
+            storage.moveToSellable(user, id, request.storageAreaId(), request.quantity(),
+                    "Put on sale when published");
+        }
+        if (listing.getStockQuantity() < 1) {
+            throw new IllegalArgumentException(
+                    "This product has no stock to sell yet. Receive stock first, or use stock from a storage area.");
         }
         listing.setStatus(ProductListing.Status.PUBLISHED);
         return withBranches(listings.save(listing));

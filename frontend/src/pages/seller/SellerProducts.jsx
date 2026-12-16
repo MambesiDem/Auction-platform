@@ -120,8 +120,8 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
             setError('Enter a positive unit price with at most two decimal places.');
             return;
         }
-        if (withStock && (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000000)) {
-            setError('Quantity must be a whole number greater than zero.');
+        if (withStock && (!Number.isInteger(quantity) || quantity < 0 || quantity > 1000000)) {
+            setError('Starting stock must be a whole number, zero or more.');
             return;
         }
 
@@ -217,9 +217,10 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
                             <label className={styles.label} htmlFor={`${idPrefix}-qty`}>Starting stock</label>
                             <input id={`${idPrefix}-qty`} className={styles.input} type="number"
                                    name="stockQuantity" value={form.stockQuantity} onChange={handleChange}
-                                   min="1" max="1000000" step="1" required />
+                                   min="0" max="1000000" step="1" required />
                             <span className={styles.hint}>
-                                Use one product for identical units. Change stock later with Adjust stock.
+                                Use one product for identical units. Enter 0 if the stock is not here yet:
+                                you can receive it into storage and put it on sale when you publish.
                             </span>
                         </div>
                     )}
@@ -266,6 +267,139 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
                 </div>
             </fieldset>
         </form>
+    );
+}
+
+/* ---------- Publish dialog ---------- */
+
+// Publishing needs units on sale. They can already be on sale, or be brought out of storage now.
+function PublishDialog({ listing, onClose, onDone }) {
+    const [areas, setAreas] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [useStorage, setUseStorage] = useState(false);
+    const [areaId, setAreaId] = useState('');
+    const [quantity, setQuantity] = useState('1');
+    const [working, setWorking] = useState(false);
+    const [error, setError] = useState('');
+
+    useEffect(() => {
+        let cancelled = false;
+        axiosInstance.get('/api/storage/overview')
+            .then(res => {
+                if (cancelled) return;
+                const product = (res.data.products || []).find(item => item.id === listing.id);
+                const lines = ((product && product.areas) || []).filter(line => line.quantity > 0);
+                setAreas(lines);
+                if (lines.length > 0) {
+                    setAreaId(lines[0].areaId);
+                    setQuantity(String(lines[0].quantity));
+                    // Nothing on sale yet: the only way to publish is to use stored stock.
+                    if (listing.stockQuantity < 1) setUseStorage(true);
+                }
+            })
+            .catch(() => { /* publishing from what is on sale still works */ })
+            .finally(() => { if (!cancelled) setLoading(false); });
+        return () => { cancelled = true; };
+    }, [listing.id, listing.stockQuantity]);
+
+    const chosen = areas.find(line => line.areaId === areaId);
+    const onSale = listing.stockQuantity + (useStorage ? Number(quantity) || 0 : 0);
+    const canPublish = useStorage ? Boolean(chosen) : listing.stockQuantity > 0;
+
+    const submit = async () => {
+        if (working) return;
+        setError('');
+        const count = Number(quantity);
+        if (useStorage && (!Number.isInteger(count) || count < 1 || count > chosen.quantity)) {
+            setError(`Enter a whole number from 1 to ${chosen.quantity}.`);
+            return;
+        }
+        setWorking(true);
+        try {
+            await axiosInstance.post(
+                `/api/product-listings/${listing.id}/publish`,
+                useStorage ? { storageAreaId: areaId, quantity: count } : {});
+            onDone();
+        } catch (err) {
+            setError(errorText(err, 'Could not publish. Refresh and try again.'));
+        } finally {
+            setWorking(false);
+        }
+    };
+
+    return (
+        <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Publish product">
+            <div className={styles.dialog}>
+                <h2 className={styles.formTitle}>Publish "{listing.title}"</h2>
+                {error && <div className={styles.alertError} role="alert">{error}</div>}
+
+                {loading ? (
+                    <p className={styles.loading}>Checking your stock...</p>
+                ) : (
+                    <>
+                        <p className={styles.pageSubtitle}>
+                            {listing.stockQuantity} on sale now at {money(listing.unitPrice)} each.
+                        </p>
+
+                        {areas.length > 0 && (
+                            <>
+                                <label className={styles.label}>
+                                    <input type="checkbox" checked={useStorage}
+                                           onChange={e => setUseStorage(e.target.checked)} />
+                                    {' '}Use existing stock from storage
+                                </label>
+
+                                {useStorage && (
+                                    <div className={styles.formGrid}>
+                                        <div className={styles.field}>
+                                            <label className={styles.label} htmlFor="pub-area">Take it from</label>
+                                            <select id="pub-area" className={styles.input} value={areaId}
+                                                    onChange={e => {
+                                                        setAreaId(e.target.value);
+                                                        const line = areas.find(a => a.areaId === e.target.value);
+                                                        if (line) setQuantity(String(line.quantity));
+                                                    }}>
+                                                {areas.map(line => (
+                                                    <option key={line.areaId} value={line.areaId}>
+                                                        {line.areaName} ({line.quantity})
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div className={styles.field}>
+                                            <label className={styles.label} htmlFor="pub-qty">How many to put on sale</label>
+                                            <input id="pub-qty" className={styles.input} type="number"
+                                                   min="1" max={chosen ? chosen.quantity : 1} step="1"
+                                                   value={quantity} onChange={e => setQuantity(e.target.value)} />
+                                        </div>
+                                    </div>
+                                )}
+                            </>
+                        )}
+
+                        {!canPublish ? (
+                            <p className={styles.pageSubtitle}>
+                                This product has no stock to sell. Receive stock first, then publish.
+                            </p>
+                        ) : (
+                            <p className={styles.pageSubtitle}>
+                                Buyers will be able to buy up to {onSale}.
+                            </p>
+                        )}
+                    </>
+                )}
+
+                <div className={styles.formActions}>
+                    <button type="button" className={styles.cancelBtn} onClick={onClose} disabled={working}>
+                        Cancel
+                    </button>
+                    <button type="button" className={styles.submitBtn} onClick={submit}
+                            disabled={working || loading || !canPublish}>
+                        {working ? 'Publishing...' : 'Publish'}
+                    </button>
+                </div>
+            </div>
+        </div>
     );
 }
 
@@ -501,6 +635,7 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
         }
     }, [createSignal]);
     const [adjusting, setAdjusting] = useState(null);
+    const [publishing, setPublishing] = useState(null);
 
     const [historyFor, setHistoryFor] = useState(null);
     const [movements, setMovements] = useState([]);
@@ -620,6 +755,13 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
 
     const changePublished = async (listing, publish) => {
         if (busyId) return;
+
+        if (publish) {
+            setError('');
+            setSuccess('');
+            setPublishing(listing);
+            return;
+        }
 
         const message = publish
             ? `Publish "${listing.title}"?\n\nBuyers will be able to see it and buy up to ${listing.stockQuantity} at ${money(listing.unitPrice)} each.`
@@ -921,6 +1063,18 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
                         />
                     </div>
                 </div>
+            )}
+
+            {publishing && (
+                <PublishDialog
+                    listing={publishing}
+                    onClose={() => setPublishing(null)}
+                    onDone={() => {
+                        setPublishing(null);
+                        setSuccess('Published. Buyers can now see this product.');
+                        reload();
+                    }}
+                />
             )}
 
             {adjusting && (

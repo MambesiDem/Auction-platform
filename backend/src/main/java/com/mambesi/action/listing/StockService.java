@@ -56,6 +56,8 @@ public class StockService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordInitial(ProductListing listing, String actor) {
         int quantity = listing.getStockQuantity();
+        // A product can be saved with no stock yet. A zero entry is not a movement.
+        if (quantity == 0) return;
         Optional<StoreLocation> main = mainBranch(profileId(listing));
 
         if (main.isPresent()) {

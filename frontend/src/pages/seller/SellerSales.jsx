@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import BarcodeCamera, { cameraScanSupported } from '../../components/BarcodeCamera';
 import { useSearchParams } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import SellerShell from '../../components/SellerShell';
@@ -67,6 +68,9 @@ export default function SellerSales() {
     const [saving, setSaving] = useState(false);
     const [formError, setFormError] = useState('');
     const [receipt, setReceipt] = useState(null);
+    const [scanNote, setScanNote] = useState(null);
+    const [camera, setCamera] = useState(false);
+    const searchRef = useRef(null);
 
     // One code per sale attempt. A retry of the same attempt cannot record it twice.
     const requestKey = useRef(newKey());
@@ -164,6 +168,8 @@ export default function SellerSales() {
         setPayment('CASH');
         setFormError('');
         setReceipt(null);
+        setScanNote(null);
+        setCamera(false);
         requestKey.current = newKey();
     };
 
@@ -192,6 +198,48 @@ export default function SellerSales() {
             return [...current, { product, quantity: 1, price: String(product.unitPrice) }];
         });
         setSearch('');
+    };
+
+
+    // A scanned code: the product it belongs to goes into the sale. Scanning it again adds one more.
+    const handleScan = async (rawCode) => {
+        const code = String(rawCode || '').trim();
+        if (!code) return;
+        setScanNote(null);
+        try {
+            const res = await axiosInstance.get('/api/barcodes/lookup', { params: { code } });
+            const product = products.find(item => item.id === res.data.id);
+            if (!product) {
+                setScanNote({ bad: true, text: `${res.data.title} was found, but it is not in the list on this screen. Refresh and try again.` });
+                return;
+            }
+            const available = availableOf(product);
+            const inCart = cart.find(line => line.product.id === product.id);
+            if (available < 1 || (inCart && inCart.quantity >= available)) {
+                setScanNote({ bad: true, text: `${product.title}: no more in stock${branches.length > 1 ? ' at this branch' : ''}.` });
+                return;
+            }
+            addToCart(product);
+            setScanNote({ bad: false, text: `Added ${product.title}` });
+        } catch (err) {
+            setScanNote({ bad: true, text: errorText(err, `No product has the barcode ${code}.`) });
+        }
+    };
+
+    // A scanner types the code and presses Enter. Typing a name and pressing Enter is not a scan.
+    const onSearchKey = (event) => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        const text = search.trim();
+        if (!text) return;
+        const looksLikeCode = /^[A-Za-z0-9._/-]{4,48}$/.test(text);
+        if (looksLikeCode && (/^\d{6,}$/.test(text) || matches.length === 0)) {
+            setSearch('');
+            handleScan(text);
+        } else if (matches.length === 1) {
+            addToCart(matches[0]);
+        }
+        if (searchRef.current) searchRef.current.focus();
     };
 
     const changeLine = (id, changes) => setCart(current =>
@@ -346,11 +394,32 @@ export default function SellerSales() {
                                 )}
 
                                 <label className={styles.field}>
-                                    <span className={styles.label}>Find a product</span>
+                                    <span className={styles.label}>Scan a barcode or find a product</span>
                                     <input className={styles.input} type="search" value={search}
-                                           placeholder="Start typing a product name"
+                                           ref={searchRef} autoFocus
+                                           placeholder="Scan a barcode, or type a product name"
+                                           onKeyDown={onSearchKey}
                                            onChange={e => setSearch(e.target.value)} />
                                 </label>
+
+                                {cameraScanSupported() ? (
+                                    <button type="button" className={styles.secondaryBtn}
+                                            onClick={() => setCamera(open => !open)}>
+                                        {camera ? 'Close camera' : 'Scan with camera'}
+                                    </button>
+                                ) : (
+                                    <p className={styles.muted}>
+                                        This browser cannot scan with the camera. Use a barcode scanner, or type the code.
+                                    </p>
+                                )}
+                                {camera && (
+                                    <BarcodeCamera onScan={handleScan} onClose={() => setCamera(false)} />
+                                )}
+                                {scanNote && (
+                                    <p role="status" className={scanNote.bad ? styles.alertError : styles.alertSuccess}>
+                                        {scanNote.text}
+                                    </p>
+                                )}
 
                                 {(search.trim() || cart.length === 0) && (
                                     <div className={styles.results}>

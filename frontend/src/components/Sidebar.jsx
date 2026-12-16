@@ -23,7 +23,8 @@ export const buyerLinks = [
 export const sellerLinks = [
     { to: '/seller/dashboard', icon: 'home', label: 'Overview' },
     { to: '/seller/orders', icon: 'package', label: 'Orders' },
-    { to: '/seller/sales', icon: 'coin', label: 'Sales', roles: ['OWNER', 'ADMINISTRATOR', 'STORE_MANAGER', 'SALES'] },
+    // Counter sales are for businesses. Individual sellers sell online.
+    { to: '/seller/sales', icon: 'coin', label: 'Sales', businessOnly: true, roles: ['OWNER', 'ADMINISTRATOR', 'STORE_MANAGER', 'SALES'] },
     // Individuals see "My Items". Businesses see "Products & Listings".
     { to: '/seller/items', icon: 'bag', label: 'My Items', businessLabel: 'Products & Listings' },
     // Businesses see the whole stock picture. Individuals reach it from My Items.

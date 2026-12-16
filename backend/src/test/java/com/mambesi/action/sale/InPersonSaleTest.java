@@ -39,8 +39,30 @@ class InPersonSaleTest {
     void setup() {
         seller = user(Role.SELLER);
         stranger = user(Role.SELLER);
-        profile = profiles.ensureProfile(seller, SellerProfile.Type.INDIVIDUAL);
-        profiles.ensureProfile(stranger, SellerProfile.Type.INDIVIDUAL);
+        // Counter sales are for businesses.
+        profile = profiles.ensureProfile(seller, SellerProfile.Type.INFORMAL_BUSINESS);
+        profiles.ensureProfile(stranger, SellerProfile.Type.INFORMAL_BUSINESS);
+    }
+
+    @Test
+    void individualSellersCannotRecordCounterSales() {
+        User solo = user(Role.SELLER);
+        SellerProfile soloProfile = profiles.ensureProfile(solo, SellerProfile.Type.INDIVIDUAL);
+
+        ProductListing p = new ProductListing();
+        p.setSeller(solo);
+        p.setSellerProfile(soloProfile);
+        p.setTitle("Solo product");
+        p.setDescription("A product used in a test");
+        p.setCategory("Other");
+        p.setCondition(ProductListing.Condition.NEW);
+        p.setUnitPrice(new BigDecimal("10.00"));
+        p.setStockQuantity(5);
+        ProductListing saved = listings.save(p);
+        stock.recordInitial(saved, solo.getEmail());
+
+        assertThrows(SecurityException.class,
+                () -> sales.record(solo, sale("solo-key", saved, 1, new BigDecimal("10.00"))));
     }
 
     User user(Role role) {

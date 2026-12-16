@@ -8,6 +8,7 @@ import com.mambesi.action.location.StoreLocation;
 import com.mambesi.action.location.StoreLocationRepository;
 import com.mambesi.action.order.OrderStatus;
 import com.mambesi.action.seller.SellerAccess;
+import com.mambesi.action.storage.StorageArea;
 import com.mambesi.action.user.User;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -43,7 +44,8 @@ public class InventoryService {
             List<BranchRow> branches,
             List<AuctionRow> auctions,
             long damagedUnits30d, List<LossRow> losses,
-            List<ProductRow> draftsWithStock) {}
+            List<ProductRow> draftsWithStock,
+            long unitsInStorage) {}      // kept in storage areas, not for sale until moved
 
     @PersistenceContext
     private EntityManager em;
@@ -73,7 +75,7 @@ public class InventoryService {
         Set<UUID> ids = access.profileIds(user);
         if (ids.isEmpty()) {
             return new Overview(0, 0, 0, 0, 0, 0, 0, BigDecimal.ZERO, lowThreshold, 0, 0,
-                    List.of(), List.of(), List.of(), 0, List.of(), List.of());
+                    List.of(), List.of(), List.of(), 0, List.of(), List.of(), 0);
         }
 
         long published = count("select count(p) from ProductListing p where p.sellerProfile.id in :ids "
@@ -145,8 +147,13 @@ public class InventoryService {
                 .map(m -> new LossRow(m.getProductListing().getTitle(), Math.abs(m.getDelta()),
                         m.getNote(), m.getCreatedAt())).toList();
 
+        long inStorage = count("select coalesce(sum(s.quantity),0) from ProductStorageStock s, StorageArea a "
+                + "where s.storageAreaId = a.id and a.status = :st and a.sellerProfileId in :ids",
+                ids, "st", StorageArea.Status.ACTIVE);
+
         return new Overview(published + drafts, published, drafts, units, reserved, inAuctions, handover,
-                retail, lowThreshold, low, out, attention, branches, auctions, damaged, losses, draftsWithStock);
+                retail, lowThreshold, low, out, attention, branches, auctions, damaged, losses, draftsWithStock,
+                inStorage);
     }
 
     private static ProductRow row(ProductListing p) {

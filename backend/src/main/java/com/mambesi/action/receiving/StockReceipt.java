@@ -30,6 +30,10 @@ public class StockReceipt {
     @Column(name = "branch_id", updatable = false)
     private UUID branchId;
 
+    // Set when the stock went into a storage area instead of the sellable stock.
+    @Column(name = "storage_area_id", updatable = false)
+    private UUID storageAreaId;
+
     @Column(name = "receipt_seq", nullable = false, updatable = false)
     private int receiptSeq;
 
@@ -103,6 +107,8 @@ public class StockReceipt {
     public void setSellerProfileId(UUID v) { this.sellerProfileId = v; }
     public UUID getBranchId() { return branchId; }
     public void setBranchId(UUID v) { this.branchId = v; }
+    public UUID getStorageAreaId() { return storageAreaId; }
+    public void setStorageAreaId(UUID v) { this.storageAreaId = v; }
     public int getReceiptSeq() { return receiptSeq; }
     public void setReceiptSeq(int v) { this.receiptSeq = v; }
     public String getReceiptNumber() { return receiptNumber; }

@@ -225,6 +225,34 @@ public class StockService {
                 null, null, auctionId);
     }
 
+    /**
+     * Units leave a storage area and join the sellable stock. The total does not change.
+     * The caller already holds the listing row locked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void addFromStorage(ProductListing listing, UUID branchId, int quantity,
+                               String actor, String note) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Enter a quantity of at least one.");
+        }
+        checkBucket(listing, branchId);
+        apply(listing, branchId, quantity, StockMovement.Reason.MOVED_TO_SELLABLE, note, actor, null, null);
+    }
+
+    /**
+     * Sellable units are put away into a storage area. They stop being available to buyers.
+     * The caller already holds the listing row locked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void removeToStorage(ProductListing listing, UUID branchId, int quantity,
+                                String actor, String note) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Enter a quantity of at least one.");
+        }
+        checkBucket(listing, branchId);
+        apply(listing, branchId, -quantity, StockMovement.Reason.MOVED_TO_STORAGE, note, actor, null, null);
+    }
+
     /** A receipt was entered by mistake. Its units come back out, if they are still in stock. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void reverseReceipt(ProductListing listing, UUID branchId, int quantity,

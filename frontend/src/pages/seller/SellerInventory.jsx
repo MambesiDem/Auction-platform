@@ -21,6 +21,8 @@ const REASON_LABELS = {
     TRANSFER_OUT: 'Moved out',
     AUCTION_COMMIT: 'Set aside for an auction',
     AUCTION_RELEASED: 'Returned from an auction',
+    MOVED_TO_SELLABLE: 'Moved to sellable stock',
+    MOVED_TO_STORAGE: 'Put away in storage',
 };
 
 const FILTERS = [
@@ -29,7 +31,7 @@ const FILTERS = [
     ['receiving', 'Receiving', ['RESTOCK', 'INITIAL']],
     ['adjust', 'Adjustments', ['DAMAGED', 'CORRECTION', 'STOCKTAKE']],
     ['auctions', 'Auctions', ['AUCTION_COMMIT', 'AUCTION_RELEASED']],
-    ['moves', 'Moves', ['TRANSFER_IN', 'TRANSFER_OUT']],
+    ['moves', 'Moves', ['TRANSFER_IN', 'TRANSFER_OUT', 'MOVED_TO_SELLABLE', 'MOVED_TO_STORAGE']],
 ];
 
 const when = (value) => (value ? new Date(value).toLocaleString([], {
@@ -101,6 +103,7 @@ export default function SellerInventory() {
                         <p className={styles.subtitle}>How much stock you have, where it is, and what needs attention.</p>
                     </div>
                     <div className={styles.actions}>
+                        <Link to="/seller/storage" className={styles.btn}>Storage</Link>
                         <Link to="/seller/items" className={styles.btn}>Manage products</Link>
                         <Link to="/seller/receive-stock" className={`${styles.btn} ${styles.btnPrimary}`}>Receive stock</Link>
                     </div>
@@ -118,6 +121,11 @@ export default function SellerInventory() {
                         <span className={styles.kpiLabel}>Units available</span>
                         <span className={styles.kpiValue}>{data.unitsAvailable}</span>
                         <span className={styles.kpiNote}>Worth {money(data.retailValue)} at your prices</span>
+                    </div>
+                    <div className={styles.kpi}>
+                        <span className={styles.kpiLabel}>In storage</span>
+                        <span className={styles.kpiValue}>{data.unitsInStorage || 0}</span>
+                        <span className={styles.kpiNote}>Not for sale until moved to sellable stock</span>
                     </div>
                     <div className={`${styles.kpi} ${needAttention > 0 ? styles.kpiWarn : ''}`}>
                         <span className={styles.kpiLabel}>Needs attention</span>

@@ -14,7 +14,8 @@ public class StockMovement {
     public enum Reason {
         INITIAL, RESTOCK, SOLD_IN_STORE, DAMAGED, CORRECTION, STOCKTAKE,
         ONLINE_SALE, RESERVATION_RELEASED, TRANSFER_IN, TRANSFER_OUT,
-        AUCTION_COMMIT, AUCTION_RELEASED
+        AUCTION_COMMIT, AUCTION_RELEASED,
+        MOVED_TO_SELLABLE, MOVED_TO_STORAGE
     }
 
     @Id
@@ -61,6 +62,10 @@ public class StockMovement {
     @Column(name = "sale_id", updatable = false)
     private UUID saleId;
 
+    // Set when this change happened inside a storage area. Then branchId is that area's branch.
+    @Column(name = "storage_area_id", updatable = false)
+    private UUID storageAreaId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -98,6 +103,12 @@ public class StockMovement {
         this.auctionId = auctionId;
     }
 
+    /** Marks a new line as a change inside a storage area. Call before saving. */
+    public StockMovement inArea(UUID areaId) {
+        this.storageAreaId = areaId;
+        return this;
+    }
+
     @PrePersist
     protected void onCreate() {
         createdAt = AppTime.now();
@@ -115,5 +126,6 @@ public class StockMovement {
     public UUID getSaleId() { return saleId; }
     public UUID getReceiptId() { return receiptId; }
     public UUID getAuctionId() { return auctionId; }
+    public UUID getStorageAreaId() { return storageAreaId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

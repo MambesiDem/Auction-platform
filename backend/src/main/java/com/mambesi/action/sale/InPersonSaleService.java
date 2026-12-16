@@ -6,6 +6,7 @@ import com.mambesi.action.listing.StockMovement;
 import com.mambesi.action.listing.StockMovementRepository;
 import com.mambesi.action.listing.StockService;
 import com.mambesi.action.seller.SellerAccess;
+import com.mambesi.action.seller.SellerProfile;
 import com.mambesi.action.user.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -107,6 +108,13 @@ public class InPersonSaleService {
         }
         requireRole(user, sellerId, profileId, SELL_ROLES,
                 "You do not have permission to record sales for this seller.");
+
+        // Counter sales are a business feature. Individual sellers sell online.
+        if (first.getSellerProfile() != null
+                && first.getSellerProfile().getSellerType() == SellerProfile.Type.INDIVIDUAL) {
+            throw new SecurityException(
+                    "Counter sales are for business sellers. Individual sellers sell online.");
+        }
 
         InPersonSale sale = new InPersonSale();
         sale.setSellerId(sellerId);

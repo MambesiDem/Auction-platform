@@ -18,6 +18,8 @@ export default function SellerHome() {
     const [payments, setPayments] = useState([]);
     const [productSummary, setProductSummary] = useState(null);
     const [loading, setLoading] = useState(true);
+    // Counter sales are for businesses. The menu already knows, so use that until the store loads.
+    const [business, setBusiness] = useState(() => sessionStorage.getItem('hasBranches') === 'true');
     // Set-up facts for the first-time checklist. null = not known yet.
     const [setup, setSetup] = useState(null);
     const [hideChecklist, setHideChecklist] = useState(() => {
@@ -30,6 +32,7 @@ export default function SellerHome() {
             .then(async res => {
                 const profile = res.data[0];
                 if (!profile) return;
+                if (!stopped) setBusiness(res.data.some(p => p.sellerType !== 'INDIVIDUAL'));
                 let hasPickup = false;
                 try {
                     const places = await axiosInstance.get(`/api/seller-profiles/${profile.id}/locations`);
@@ -283,12 +286,14 @@ export default function SellerHome() {
                         >
                             <span>+</span> New auction
                         </button>
-                        <button
-                            className={`${styles.createCta} ${styles.createCtaSecondary}`}
-                            onClick={() => navigate('/seller/sales?new=1')}
-                        >
-                            <span>+</span> New sale
-                        </button>
+                        {business && (
+                            <button
+                                className={`${styles.createCta} ${styles.createCtaSecondary}`}
+                                onClick={() => navigate('/seller/sales?new=1')}
+                            >
+                                <span>+</span> New sale
+                            </button>
+                        )}
                     </div>
 
                     {/* Quick actions */}
@@ -296,7 +301,7 @@ export default function SellerHome() {
                         {[
                             { icon: 'bag', label: 'Products & Listings', to: '/seller/items' },
                             { icon: 'package', label: 'Manage Orders', to: '/seller/orders' },
-                            { icon: 'coin', label: 'Sales', to: '/seller/sales' },
+                            ...(business ? [{ icon: 'coin', label: 'Sales', to: '/seller/sales' }] : []),
                             { icon: 'truck', label: 'Receive stock', to: '/seller/receive-stock' },
                             { icon: 'chart', label: 'View Analytics', to: '/seller/analytics' },
                             { icon: 'user', label: 'Store profile', to: '/seller/profile' },

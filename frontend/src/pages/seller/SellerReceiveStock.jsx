@@ -380,7 +380,7 @@ export default function SellerReceiveStock() {
                                     </button>
                                 ) : (
                                     <p className={styles.muted}>
-                                        This browser cannot scan with the camera. Use a barcode scanner, or type the code.
+                                        No camera is available here (the page must be opened over https). Use a barcode scanner, or type the code.
                                     </p>
                                 )}
                                 {camera && (

@@ -53,4 +53,6 @@ public interface ProductListingRepository
 
     @Query("select p.id from ProductListing p where p.sellerProfile.id = :profileId")
     List<UUID> findIdsBySellerProfileId(@Param("profileId") UUID profileId);
+
+    List<ProductListing> findByVariantGroupIdOrderByCreatedAtAsc(UUID variantGroupId);
 }

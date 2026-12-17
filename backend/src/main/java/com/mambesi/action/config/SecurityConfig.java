@@ -99,6 +99,10 @@ public class SecurityConfig {
                                 "/api/product-listings/*/stock-adjustments").hasAuthority("SELLER")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/product-listings/*/stocktake").hasAuthority("SELLER")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/product-listings/*/variants").hasAuthority("SELLER")
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/product-listings/*/variants").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/product-listings").permitAll()
                         .requestMatchers(HttpMethod.GET,

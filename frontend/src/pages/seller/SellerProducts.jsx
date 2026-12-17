@@ -404,6 +404,71 @@ function PublishDialog({ listing, onClose, onDone }) {
     );
 }
 
+/* ---------- Variants dialog ---------- */
+
+// Another size or colour of the same product. It becomes its own listing with its own stock and barcode.
+function VariantDialog({ listing, onClose, onDone }) {
+    const [label, setLabel] = useState('');
+    const [sourceLabel, setSourceLabel] = useState('');
+    const [working, setWorking] = useState(false);
+    const [error, setError] = useState('');
+    const needsOwnLabel = !listing.variantGroupId;
+
+    const submit = async (event) => {
+        event.preventDefault();
+        if (working) return;
+        setError('');
+        setWorking(true);
+        try {
+            await axiosInstance.post(`/api/product-listings/${listing.id}/variants`, {
+                label: label.trim(),
+                sourceLabel: needsOwnLabel ? sourceLabel.trim() : undefined,
+            });
+            onDone(label.trim());
+        } catch (err) {
+            setError(errorText(err, 'Could not add the variant.'));
+        } finally {
+            setWorking(false);
+        }
+    };
+
+    return (
+        <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Add a variant">
+            <div className={styles.dialog}>
+                <h2 className={styles.formTitle}>Add a variant</h2>
+                <p className={styles.pageSubtitle}>
+                    {listing.title}. A variant is another size or colour. It is saved as a draft with the same
+                    details and no stock. You can then receive stock for it and print its own barcode.
+                </p>
+                {error && <div className={styles.alertError} role="alert">{error}</div>}
+                <form onSubmit={submit}>
+                    <div className={styles.formGrid}>
+                        {needsOwnLabel && (
+                            <div className={`${styles.field} ${styles.full}`}>
+                                <label className={styles.label} htmlFor="var-own">What is this product called as a variant?</label>
+                                <input id="var-own" className={styles.input} value={sourceLabel} maxLength={80}
+                                       placeholder="e.g. Size S" onChange={e => setSourceLabel(e.target.value)} required />
+                            </div>
+                        )}
+                        <div className={`${styles.field} ${styles.full}`}>
+                            <label className={styles.label} htmlFor="var-new">Name of the new variant</label>
+                            <input id="var-new" className={styles.input} value={label} maxLength={80}
+                                   placeholder="e.g. Size M, or Red" autoFocus
+                                   onChange={e => setLabel(e.target.value)} required />
+                        </div>
+                    </div>
+                    <div className={styles.formActions}>
+                        <button type="button" className={styles.cancelBtn} onClick={onClose} disabled={working}>Cancel</button>
+                        <button type="submit" className={styles.submitBtn} disabled={working || !label.trim()}>
+                            {working ? 'Adding...' : 'Add variant'}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    );
+}
+
 /* ---------- Barcodes dialog ---------- */
 
 function BarcodePicture({ code }) {
@@ -775,6 +840,7 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
     const [adjusting, setAdjusting] = useState(null);
     const [publishing, setPublishing] = useState(null);
     const [barcoding, setBarcoding] = useState(null);
+    const [varianting, setVarianting] = useState(null);
 
     const [historyFor, setHistoryFor] = useState(null);
     const [movements, setMovements] = useState([]);
@@ -1094,7 +1160,10 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
                                                 </div>
 
                                                 <div className={styles.info}>
-                                                    <h3 className={styles.cardTitle}>{listing.title}</h3>
+                                                    <h3 className={styles.cardTitle}>
+                                                        {listing.title}
+                                                        {listing.variantLabel && ` · ${listing.variantLabel}`}
+                                                    </h3>
                                                     <p className={styles.cardDesc}>{listing.description}</p>
 
                                                     <div className={styles.meta}>
@@ -1141,6 +1210,10 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
                                                     <button type="button" className={styles.ghostBtn}
                                                             onClick={() => setBarcoding(listing)}>
                                                         Barcodes
+                                                    </button>
+                                                    <button type="button" className={styles.ghostBtn}
+                                                            onClick={() => setVarianting(listing)}>
+                                                        Add variant
                                                     </button>
                                                     <button type="button" className={styles.ghostBtn}
                                                             onClick={() => setEditing(listing)}>
@@ -1206,6 +1279,20 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
                         />
                     </div>
                 </div>
+            )}
+
+            {varianting && (
+                <VariantDialog
+                    listing={varianting}
+                    onClose={() => setVarianting(null)}
+                    onDone={(name) => {
+                        setVarianting(null);
+                        setSuccess(`Variant ${name} saved as a draft with no stock. Receive stock for it, then publish.`);
+                        setTab('DRAFT');
+                        setPage(0);
+                        reload();
+                    }}
+                />
             )}
 
             {barcoding && (

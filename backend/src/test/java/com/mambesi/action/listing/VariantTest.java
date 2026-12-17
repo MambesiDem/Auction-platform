@@ -123,4 +123,23 @@ class VariantTest {
                 controller.addVariant(shirt.getId(),
                         new ProductListingController.VariantRequest("Size M", "Size S"), auth(stranger)));
     }
+
+    @Test
+    void browsingShowsOneCardPerVariantGroup() {
+        User seller = owner();
+        ProductListing shirt = product(seller);
+        shirt.setStatus(ProductListing.Status.PUBLISHED);
+        listings.save(shirt);
+        var m = controller.addVariant(shirt.getId(),
+                new ProductListingController.VariantRequest("Size M", "Size S"), auth(seller));
+        ProductListing medium = listings.findById(m.id()).orElseThrow();
+        medium.setStockQuantity(3);
+        medium.setStatus(ProductListing.Status.PUBLISHED);
+        listings.save(medium);
+
+        String slug = shirt.getSellerProfile().getSlug();
+        var page = controller.browse(0, 20, slug);
+        assertEquals(1, page.getTotalElements());
+        assertEquals(1, page.getContent().size());
+    }
 }

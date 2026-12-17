@@ -55,4 +55,24 @@ public interface ProductListingRepository
     List<UUID> findIdsBySellerProfileId(@Param("profileId") UUID profileId);
 
     List<ProductListing> findByVariantGroupIdOrderByCreatedAtAsc(UUID variantGroupId);
+
+    /** Published products for browsing. Variants of one product show once, as the oldest published one. */
+    @Query(value = "select p from ProductListing p where p.status = :status and (p.variantGroupId is null "
+            + "or p.createdAt = (select min(q.createdAt) from ProductListing q "
+            + "where q.variantGroupId = p.variantGroupId and q.status = :status))",
+            countQuery = "select count(p) from ProductListing p where p.status = :status and (p.variantGroupId is null "
+                    + "or p.createdAt = (select min(q.createdAt) from ProductListing q "
+                    + "where q.variantGroupId = p.variantGroupId and q.status = :status))")
+    Page<ProductListing> browse(@Param("status") ProductListing.Status status, Pageable pageable);
+
+    @Query(value = "select p from ProductListing p where p.status = :status and p.sellerProfile.slug = :slug "
+            + "and (p.variantGroupId is null "
+            + "or p.createdAt = (select min(q.createdAt) from ProductListing q "
+            + "where q.variantGroupId = p.variantGroupId and q.status = :status))",
+            countQuery = "select count(p) from ProductListing p where p.status = :status "
+                    + "and p.sellerProfile.slug = :slug and (p.variantGroupId is null "
+                    + "or p.createdAt = (select min(q.createdAt) from ProductListing q "
+                    + "where q.variantGroupId = p.variantGroupId and q.status = :status))")
+    Page<ProductListing> browseSeller(@Param("status") ProductListing.Status status,
+                                      @Param("slug") String slug, Pageable pageable);
 }

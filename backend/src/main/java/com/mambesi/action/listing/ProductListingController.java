@@ -399,8 +399,8 @@ public class ProductListingController {
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
 
         Page<ProductListing> result = (seller == null || seller.isBlank())
-                ? listings.findByStatus(ProductListing.Status.PUBLISHED, pageable)
-                : listings.findByStatusAndSellerProfileSlug(
+                ? listings.browse(ProductListing.Status.PUBLISHED, pageable)
+                : listings.browseSeller(
                 ProductListing.Status.PUBLISHED, seller.trim(), pageable);
 
         return result.map(l -> view(l, null));

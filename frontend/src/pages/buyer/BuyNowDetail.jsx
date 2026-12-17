@@ -33,12 +33,19 @@ export default function BuyNowDetail() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [buying, setBuying] = useState(false);
+    const [variants, setVariants] = useState([]);
 
     const load = useCallback(async () => {
         try {
             const res = await axiosInstance.get(`/api/product-listings/${id}`);
             setItem(res.data);
             setError('');
+            try {
+                const options = await axiosInstance.get(`/api/product-listings/${id}/variants`);
+                setVariants(options.data || []);
+            } catch (e) {
+                setVariants([]);
+            }
         } catch (err) {
             setError(err.response?.data?.message || 'This item could not be loaded.');
         } finally {
@@ -103,6 +110,40 @@ export default function BuyNowDetail() {
                     </div>
 
                     <h1 className={styles.title}>{item.title}</h1>
+
+                    {variants.length > 1 && (
+                        <div role="group" aria-label="Choose an option" style={{ margin: '4px 0 12px' }}>
+                            <p className={styles.priceLabel}>
+                                Option: {item.variantLabel || ''}
+                            </p>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                                {variants.map(option => {
+                                    const out = option.stockQuantity < 1;
+                                    return (
+                                        <Link
+                                            key={option.id}
+                                            to={`/buyer/item/${option.id}`}
+                                            replace
+                                            aria-current={option.current ? 'true' : undefined}
+                                            style={{
+                                                padding: '7px 14px',
+                                                borderRadius: 18,
+                                                fontSize: 13,
+                                                fontWeight: 600,
+                                                textDecoration: out ? 'line-through' : 'none',
+                                                opacity: out && !option.current ? 0.55 : 1,
+                                                border: option.current ? '1.5px solid var(--green, #00C853)' : '0.5px solid var(--border, #ddd)',
+                                                background: option.current ? 'var(--green-light, #E8F8EE)' : 'transparent',
+                                                color: 'inherit',
+                                            }}
+                                        >
+                                            {option.label}
+                                        </Link>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
 
                     <div className={styles.priceBox}>
                         <p className={styles.priceLabel}>Price</p>

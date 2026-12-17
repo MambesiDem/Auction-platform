@@ -69,6 +69,13 @@ public class ProductListing {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    /** Variants of one product (sizes, colours) share a group. Each variant is its own listing. */
+    @Column(name = "variant_group_id")
+    private UUID variantGroupId;
+
+    @Column(name = "variant_label", length = 80)
+    private String variantLabel;
+
     @PrePersist
     protected void onCreate() {
         createdAt = com.mambesi.action.common.AppTime.now();
@@ -79,6 +86,11 @@ public class ProductListing {
     public UUID getId() {
         return id;
     }
+
+    public UUID getVariantGroupId() { return variantGroupId; }
+    public void setVariantGroupId(UUID variantGroupId) { this.variantGroupId = variantGroupId; }
+    public String getVariantLabel() { return variantLabel; }
+    public void setVariantLabel(String variantLabel) { this.variantLabel = variantLabel; }
 
     public User getSeller() {
         return seller;

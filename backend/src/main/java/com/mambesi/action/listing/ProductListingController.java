@@ -112,8 +112,19 @@ public class ProductListingController {
             String sellerSlug,
             String sellerName,
             String sellerType,
-            boolean sellerVerified
+            boolean sellerVerified,
+            UUID variantGroupId,
+            String variantLabel
     ) {}
+
+    public record VariantRequest(
+            @NotBlank @Size(max = 80) String label,
+            @Size(max = 80) String sourceLabel
+    ) {}
+
+    /** What a buyer picks between: the other sizes or colours of the same product. */
+    public record VariantOption(UUID id, String label, BigDecimal unitPrice, int stockQuantity,
+                                String imageUrl, boolean current) {}
 
     public record BranchOption(UUID id, String name, boolean main) {}
 
@@ -395,6 +406,71 @@ public class ProductListingController {
         return result.map(l -> view(l, null));
     }
 
+    /**
+     * Adds a variant of this product, such as another size or colour. It starts as a draft with no
+     * stock and the same details. The first time, the product being copied needs a label too.
+     */
+    @PostMapping("/{id}/variants")
+    @Transactional
+    public View addVariant(@PathVariable UUID id, @Valid @RequestBody VariantRequest request,
+                           Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        ProductListing source = lockOwned(id, user);
+
+        String label = cleanLabel(request.label());
+        if (label == null) throw new IllegalArgumentException("Give the new variant a name, such as Size M.");
+
+        if (source.getVariantGroupId() == null) {
+            String sourceLabel = cleanLabel(request.sourceLabel());
+            if (sourceLabel == null) {
+                throw new IllegalArgumentException(
+                        "Name this product's own variant too, such as Size S, so buyers can tell them apart.");
+            }
+            source.setVariantGroupId(UUID.randomUUID());
+            source.setVariantLabel(sourceLabel);
+            listings.save(source);
+        }
+
+        UUID group = source.getVariantGroupId();
+        for (ProductListing sibling : listings.findByVariantGroupIdOrderByCreatedAtAsc(group)) {
+            if (label.equalsIgnoreCase(sibling.getVariantLabel())) {
+                throw new IllegalArgumentException("This product already has a variant called " + label + ".");
+            }
+        }
+
+        ProductListing copy = new ProductListing();
+        copy.setSeller(source.getSeller());
+        copy.setSellerProfile(source.getSellerProfile());
+        copy.setTitle(source.getTitle());
+        copy.setDescription(source.getDescription());
+        copy.setCategory(source.getCategory());
+        copy.setCondition(source.getCondition());
+        copy.setUnitPrice(source.getUnitPrice());
+        copy.setStockQuantity(0);
+        copy.setImageUrl(source.getImageUrl());
+        copy.setVariantGroupId(group);
+        copy.setVariantLabel(label);
+        ProductListing saved = listings.save(copy);
+        stock.recordInitial(saved, user.getEmail());
+        return withBranches(saved);
+    }
+
+    /** The published variants of a product, for the buyer's size or colour picker. */
+    @GetMapping("/{id}/variants")
+    @Transactional(readOnly = true)
+    public List<VariantOption> variants(@PathVariable UUID id) {
+        ProductListing listing = listings.findById(id)
+                .filter(l -> l.getStatus() == ProductListing.Status.PUBLISHED)
+                .orElseThrow(() -> new IllegalArgumentException("Listing not found."));
+        if (listing.getVariantGroupId() == null) return List.of();
+
+        return listings.findByVariantGroupIdOrderByCreatedAtAsc(listing.getVariantGroupId()).stream()
+                .filter(l -> l.getStatus() == ProductListing.Status.PUBLISHED)
+                .map(l -> new VariantOption(l.getId(), l.getVariantLabel(), l.getUnitPrice(),
+                        l.getStockQuantity(), l.getImageUrl(), l.getId().equals(id)))
+                .toList();
+    }
+
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
     public View detail(@PathVariable UUID id) {
@@ -422,6 +498,12 @@ public class ProductListingController {
             throw new IllegalArgumentException(
                     "Page must be zero or greater. Page size must be between 1 and 100.");
         }
+    }
+
+    private String cleanLabel(String raw) {
+        if (raw == null) return null;
+        String label = raw.trim().replaceAll("\\s+", " ");
+        return label.isEmpty() ? null : label;
     }
 
     private String blankToNull(String s) {
@@ -454,7 +536,9 @@ public class ProductListingController {
                 seller == null ? null : seller.getSlug(),
                 seller == null ? null : seller.getDisplayName(),
                 seller == null ? null : seller.getSellerType().name(),
-                seller != null && seller.getVerificationLevel() > 0
+                seller != null && seller.getVerificationLevel() > 0,
+                listing.getVariantGroupId(),
+                listing.getVariantLabel()
         );
     }
 

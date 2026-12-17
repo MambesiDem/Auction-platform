@@ -31,6 +31,13 @@ const SELLER_TYPES = [
     },
 ];
 
+// The verification level each type needs before a seller can switch to it.
+const REQUIRED_LEVEL = { INDIVIDUAL: 0, INFORMAL_BUSINESS: 1, REGISTERED_BUSINESS: 2 };
+const REQUIRED_HINT = {
+    1: 'Verify your identity to unlock this.',
+    2: 'Verify your business to unlock this.',
+};
+
 const TYPE_LABELS = Object.fromEntries(
     SELLER_TYPES.map(type => [type.value, type.title])
 );
@@ -156,7 +163,11 @@ function ProfileCard({ profile, onSaved, onNotice }) {
                 <span className={styles.label}>How you sell</span>
 
                 <div className={styles.typeGrid} role="radiogroup" aria-label="Seller type">
-                    {SELLER_TYPES.map(option => (
+                    {SELLER_TYPES.map(option => {
+                        const needed = REQUIRED_LEVEL[option.value];
+                        const locked = option.value !== profile.sellerType
+                            && (profile.verificationLevel || 0) < needed;
+                        return (
                         <label
                             key={option.value}
                             className={`${styles.typeOption} ${
@@ -169,14 +180,18 @@ function ProfileCard({ profile, onSaved, onNotice }) {
                                 value={option.value}
                                 checked={sellerType === option.value}
                                 onChange={() => setSellerType(option.value)}
-                                disabled={!canEdit || saving}
+                                disabled={!canEdit || saving || locked}
                             />
                             <span>
                                 <span className={styles.typeTitle}>{option.title}</span>
-                                <span className={styles.typeText}>{option.text}</span>
+                                <span className={styles.typeText}>
+                                    {option.text}
+                                    {locked && ` ${REQUIRED_HINT[needed]}`}
+                                </span>
                             </span>
                         </label>
-                    ))}
+                        );
+                    })}
                 </div>
             </div>
 

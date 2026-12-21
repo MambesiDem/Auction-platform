@@ -5,7 +5,7 @@ spring:
     password: ${DATABASE_PASSWORD}
     hikari:
       # Small pool: old + new Render instances overlap during deploys; Aiven plan has few connections.
-      maximum-pool-size: 3
+      maximum-pool-size: ${DB_POOL_SIZE:3}
       minimum-idle: 1
       idle-timeout: 300000
       max-lifetime: 1800000

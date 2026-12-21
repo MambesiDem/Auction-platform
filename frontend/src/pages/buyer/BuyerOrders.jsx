@@ -111,6 +111,7 @@ export default function BuyerOrders() {
                     canPay: current?.canPay === true,
                     paymentEligibility: current?.paymentEligibility,
                     isBuyNow: o.saleFormat === 'BUY_NOW',
+                    lines: o.lines || [],
                     quantity: o.quantity,
                     unitPrice: o.unitPrice,
                 };
@@ -278,9 +279,13 @@ export default function BuyerOrders() {
                                 const canCancel = !auction.isBuyNow && payment?.status === 'HELD' && beforePickup;
                                 const buyNowCancelNote = auction.isBuyNow && payment?.status === 'HELD' && beforePickup;
                                 const quantity = auction.quantity || 1;
-                                const priceText = auction.isBuyNow && quantity > 1
-                                    ? `${quantity} × ${rand(auction.unitPrice)} = ${rand(auction.currentPrice)}`
-                                    : rand(auction.currentPrice);
+                                const manyLines = (auction.lines || []).length > 1;
+                                const priceText = manyLines
+                                    ? `${quantity} items · ${rand(auction.currentPrice)}`
+                                    : auction.isBuyNow && quantity > 1
+                                        ? `${quantity} × ${rand(auction.unitPrice)} = ${rand(auction.currentPrice)}`
+                                        : rand(auction.currentPrice);
+                                const pictureUrl = auction.imageUrl || auction.lines?.[0]?.imageUrl;
                                 const hint = buyerNextStep(delivery, payment);
                                 const paying = payingId === auction.orderId;
                                 const quoteReady = quotes[auction.orderId]?.available === true;
@@ -308,9 +313,9 @@ export default function BuyerOrders() {
                                             onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }}
                                         >
                                             <div className={styles.orderHeaderLeft}>
-                                                {auction.imageUrl ? (
+                                                {pictureUrl ? (
                                                     <img
-                                                        src={auction.imageUrl}
+                                                        src={pictureUrl}
                                                         alt={auction.title}
                                                         className={styles.orderImage}
                                                     />
@@ -338,6 +343,21 @@ export default function BuyerOrders() {
 
                                         {isOpen && (
                                         <div className={extras.orderBody}>
+                                        {manyLines && (
+                                            <ul className={extras.lineList}>
+                                                {auction.lines.map(l => (
+                                                    <li key={l.productListingId} className={extras.lineItem}>
+                                                        {l.imageUrl
+                                                            ? <img src={l.imageUrl} alt="" className={extras.lineImg} />
+                                                            : <span className={extras.lineImg} aria-hidden="true">📦</span>}
+                                                        <span className={extras.lineName}>{l.title}</span>
+                                                        <span className={extras.lineQty}>
+                                                            {l.quantity} × {rand(l.unitPrice)}
+                                                        </span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
 
                                         {/* Delivery address and price, fixed when payment starts */}
                                         {canPay && (

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
-import useLoginGate from '../../utils/useLoginGate';
 import ItemShell from './ItemShell';
-import { BuyDialog } from './BuyNowListings';
+import AddToCartButton from '../../components/AddToCartButton';
+import { useCart } from '../../context/CartContext';
 import styles from './ItemPages.module.css';
 
 const TYPE_LABELS = {
@@ -28,11 +28,11 @@ const rand = (value) =>
 export default function BuyNowDetail() {
     const { id } = useParams();
     const navigate = useNavigate();
-    const requireLogin = useLoginGate();
     const [item, setItem] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [buying, setBuying] = useState(false);
+    const [qty, setQty] = useState(1);
+    const { qtyOf } = useCart();
     const [variants, setVariants] = useState([]);
     const [shown, setShown] = useState(0);
 
@@ -189,14 +189,27 @@ export default function BuyNowDetail() {
                     </div>
 
                     <div className={styles.actions}>
-                        <button
-                            type="button"
-                            className={soldOut ? styles.disabledBtn : styles.primaryBtn}
-                            disabled={soldOut}
-                            onClick={() => requireLogin() && setBuying(true)}
-                        >
-                            {soldOut ? 'Sold out' : 'Buy now'}
-                        </button>
+                        {!soldOut && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+                                <button type="button" aria-label="Fewer"
+                                        className={styles.disabledBtn}
+                                        style={{ width: 36, padding: 0, cursor: 'pointer' }}
+                                        onClick={() => setQty(q => Math.max(1, q - 1))}>−</button>
+                                <span style={{ minWidth: 28, textAlign: 'center', fontWeight: 600 }}>{qty}</span>
+                                <button type="button" aria-label="More"
+                                        className={styles.disabledBtn}
+                                        style={{ width: 36, padding: 0, cursor: 'pointer' }}
+                                        onClick={() => setQty(q => Math.min(Math.max(item.stockQuantity - qtyOf(item.id), 1), q + 1))}>+</button>
+                            </div>
+                        )}
+                        <AddToCartButton
+                            listingId={item.id}
+                            stock={item.stockQuantity}
+                            quantity={qty}
+                            className={styles.primaryBtn}
+                            disabledClassName={styles.disabledBtn}
+                            onAdded={() => setQty(1)}
+                        />
                     </div>
 
                     <dl className={styles.facts}>
@@ -215,7 +228,8 @@ export default function BuyNowDetail() {
                     </dl>
 
                     <p className={styles.note}>
-                        Buying reserves your items. You then choose a delivery address and pay.
+                        Adding to your cart does not reserve the item. Items are reserved when you check out,
+                        and you then pay for that store's items together.
                     </p>
 
                     {item.sellerSlug && (
@@ -246,14 +260,6 @@ export default function BuyNowDetail() {
                 <h2 className={styles.sectionTitle}>About this item</h2>
                 <p className={styles.description}>{item.description}</p>
             </div>
-
-            {buying && (
-                <BuyDialog
-                    listing={item}
-                    onClose={() => setBuying(false)}
-                    onChanged={load}
-                />
-            )}
         </ItemShell>
     );
 }

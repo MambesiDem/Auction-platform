@@ -224,16 +224,19 @@ export default function SellerOrders() {
                     : '⏳ Awaiting buyer payment';
 
             const quantity = order.quantity || 1;
-            const priceText = quantity > 1
-                ? `${quantity} × ${rand(order.unitPrice)} = ${rand(order.agreedPrice)}`
-                : rand(order.agreedPrice);
+            const lines = order.lines || [];
+            const priceText = lines.length > 1
+                ? `${lines.map(l => `${l.quantity} × ${l.title}`).join(', ')} = ${rand(order.agreedPrice)}`
+                : quantity > 1
+                    ? `${quantity} × ${rand(order.unitPrice)} = ${rand(order.agreedPrice)}`
+                    : rand(order.agreedPrice);
 
             return {
                 key: `order-${order.id}`,
                 kind: 'order',
                 targetId: order.id,
                 title: order.title,
-                imageUrl: null,
+                imageUrl: lines[0]?.imageUrl || null,
                 meta: `Buy Now · ${priceText} · Buyer: ${order.buyerEmail}`,
                 canBook,
                 unavailableLabel,

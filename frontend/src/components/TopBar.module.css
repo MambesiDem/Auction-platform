@@ -322,6 +322,10 @@
         display: none;
     }
 
+    .strip .cartBtn {
+        display: flex;
+    }
+
     .brandRow {
         padding: 8px 16px;
         gap: 12px;

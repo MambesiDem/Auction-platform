@@ -5,6 +5,7 @@ import axiosInstance from '../api/axiosInstance';
 import { isShopPath } from './ModeSwitch';
 import Icon from './Icon';
 import logo from '../assets/connsb-logo.png';
+import { useCart } from '../context/CartContext';
 import styles from './TopBar.module.css';
 import guest from './GuestBar.module.css';
 
@@ -27,6 +28,7 @@ export default function TopBar() {
     const menuRef = useRef(null);
     const [menuOpen, setMenuOpen] = useState(false);
     const [unread, setUnread] = useState(0);
+    const { count: cartCount } = useCart();
 
     const role = user?.role;
     // Only people who can shop have a shop to search. Drivers and admins do not.
@@ -134,6 +136,20 @@ export default function TopBar() {
 
     const rightSide = (
         <div className={styles.right}>
+            {shopping && (
+                <Link
+                    to="/buyer/cart"
+                    className={`${styles.iconBtn} ${styles.cartBtn}`}
+                    title="Cart"
+                    aria-label={`Cart, ${cartCount} item${cartCount === 1 ? '' : 's'}`}
+                >
+                    <Icon name="cart" size={20} />
+                    {cartCount > 0 && (
+                        <span className={styles.badge}>{cartCount > 9 ? '9+' : cartCount}</span>
+                    )}
+                </Link>
+            )}
+
             {shopping && user && (
                 <>
                     <Link

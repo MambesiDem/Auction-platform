@@ -25,7 +25,14 @@ export function AuthProvider({ children }) {
 
     const logout = () => {
         try { sessionStorage.removeItem('hasBranches'); } catch (e) { /* ignore */ }
+        // Carts belong to the browser, not the session, so they survive signing out.
+        const carts = {};
+        for (let i = 0; i < localStorage.length; i += 1) {
+            const name = localStorage.key(i);
+            if (name && name.startsWith('connsb-cart:')) carts[name] = localStorage.getItem(name);
+        }
         localStorage.clear();
+        Object.entries(carts).forEach(([name, value]) => localStorage.setItem(name, value));
         setUser(null);
     };
 

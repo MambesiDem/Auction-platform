@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Suspense, lazy } from 'react';
 import { AuthProvider } from './context/AuthContext';
+import { CartProvider } from './context/CartContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import GuestRoute from './components/GuestRoute';
 import ShopRoute from './components/ShopRoute';
@@ -52,11 +53,13 @@ function BrowseToHome() {
     return <Navigate to={`/${search}`} replace />;
 }
 
+const BuyerCart = lazy(() => import('./pages/buyer/BuyerCart'));
 const AdminDashboard  = lazy(() => import('./pages/admin/AdminDashboard'));
 
 export default function App() {
     return (
         <AuthProvider>
+            <CartProvider>
             <BrowserRouter>
                 <Suspense fallback={
                     <div style={{ padding: '48px', textAlign: 'center', fontSize: '14px', color: '#6b7280' }}>
@@ -103,6 +106,12 @@ export default function App() {
                         <Route path="/buyer/seller/:slug" element={
                             <ShopRoute>
                                 <SellerPublicPage />
+                            </ShopRoute>
+                        } />
+
+                        <Route path="/buyer/cart" element={
+                            <ShopRoute>
+                                <BuyerCart />
                             </ShopRoute>
                         } />
 
@@ -304,6 +313,7 @@ export default function App() {
                     </Routes>
                 </Suspense>
             </BrowserRouter>
+            </CartProvider>
         </AuthProvider>
     );
 }

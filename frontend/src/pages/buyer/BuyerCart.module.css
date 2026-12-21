@@ -1,0 +1,76 @@
+.title { font-size: 22px; font-weight: 700; color: var(--navy); margin: 0 0 4px; }
+.sub { font-size: 13px; color: var(--text-secondary); margin: 0 0 16px; max-width: 640px; line-height: 1.5; }
+.state { padding: 48px; text-align: center; font-size: 14px; color: var(--text-secondary); }
+.empty { padding: 48px 16px; text-align: center; }
+.primary {
+    display: inline-block; margin-top: 8px; padding: 10px 20px; border-radius: 22px;
+    background: var(--green); color: var(--white); font-weight: 600; font-size: 14px; text-decoration: none;
+}
+.error {
+    background: var(--red-light); border: 0.5px solid #FECACA; color: var(--red);
+    padding: 10px 14px; border-radius: var(--radius-sm); font-size: 13px; margin: 10px 0;
+}
+.addressBar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    background: var(--white); border: 0.5px solid var(--border); border-radius: var(--radius-md);
+    padding: 12px 16px; margin-bottom: 16px; max-width: 760px;
+}
+.addressLabel { font-size: 13px; font-weight: 600; color: var(--navy); }
+.select {
+    flex: 1; min-width: 220px; padding: 9px 10px; font-size: 13px;
+    border: 0.5px solid #D1D5DB; border-radius: var(--radius-sm); background: var(--white);
+}
+.hint { font-size: 12px; color: var(--text-secondary); margin: 8px 0 0; }
+.group {
+    background: var(--white); border: 0.5px solid var(--border); border-radius: var(--radius-lg);
+    padding: 16px 18px; margin-bottom: 18px; max-width: 760px; box-shadow: var(--shadow-sm);
+}
+.groupHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+.storeLabel { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin: 0; }
+.storeName { font-size: 16px; font-weight: 700; color: var(--navy); margin: 2px 0 0; }
+.storeName a { color: inherit; text-decoration: none; }
+.verified { color: var(--green-dark); }
+.deliveryTag {
+    font-size: 11px; font-weight: 600; color: var(--green-dark); background: var(--green-light);
+    border-radius: 12px; padding: 3px 10px; white-space: nowrap;
+}
+.lines { list-style: none; margin: 0; padding: 0; }
+.line {
+    display: flex; align-items: flex-start; gap: 12px; padding: 12px 0;
+    border-top: 0.5px solid var(--border-light);
+}
+.thumb { width: 64px; height: 64px; object-fit: cover; border-radius: var(--radius-sm); flex-shrink: 0; }
+.thumbEmpty {
+    width: 64px; height: 64px; border-radius: var(--radius-sm); background: var(--bg);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.lineInfo { flex: 1; min-width: 0; }
+.lineTitle { font-size: 14px; font-weight: 600; color: var(--text-primary); text-decoration: none; }
+.lineMeta { font-size: 12px; color: var(--text-secondary); margin: 2px 0 0; }
+.lineTotal { font-size: 14px; font-weight: 600; margin: 0; white-space: nowrap; }
+.qtyRow { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.qtyBtn {
+    width: 28px; height: 28px; border: 0.5px solid var(--border); background: var(--white);
+    border-radius: 50%; font-size: 15px; cursor: pointer; line-height: 1;
+}
+.qtyBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+.qty { min-width: 22px; text-align: center; font-size: 13px; font-weight: 600; }
+.removeBtn {
+    margin-left: 10px; border: none; background: none; color: var(--red);
+    font-size: 12px; cursor: pointer; text-decoration: underline;
+}
+.totals { margin: 8px 0 12px; border-top: 0.5px solid var(--border-light); padding-top: 8px; }
+.totalRow { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 13px; }
+.totalRow dt { color: var(--text-secondary); }
+.totalRow dd { margin: 0; font-weight: 600; text-align: right; }
+.grand { font-size: 15px; padding-top: 8px; border-top: 0.5px solid var(--border-light); margin-top: 4px; }
+.grand dt { color: var(--navy); font-weight: 700; }
+.checkoutBtn {
+    width: 100%; padding: 12px; border: none; border-radius: var(--radius-sm);
+    background: var(--green); color: var(--white); font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.checkoutBtn:disabled { opacity: 0.55; cursor: not-allowed; }
+@media (max-width: 640px) {
+    .line { flex-wrap: wrap; }
+    .lineTotal { width: 100%; text-align: right; }
+}

@@ -9,6 +9,7 @@ import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import BidModal from '../../components/BidModal';
 import BuyNowListings from './BuyNowListings';
+import AllListings from './AllListings';
 import LocationBar from '../../components/LocationBar';
 import styles from './BuyerBrowse.module.css';
 import buyNowStyles from './BuyNowListings.module.css';
@@ -221,14 +222,25 @@ export default function BuyerBrowse() {
                         </button>
                     </div>
 
-                    {mode === 'buyNow' ? null : loading ? (
+                    {mode === 'buyNow' ? null : mode === 'all' ? (
+                        loading ? <div className={styles.loading}>Loading...</div> : (
+                            <AllListings
+                                auctions={auctions.filter(a => auctionState(a, clock) !== 'Closed')}
+                                timers={timers}
+                                watchlisted={watchlisted}
+                                onToggleWatch={toggleWatchlist}
+                                onBid={setSelectedAuction}
+                                search={search}
+                            />
+                        )
+                    ) : loading ? (
                         <div className={styles.loading}>Loading auctions...</div>
                     ) : (
                         <>
                             {/* Page header */}
                             <div className={styles.pageHeader}>
                                 <div>
-                                    <h1 className={styles.pageTitle}>{mode === 'all' ? 'Auctions' : 'Browse auctions'}</h1>
+                                    <h1 className={styles.pageTitle}>Browse auctions</h1>
                                     <p className={styles.pageSubtitle}>
                                         {filtered.length} auction{filtered.length !== 1 ? 's' : ''} available
                                         {search.trim() && <> for “{search.trim()}”</>}
@@ -396,19 +408,7 @@ export default function BuyerBrowse() {
                         </>
                     )}
 
-                    {mode !== 'auctions' && (
-                        <>
-                            {mode === 'all' && (
-                                <div className={styles.pageHeader}>
-                                    <div>
-                                        <h2 className={styles.pageTitle}>Buy Now</h2>
-                                        <p className={styles.pageSubtitle}>Buy it straight away at a fixed price</p>
-                                    </div>
-                                </div>
-                            )}
-                            <BuyNowListings search={search} />
-                        </>
-                    )}
+                    {mode === 'buyNow' && <BuyNowListings search={search} />}
 
                     <div style={{ height: '72px' }} />
                 </div>

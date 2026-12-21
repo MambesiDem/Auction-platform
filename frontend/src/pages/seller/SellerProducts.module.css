@@ -111,7 +111,7 @@
 
 .actions {
     display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; justify-content: center;
-    flex-shrink: 0; min-width: 160px; border-left: 0.5px solid var(--border-light);
+    flex-shrink: 0; min-width: 140px; border-left: 0.5px solid var(--border-light);
 }
 .actionBtn {
     background: var(--navy); color: white; border: none; padding: 7px 14px; border-radius: 20px;
@@ -167,3 +167,36 @@
     background: var(--bg); color: var(--text-secondary); border: 1px solid var(--border-light);
 }
 .branchChipMain { background: var(--green-light); color: var(--green-dark); border-color: transparent; }
+
+.searchRow { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.searchInput {
+    flex: 1; min-width: 0; padding: 10px 14px; border-radius: 20px; border: 0.5px solid var(--border);
+    background: var(--white); font-size: 14px; color: var(--text-primary);
+}
+.searchInput:focus { outline: none; border-color: var(--navy); }
+.cardFocus { border-color: var(--navy); box-shadow: 0 0 0 2px var(--navy); }
+
+.more { position: relative; width: 100%; }
+.moreSummary {
+    list-style: none; text-align: center; cursor: pointer; padding: 7px 14px; border-radius: 20px;
+    border: 0.5px solid var(--border); font-size: 12px; font-weight: 600; color: var(--text-secondary);
+}
+.moreSummary::-webkit-details-marker { display: none; }
+.moreSummary:hover { border-color: var(--navy); color: var(--navy); }
+.moreMenu {
+    margin-top: 6px;
+    background: var(--white); border: 0.5px solid var(--border); border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm); padding: 4px; display: flex; flex-direction: column;
+}
+.moreMenu button {
+    background: none; border: none; text-align: left; padding: 8px 12px; border-radius: 6px;
+    font-size: 13px; color: var(--text-primary); cursor: pointer;
+}
+.moreMenu button:hover { background: var(--bg); }
+
+@media (max-width: 640px) {
+    .card { flex-wrap: wrap; }
+    .imageWrap { width: 100px; height: 100px; }
+    .actions { flex-direction: row; flex-wrap: wrap; min-width: 0; width: 100%; border-left: none; border-top: 0.5px solid var(--border-light); }
+    .actions > button, .more { flex: 1; width: auto; }
+}

@@ -229,7 +229,8 @@ public class ProductListingController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) ProductListing.Status status,
-            @RequestParam(defaultValue = "false") boolean lowStock
+            @RequestParam(defaultValue = "false") boolean lowStock,
+            @RequestParam(required = false) String q
     ) {
         checkPaging(page, size);
         User seller = (User) authentication.getPrincipal();
@@ -243,7 +244,17 @@ public class ProductListingController {
         }
 
         Page<ProductListing> result;
-        if (lowStock) {
+        String term = q == null ? "" : q.trim().toLowerCase().replace("%", "").replace("_", "");
+        if (!term.isEmpty()) {
+            if (term.length() > 100) {
+                throw new IllegalArgumentException("Search for 100 characters or fewer.");
+            }
+            result = listings.searchMine(profileIds,
+                    lowStock ? List.of(ProductListing.Status.PUBLISHED)
+                            : status != null ? List.of(status) : List.of(ProductListing.Status.values()),
+                    lowStock ? lowThreshold : Integer.MAX_VALUE,
+                    "%" + term + "%", pageable);
+        } else if (lowStock) {
             result = listings.findLowStock(profileIds, ProductListing.Status.PUBLISHED,
                     lowThreshold, pageable);
         } else if (status != null) {
@@ -399,8 +410,8 @@ public class ProductListingController {
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
 
         Page<ProductListing> result = (seller == null || seller.isBlank())
-                ? listings.findByStatus(ProductListing.Status.PUBLISHED, pageable)
-                : listings.findByStatusAndSellerProfileSlug(
+                ? listings.browse(ProductListing.Status.PUBLISHED, pageable)
+                : listings.browseSeller(
                 ProductListing.Status.PUBLISHED, seller.trim(), pageable);
 
         return result.map(l -> view(l, null));

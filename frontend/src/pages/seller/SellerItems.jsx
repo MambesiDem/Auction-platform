@@ -88,6 +88,7 @@ export default function SellerItems() {
         ...products.map(p => ({
             key: `p${p.id}`,
             kind: 'buynow',
+            id: p.id,
             title: p.title,
             imageUrl: p.imageUrl,
             price: money(p.unitPrice),
@@ -192,7 +193,9 @@ export default function SellerItems() {
                             <div className={styles.list}>
                                 {rows.map(row => (
                                     <button key={row.key} type="button" className={styles.row}
-                                            onClick={() => selectTab(row.kind)}>
+                                            onClick={() => (row.kind === 'buynow'
+                                                ? setParams({ tab: 'buynow', item: row.id, q: row.title }, { replace: true })
+                                                : selectTab(row.kind))}>
                                         {row.imageUrl
                                             ? <img src={row.imageUrl} alt="" className={styles.thumb} />
                                             : <span className={styles.thumbEmpty}><Icon name="package" size={22} /></span>}
@@ -218,7 +221,9 @@ export default function SellerItems() {
                 )}
 
                 {tab === 'buynow' && (
-                    <SellerProducts embedded createSignal={buyNowSignal} />
+                    <SellerProducts embedded createSignal={buyNowSignal}
+                                    focusId={params.get('item') || ''}
+                                    initialSearch={params.get('q') || ''} />
                 )}
                 {tab === 'drafts' && (
                     <SellerProducts embedded hideTabs initialTab="DRAFT" createSignal={buyNowSignal} />

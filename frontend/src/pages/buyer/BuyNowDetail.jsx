@@ -33,12 +33,21 @@ export default function BuyNowDetail() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [buying, setBuying] = useState(false);
+    const [variants, setVariants] = useState([]);
+    const [shown, setShown] = useState(0);
 
     const load = useCallback(async () => {
         try {
             const res = await axiosInstance.get(`/api/product-listings/${id}`);
             setItem(res.data);
+            setShown(0);
             setError('');
+            try {
+                const options = await axiosInstance.get(`/api/product-listings/${id}/variants`);
+                setVariants(options.data || []);
+            } catch (e) {
+                setVariants([]);
+            }
         } catch (err) {
             setError(err.response?.data?.message || 'This item could not be loaded.');
         } finally {
@@ -81,12 +90,47 @@ export default function BuyNowDetail() {
             {back}
 
             <div className={styles.detail}>
-                <div className={styles.imageWrap}>
-                    {item.imageUrl ? (
-                        <img src={item.imageUrl} alt={item.title} className={styles.image} />
-                    ) : (
-                        <div className={styles.imagePlaceholder}>📦</div>
-                    )}
+                <div>
+                    {(() => {
+                        const pictures = item.imageUrls && item.imageUrls.length > 0
+                            ? item.imageUrls
+                            : (item.imageUrl ? [item.imageUrl] : []);
+                        if (pictures.length === 0) {
+                            return (
+                                <div className={styles.imageWrap}>
+                                    <div className={styles.imagePlaceholder}>📦</div>
+                                </div>
+                            );
+                        }
+                        const current = pictures[Math.min(shown, pictures.length - 1)];
+                        return (
+                            <>
+                                <div className={styles.imageWrap}>
+                                    <img src={current} alt={item.title} className={styles.image} />
+                                </div>
+                                {pictures.length > 1 && (
+                                    <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                                        {pictures.map((url, index) => (
+                                            <button
+                                                key={url}
+                                                type="button"
+                                                onClick={() => setShown(index)}
+                                                aria-label={`Show view ${index + 1} of ${pictures.length}`}
+                                                aria-current={index === shown ? 'true' : undefined}
+                                                style={{
+                                                    padding: 0, width: 56, height: 56, borderRadius: 8, overflow: 'hidden',
+                                                    background: 'none', cursor: 'pointer',
+                                                    border: index === shown ? '2px solid var(--navy, #0A2540)' : '0.5px solid var(--border, #ddd)',
+                                                }}
+                                            >
+                                                <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </>
+                        );
+                    })()}
                 </div>
 
                 <div className={styles.info}>
@@ -103,6 +147,40 @@ export default function BuyNowDetail() {
                     </div>
 
                     <h1 className={styles.title}>{item.title}</h1>
+
+                    {variants.length > 1 && (
+                        <div role="group" aria-label="Choose an option" style={{ margin: '4px 0 12px' }}>
+                            <p className={styles.priceLabel}>
+                                Option: {item.variantLabel || ''}
+                            </p>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                                {variants.map(option => {
+                                    const out = option.stockQuantity < 1;
+                                    return (
+                                        <Link
+                                            key={option.id}
+                                            to={`/buyer/item/${option.id}`}
+                                            replace
+                                            aria-current={option.current ? 'true' : undefined}
+                                            style={{
+                                                padding: '7px 14px',
+                                                borderRadius: 18,
+                                                fontSize: 13,
+                                                fontWeight: 600,
+                                                textDecoration: out ? 'line-through' : 'none',
+                                                opacity: out && !option.current ? 0.55 : 1,
+                                                border: option.current ? '1.5px solid var(--green, #00C853)' : '0.5px solid var(--border, #ddd)',
+                                                background: option.current ? 'var(--green-light, #E8F8EE)' : 'transparent',
+                                                color: 'inherit',
+                                            }}
+                                        >
+                                            {option.label}
+                                        </Link>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
 
                     <div className={styles.priceBox}>
                         <p className={styles.priceLabel}>Price</p>

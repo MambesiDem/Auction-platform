@@ -1,5 +1,5 @@
 import { code128Svg } from '../../components/barcode128';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import axiosInstance from '../../api/axiosInstance';
 import { uploadToCloudinary, UploadError } from '../../utils/uploadToCloudinary';
 import ImagePicker from '../../components/ImagePicker';
@@ -59,6 +59,8 @@ const EMPTY_FORM = {
     stockQuantity: '1',
 };
 
+const MAX_IMAGES = 6;
+
 const money = (value) => `R${Number(value).toFixed(2)}`;
 
 const conditionLabel = (value) => {
@@ -72,21 +74,18 @@ const errorText = (err, fallback) => err.response?.data?.message || fallback;
 
 function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCancel }) {
     const [form, setForm] = useState(initial);
-    const [file, setFile] = useState(null);
-    const [removeImage, setRemoveImage] = useState(false);
-    const [preview, setPreview] = useState(null);
+    // Pictures in order. The first is the cover. Existing ones keep their link; new ones are uploaded on save.
+    const [images, setImages] = useState(() =>
+        (initial.imageUrls || []).map(url => ({ key: url, url })));
     const [working, setWorking] = useState(false);
     const [error, setError] = useState('');
 
-    useEffect(() => {
-        if (!file) {
-            setPreview(null);
-            return undefined;
-        }
-        const url = URL.createObjectURL(file);
-        setPreview(url);
-        return () => URL.revokeObjectURL(url);
-    }, [file]);
+    // Previews of newly picked files are released when they are removed or the form closes.
+    const imagesRef = useRef(images);
+    imagesRef.current = images;
+    useEffect(() => () => {
+        imagesRef.current.forEach(image => { if (image.preview) URL.revokeObjectURL(image.preview); });
+    }, []);
 
     const handleChange = (event) => {
         const { name, value } = event.target;
@@ -96,11 +95,23 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
     // The picker has already shrunk the picture, so large phone photos are fine.
     const handlePick = useCallback((picked) => {
         setError('');
-        setFile(picked);
-        setRemoveImage(false);
+        setImages(current => {
+            if (current.length >= MAX_IMAGES) {
+                setError(`An item can have up to ${MAX_IMAGES} pictures.`);
+                return current;
+            }
+            return [...current, { key: `f${Date.now()}${current.length}`, file: picked, preview: URL.createObjectURL(picked) }];
+        });
     }, []);
 
-    const clearFile = () => setFile(null);
+    const removeImageAt = (index) => setImages(current => {
+        const gone = current[index];
+        if (gone && gone.preview) URL.revokeObjectURL(gone.preview);
+        return current.filter((_, i) => i !== index);
+    });
+
+    const makeCover = (index) => setImages(current =>
+        [current[index], ...current.filter((_, i) => i !== index)]);
 
     const handleSubmit = async (event) => {
         event.preventDefault();
@@ -128,21 +139,21 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
 
         setWorking(true);
         try {
-            // undefined = leave the image alone, '' = remove it, text = new image.
-            let imageUrl;
-            if (file) {
+            // Upload the new pictures, keeping the order the seller chose.
+            const imageUrls = [];
+            for (const image of images) {
+                if (image.url) {
+                    imageUrls.push(image.url);
+                    continue;
+                }
                 try {
-                    imageUrl = await uploadToCloudinary(file);
+                    imageUrls.push(await uploadToCloudinary(image.file));
                 } catch (uploadErr) {
                     setError(uploadErr instanceof UploadError
                         ? uploadErr.message
-                        : 'The image could not be uploaded. Check your connection and try again.');
+                        : 'A picture could not be uploaded. Check your connection and try again.');
                     return;
                 }
-            } else if (removeImage) {
-                imageUrl = '';
-            } else if (withStock) {
-                imageUrl = null;
             }
 
             const payload = {
@@ -153,7 +164,7 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
                 unitPrice: priceText,
             };
             if (withStock) payload.stockQuantity = quantity;
-            if (imageUrl !== undefined) payload.imageUrl = imageUrl;
+            payload.imageUrls = imageUrls;
 
             await onSubmit(payload);
         } catch (err) {
@@ -162,10 +173,6 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
             setWorking(false);
         }
     };
-
-    const currentImage = !withStock && initial.imageUrl && !removeImage && !file
-        ? initial.imageUrl
-        : null;
 
     return (
         <form onSubmit={handleSubmit}>
@@ -227,31 +234,31 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
                     )}
 
                     <div className={`${styles.field} ${styles.full}`}>
-                        <span className={styles.label}>
-                            {withStock ? 'Item image (optional)' : 'Replace image (optional)'}
-                        </span>
+                        <span className={styles.label}>Pictures (optional, up to {MAX_IMAGES})</span>
+                        <span className={styles.hint}>The first picture is the cover buyers see in lists.</span>
 
-                        {currentImage && (
-                            <div className={styles.imageRow}>
-                                <img src={currentImage} alt="Current" className={styles.imagePreview} />
-                                <button type="button" className={styles.linkDanger}
-                                        onClick={() => setRemoveImage(true)}>
-                                    Remove current image
-                                </button>
+                        {images.length > 0 && (
+                            <div className={styles.thumbGrid}>
+                                {images.map((image, index) => (
+                                    <div key={image.key} className={styles.thumbItem}>
+                                        <img src={image.preview || image.url}
+                                             alt={`Item view ${index + 1}`} className={styles.thumbImg} />
+                                        {index === 0 && <span className={styles.coverTag}>Cover</span>}
+                                        <div className={styles.thumbActions}>
+                                            {index > 0 && (
+                                                <button type="button" className={styles.linkBtn}
+                                                        onClick={() => makeCover(index)}>Make cover</button>
+                                            )}
+                                            <button type="button" className={styles.linkDanger}
+                                                    onClick={() => removeImageAt(index)}>Remove</button>
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
                         )}
-                        {removeImage && !file && (
-                            <span className={styles.hint}>The image will be removed when you save.</span>
-                        )}
 
-                        <ImagePicker onPick={handlePick} onError={setError} disabled={working} />
-                        {preview && (
-                            <div className={styles.imageRow}>
-                                <img src={preview} alt="Selected preview" className={styles.imagePreview} />
-                                <button type="button" className={styles.linkDanger} onClick={clearFile}>
-                                    Remove
-                                </button>
-                            </div>
+                        {images.length < MAX_IMAGES && (
+                            <ImagePicker onPick={handlePick} onError={setError} disabled={working} />
                         )}
                     </div>
                 </div>
@@ -1315,7 +1322,7 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
                                 category: editing.category,
                                 condition: editing.condition,
                                 unitPrice: Number(editing.unitPrice).toFixed(2),
-                                imageUrl: editing.imageUrl,
+                                imageUrls: editing.imageUrls || (editing.imageUrl ? [editing.imageUrl] : []),
                             }}
                             withStock={false}
                             idPrefix="edit"

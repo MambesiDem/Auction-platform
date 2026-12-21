@@ -387,3 +387,5 @@
     .trackerLabel { font-size: 9px; }
 }
 .cancelConfirm { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 600; }
+
+.emptyIcon { color: var(--text-muted); }

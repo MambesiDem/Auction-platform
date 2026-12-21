@@ -4,6 +4,7 @@ import browse from './BuyerBrowse.module.css';
 import styles from './BuyNowListings.module.css';
 import { Link, useNavigate } from 'react-router-dom';
 import AddToCartButton from '../../components/AddToCartButton';
+import Icon from '../../components/Icon';
 
 const PAGE_SIZE = 24;
 const LOW_STOCK = 5;
@@ -209,7 +210,7 @@ export default function BuyNowListings({ search }) {
             {visible.length === 0 ? (
                 !error && (
                     <div className={browse.emptyState}>
-                        <div className={browse.emptyIcon}>🛒</div>
+                        <div className={browse.emptyIcon}><Icon name="cart" size={44} /></div>
                         <h3 className={browse.emptyTitle}>
                             {listings.length === 0
                                 ? 'No Buy Now listings yet'
@@ -252,7 +253,7 @@ export default function BuyNowListings({ search }) {
                                         />
                                     ) : (
                                         <div className={browse.cardImagePlaceholder}>
-                                            <span>📦</span>
+                                            <span><Icon name="package" size={34} /></span>
                                         </div>
                                     )}
                                     <span className={styles.badgeCondition}>

@@ -13,6 +13,7 @@ import OrderDelivery from '../../components/OrderDelivery';
 import ReviewDialog from '../../components/ReviewDialog';
 import styles from './BuyerOrders.module.css';
 import extras from './BuyerOrdersExtras.module.css';
+import Icon from '../../components/Icon';
 
 const TABS = ['All', 'Under Review', 'Awaiting Payment', 'Payment Confirmed', 'In Delivery', 'Delivered', 'Cancelled'];
 
@@ -320,7 +321,7 @@ export default function BuyerOrders() {
                                                         className={styles.orderImage}
                                                     />
                                                 ) : (
-                                                    <div className={extras.placeholder}>📦</div>
+                                                    <div className={extras.placeholder}><Icon name="package" size={26} /></div>
                                                 )}
                                                 <div>
                                                     <h3 className={styles.orderTitle}>
@@ -349,7 +350,7 @@ export default function BuyerOrders() {
                                                     <li key={l.productListingId} className={extras.lineItem}>
                                                         {l.imageUrl
                                                             ? <img src={l.imageUrl} alt="" className={extras.lineImg} />
-                                                            : <span className={extras.lineImg} aria-hidden="true">📦</span>}
+                                                            : <span className={extras.lineImg} aria-hidden="true"><Icon name="package" size={18} /></span>}
                                                         <span className={extras.lineName}>{l.title}</span>
                                                         <span className={extras.lineQty}>
                                                             {l.quantity} × {rand(l.unitPrice)}
@@ -371,7 +372,7 @@ export default function BuyerOrders() {
                                         {/* Payment countdown */}
                                         {canPay && (
                                             <div className={styles.urgentBanner}>
-                                                <span>⏱</span>
+                                                <span><Icon name="clock" size={16} /></span>
                                                 <span>
                                                     Pay within <strong>{paymentTimer || 'the deadline'}</strong>
                                                     {auction.isBuyNow ? ' to complete your order' : ' before the deadline'}
@@ -422,7 +423,7 @@ export default function BuyerOrders() {
 
                                         {paymentPending && paymentTimer === 'EXPIRED' && (
                                             <div className={styles.expiredBanner}>
-                                                ⚠️ {auction.paymentEligibility === 'PAYMENT_PROCESSING' ? 'Payment confirmation is still pending. Do not pay again; contact support if needed.' : 'Payment window expired. Check the order status or contact support.'}
+                                                <Icon name="alert" size={15} /> {auction.paymentEligibility === 'PAYMENT_PROCESSING' ? 'Payment confirmation is still pending. Do not pay again; contact support if needed.' : 'Payment window expired. Check the order status or contact support.'}
                                             </div>
                                         )}
 
@@ -500,7 +501,7 @@ export default function BuyerOrders() {
                                                 </div>
                                                 {delivery.driverEmail && (
                                                     <p className={styles.driverInfo}>
-                                                        🚗 Driver: {delivery.driverEmail}
+                                                        <Icon name="truck" size={15} /> Driver: {delivery.driverEmail}
                                                     </p>
                                                 )}
                                             </div>
@@ -595,7 +596,7 @@ export default function BuyerOrders() {
                                 aria-label="Dismiss message"
                                 onClick={() => setNotice(null)}
                             >
-                                ✕
+                                <Icon name="close" size={14} />
                             </button>
                         </div>
                     )}
@@ -621,7 +622,7 @@ export default function BuyerOrders() {
                     {/* Orders list */}
                     {filtered.length === 0 ? (
                         <div className={styles.emptyState}>
-                            <div className={styles.emptyIcon}>📦</div>
+                            <div className={styles.emptyIcon}><Icon name="package" size={44} /></div>
                             <h3 className={styles.emptyTitle}>No orders here</h3>
                             <p className={styles.emptySub}>
                                 {activeTab === 'All'
@@ -633,13 +634,7 @@ export default function BuyerOrders() {
                                     className={styles.browseBtn}
                                     onClick={() => navigate('/')}
                                 >
-                                    Browse auctions
-                                </button>
-                                <button
-                                    className={extras.secondaryBtn}
-                                    onClick={() => navigate('/?mode=buy-now')}
-                                >
-                                    Browse Buy Now
+                                    Start browsing
                                 </button>
                             </div>
                         </div>

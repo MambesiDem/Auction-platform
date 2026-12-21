@@ -5,6 +5,7 @@ import ItemShell from './ItemShell';
 import AddToCartButton from '../../components/AddToCartButton';
 import { useCart } from '../../context/CartContext';
 import styles from './ItemPages.module.css';
+import Icon from '../../components/Icon';
 
 const TYPE_LABELS = {
     INDIVIDUAL: 'Individual seller',
@@ -98,7 +99,7 @@ export default function BuyNowDetail() {
                         if (pictures.length === 0) {
                             return (
                                 <div className={styles.imageWrap}>
-                                    <div className={styles.imagePlaceholder}>📦</div>
+                                    <div className={styles.imagePlaceholder}><Icon name="package" size={56} /></div>
                                 </div>
                             );
                         }

@@ -6,6 +6,7 @@ import { auctionDate } from '../../utils/auctionLifecycle';
 import AddToCartButton from '../../components/AddToCartButton';
 import browse from './BuyerBrowse.module.css';
 import styles from './BuyNowListings.module.css';
+import Icon from '../../components/Icon';
 
 const PAGE_SIZE = 24;
 const LOW_STOCK = 5;
@@ -176,7 +177,7 @@ export default function AllListings({
                     className={`${browse.filterToggle} ${showFilters ? browse.filterToggleActive : ''}`}
                     onClick={() => setShowFilters(!showFilters)}
                 >
-                    🎛 Filters {hasFilters && <span className={browse.filterDot} />}
+                    <Icon name="filter" size={16} /> Filters {hasFilters && <span className={browse.filterDot} />}
                 </button>
             </div>
 
@@ -229,7 +230,7 @@ export default function AllListings({
             {visible.length === 0 ? (
                 !error && (
                     <div className={browse.emptyState}>
-                        <div className={browse.emptyIcon}>🔍</div>
+                        <div className={browse.emptyIcon}><Icon name="search" size={44} /></div>
                         <h3 className={browse.emptyTitle}>Nothing found</h3>
                         <p className={browse.emptySub}>
                             {hasFilters || search.trim()
@@ -271,19 +272,19 @@ function AuctionCard({ auction, timer, saved, onToggleWatch, onBid, navigate }) 
                  onClick={() => navigate(`/buyer/auction/${auction.id}`)}>
                 {auction.imageUrl
                     ? <img src={auction.imageUrl} alt={auction.title} className={browse.cardImage} />
-                    : <div className={browse.cardImagePlaceholder}><span>📦</span></div>}
+                    : <div className={browse.cardImagePlaceholder}><span><Icon name="package" size={34} /></span></div>}
                 {timer && (
                     <span className={`${browse.timerBadge} ${
                         timer.state === 'upcoming' ? browse.timerUpcoming :
                         timer.state === 'ended' ? browse.timerEnded : browse.timerLive}`}>
-                        {timer.state === 'live' && '⏱ '}
+                        {timer.state === 'live' && (<><Icon name="clock" size={12} />{' '}</>)}
                         {timer.state === 'upcoming' ? `Starts ${timer.label}` : timer.label}
                     </span>
                 )}
                 {auction.extended && <span className={browse.extendedBadge}>+Extended</span>}
                 <button className={browse.wishlistBtn} onClick={e => onToggleWatch(e, auction.id)}
                         title={saved ? 'Remove from watchlist' : 'Add to watchlist'}>
-                    {saved ? '❤️' : '♡'}
+                    <Icon name="heart" size={18} fill={Boolean(saved)} />
                 </button>
             </div>
             <div className={browse.cardBody}>
@@ -323,7 +324,7 @@ function BuyNowCard({ item, navigate }) {
                  onClick={() => navigate(`/buyer/item/${item.id}`)}>
                 {item.imageUrl
                     ? <img src={item.imageUrl} alt={item.title} className={browse.cardImage} />
-                    : <div className={browse.cardImagePlaceholder}><span>📦</span></div>}
+                    : <div className={browse.cardImagePlaceholder}><span><Icon name="package" size={34} /></span></div>}
                 <span className={`${styles.badgeStock} ${soldOut ? styles.badgeSoldOut : low ? styles.badgeLow : ''}`}>
                     {soldOut ? 'Sold out' : low ? `Only ${item.stockQuantity} left` : `${item.stockQuantity} available`}
                 </span>

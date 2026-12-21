@@ -12,6 +12,7 @@ import AddressFields, {
     formatAddress,
 } from '../../components/AddressFields';
 import styles from '../../components/AddressUi.module.css';
+import Icon from '../../components/Icon';
 
 const PHONE = /^\+?[0-9 ]{9,15}$/;
 
@@ -215,7 +216,7 @@ export default function BuyerAddresses() {
                                     aria-label="Dismiss message"
                                     onClick={() => setNotice(null)}
                                 >
-                                    ✕
+                                    <Icon name="close" size={14} />
                                 </button>
                             </div>
                         )}

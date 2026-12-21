@@ -34,6 +34,9 @@ public class AuctionService {
     private int paymentMinutes;
     @Value("${auction.offer-minutes:15}")
     private int offerMinutes;
+    /** How many buyers get a turn to pay (the winner and the runners-up) before the seller decides. */
+    @Value("${auction.max-payment-attempts:3}")
+    private int maxPaymentAttempts;
 
     public AuctionService(AuctionRepository a,UserRepository u,BidRepository b,
                           PaymentRepository p,DeliveryRepository d,OrderService o,
@@ -111,7 +114,7 @@ public class AuctionService {
     public List<AuctionItem> getMyListings(String email,int page,int size){
         Set<UUID> profileIds=sellerAccess.profileIds(user(email));
         if(profileIds.isEmpty())return List.of();
-        return auctions.findBySellerProfileIdInOrderByStartTimeDesc(profileIds,page(page,size));
+        return auctions.findVisibleBySellerProfileIds(profileIds,page(page,size));
     }
     public List<AuctionItem> getMyWins(String email,int page,int size){
         return auctions.findByWinnerIdOrderByEndTimeDesc(user(email).getId(),page(page,size));
@@ -197,15 +200,44 @@ public class AuctionService {
     @Transactional
     public void deleteAuction(UUID id,String owner){
         AuctionItem a=lock(id);requireOwner(a,owner);
+        // An auction nobody paid for is hidden from the seller's list. Its history is kept.
+        if(isUnpaid(a)){
+            a.setArchived(true);
+            auctions.save(a);notifyChanged(id,"/topic/auction-updated");
+            return;
+        }
         if(bids.existsByAuctionItemId(id) || orders.findByAuctionId(id).isPresent() || payments.findByAuctionItemId(id).isPresent() || deliveries.findByAuctionItemId(id).isPresent()) throw new IllegalArgumentException("This auction has transaction history and cannot be deleted. Keep it for your records.");
         releaseStock(a,"Auction deleted");
         auctions.delete(a);notifyChanged(id,"/topic/auction-updated");
     }
+    /** Reopens for the usual 24 hours. */
     @Transactional
     public AuctionItem reopenAuction(UUID id,String owner){
+        return reopenAuction(id,owner,24*60);
+    }
+    /**
+     * An auction nobody paid for: it ended with a winner, every buyer who got a turn let it lapse,
+     * and nothing is waiting or paid. The seller decides whether to reopen or remove it.
+     */
+    boolean isUnpaid(AuctionItem a){
+        if(a.isActive() || a.getWinner()==null || !a.isOfferWorkflowFinished()) return false;
+        if(offers.existsByAuctionIdAndStatus(a.getId(),RunnerUpOffer.Status.OFFERED)) return false;
+        for(Order o:ordersForAuction(a.getId()))
+            if(o.getStatus()!=OrderStatus.CANCELLED) return false;
+        return !payments.existsByAuctionItemIdAndStatusIn(a.getId(),
+                List.of(PaymentStatus.PENDING,PaymentStatus.HELD,PaymentStatus.REVIEW_REQUIRED,
+                        PaymentStatus.REFUND_REQUESTED,PaymentStatus.RELEASE_REQUESTED,PaymentStatus.RELEASED))
+                && deliveries.findByAuctionItemId(a.getId()).isEmpty();
+    }
+    /** Reopens a closed auction that has no buyer, for a period the seller chooses (1 hour to 30 days). */
+    @Transactional
+    public AuctionItem reopenAuction(UUID id,String owner,int durationMinutes){
         AuctionItem old=lock(id);requireOwner(old,owner);
-        if(old.isActive() || old.getWinner()!=null)
-            throw new IllegalArgumentException("Only a closed auction without a winner can be relisted.");
+        if(durationMinutes<60 || durationMinutes>30*24*60)
+            throw new IllegalArgumentException("Choose a period between 1 hour and 30 days.");
+        boolean unpaid=isUnpaid(old);
+        if(old.isActive() || (old.getWinner()!=null && !unpaid))
+            throw new IllegalArgumentException("Only a closed auction without a buyer can be relisted.");
         // New identity and empty bid history; the old auction remains untouched.
         AuctionItem a=new AuctionItem();
         a.setTitle(old.getTitle());
@@ -215,10 +247,14 @@ public class AuctionService {
         a.setStartingPrice(old.getStartingPrice());
         a.setReservePrice(old.getReservePrice());
         a.setStartTime(AppTime.now().plusMinutes(1));
-        a.setEndTime(AppTime.now().plusHours(24));
+        a.setEndTime(AppTime.now().plusMinutes(1).plusMinutes(durationMinutes));
         a.setSellerProfile(old.getSellerProfile());
         // A relisted auction sets aside a fresh unit from the same product, if it still has one.
-        return createAuction(a,owner,old.getProductListingId(),old.getStockBranchId());
+        AuctionItem fresh=createAuction(a,owner,old.getProductListingId(),old.getStockBranchId());
+        // The old one is now replaced, so it leaves the seller's list and cannot be relisted twice.
+        old.setArchived(true);
+        auctions.save(old);
+        return fresh;
     }
     /** Why an unpaid auction order was cancelled. The reassignment step recognises both. */
     public static final String PAYMENT_EXPIRED_REASON = "Payment deadline expired without a confirmed or unresolved payment";
@@ -251,7 +287,8 @@ public class AuctionService {
         Set<UUID> committed=new HashSet<>();
         // Each prior buyer is retained in order history and never offered the same item again.
         for(Order o:ordersForAuction(id)) committed.add(o.getBuyer().getId());
-        for(int offset=0;;offset++){
+        // After a few buyers have had their turn, stop waiting and let the seller decide.
+        for(int offset=0;committed.size()<maxPaymentAttempts;offset++){
             List<Bid> candidates=bids.findByAuctionItemIdOrderByAmountDescTimestampAsc(id,PageRequest.of(offset,100));
             for(Bid b:candidates){
                 UUID buyer=b.getBidder().getId();

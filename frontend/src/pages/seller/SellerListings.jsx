@@ -40,6 +40,11 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
     const [payments, setPayments] = useState([]);
     const [deliveries, setDeliveries] = useState([]);
     const [loading, setLoading] = useState(true);
+    // Reopen: which auction is being reopened and for how long.
+    const [reopenId, setReopenId] = useState(null);
+    const [reopenAmount, setReopenAmount] = useState('1');
+    const [reopenUnit, setReopenUnit] = useState('days');
+    const [reopenBusy, setReopenBusy] = useState(false);
     const [form, setForm] = useState(EMPTY_FORM);
     const [formError, setFormError] = useState('');
     const [formSuccess, setFormSuccess] = useState('');
@@ -244,7 +249,7 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
     };
 
     const handleDelete = async (auctionId) => {
-        if (!window.confirm('Are you sure you want to delete this auction?')) return;
+        if (!window.confirm('Remove this auction from your list?')) return;
         setDeletingId(auctionId);
         try {
             await axiosInstance.delete(`/api/auctions/${auctionId}`);
@@ -267,13 +272,28 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
         }
     };
 
+    const startReopen = (auctionId) => {
+        setReopenId(auctionId);
+        setReopenAmount('1');
+        setReopenUnit('days');
+    };
+
     const handleReopen = async (auctionId) => {
-        if (!window.confirm('Reopen this auction for 24 hours?')) return;
+        const amount = Number(reopenAmount);
+        const minutes = Math.round(amount * (reopenUnit === 'days' ? 1440 : 60));
+        if (!amount || minutes < 60 || minutes > 30 * 1440) {
+            alert('Choose a period between 1 hour and 30 days.');
+            return;
+        }
+        setReopenBusy(true);
         try {
-            await axiosInstance.put(`/api/auctions/${auctionId}/reopen`);
+            await axiosInstance.put(`/api/auctions/${auctionId}/reopen`, { durationMinutes: minutes });
+            setReopenId(null);
             fetchData();
         } catch (err) {
             alert(err.response?.data?.message || 'Failed to reopen auction.');
+        } finally {
+            setReopenBusy(false);
         }
     };
 
@@ -571,8 +591,8 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                                     auctionDelivery.status !== 'CANCELLED';
                                 const canEdit = auctionState(auction, clock) !== 'Closed'
                                     && !auction.hasBids && !auction.winnerEmail && !auction.orderStatus;
-                                const canDelete = !auction.hasBids && !auction.winnerEmail && !auction.orderStatus
-                                    && !auctionPayment && !auctionDelivery && !paymentLocked && !deliveryLocked;
+                                const canDelete = auction.noBuyer || (!auction.hasBids && !auction.winnerEmail && !auction.orderStatus
+                                    && !auctionPayment && !auctionDelivery && !paymentLocked && !deliveryLocked);
 
                                 return (
                                     <div key={auction.id} className={styles.listingCard}>
@@ -635,7 +655,7 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                                                     <div className={styles.metaItem}>
                                                         <span className={styles.metaLabel}>Payment</span>
                                                         <span className={styles.textAmber}>
-                                                            Awaiting payment
+                                                            {auction.noBuyer ? 'Nobody paid. Reopen or remove it.' : 'Awaiting payment'}
                                                         </span>
                                                     </div>
                                                 )}
@@ -645,7 +665,7 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                                         {/* Actions */}
                                         <div className={styles.listingActions}>
                                             {/* Create delivery */}
-                                            {!auction.active && auction.winnerEmail &&
+                                            {!auction.active && auction.winnerEmail && !auction.noBuyer &&
                                              !deliveryExistsFor(auction.id) && (
                                                 <button
                                                     className={styles.actionBtn}
@@ -670,14 +690,47 @@ export default function SellerListings({ embedded = false, createSignal = 0 }) {
                                                 </span>
                                             )}
 
-                                            {/* Reopen */}
-                                            {!auction.active && !auction.winnerEmail && (
+                                            {/* Reopen, with a period the seller chooses */}
+                                            {auction.canRelist && reopenId !== auction.id && (
                                                 <button
                                                     className={styles.actionBtn}
-                                                    onClick={() => handleReopen(auction.id)}
+                                                    onClick={() => startReopen(auction.id)}
                                                 >
                                                     Reopen
                                                 </button>
+                                            )}
+                                            {auction.canRelist && reopenId === auction.id && (
+                                                <span className={styles.reopenRow}>
+                                                    <label>Run for{' '}
+                                                        <input
+                                                            type="number" min="1" max="720"
+                                                            className={styles.reopenInput}
+                                                            value={reopenAmount}
+                                                            onChange={e => setReopenAmount(e.target.value)}
+                                                        />
+                                                    </label>
+                                                    <select
+                                                        className={styles.reopenInput}
+                                                        value={reopenUnit}
+                                                        onChange={e => setReopenUnit(e.target.value)}
+                                                    >
+                                                        <option value="hours">hours</option>
+                                                        <option value="days">days</option>
+                                                    </select>
+                                                    <button
+                                                        className={styles.actionBtn}
+                                                        disabled={reopenBusy}
+                                                        onClick={() => handleReopen(auction.id)}
+                                                    >
+                                                        {reopenBusy ? '...' : 'Reopen now'}
+                                                    </button>
+                                                    <button
+                                                        className={styles.actionBtn}
+                                                        onClick={() => setReopenId(null)}
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </span>
                                             )}
 
                                             {/* Edit, until the first bid */}

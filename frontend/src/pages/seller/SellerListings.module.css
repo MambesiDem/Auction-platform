@@ -455,3 +455,18 @@
     min-width: 0;
 }
 .hint { font-size: 11px; color: var(--text-secondary); }
+
+.reopenRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+}
+.reopenInput {
+    width: 70px;
+    padding: 5px 8px;
+    border: 0.5px solid #D1D5DB;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+}

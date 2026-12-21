@@ -95,9 +95,13 @@ public class AuctionController {
     public AuctionResponse close(@PathVariable UUID id,Authentication a){
         return one(service.closeAuction(id),a);
     }
+    public record ReopenRequest(Integer durationMinutes){}
+
+    /** Reopens a closed auction that has no buyer. The seller chooses how long it runs. */
     @PutMapping("/{id}/reopen")
-    public AuctionResponse relist(@PathVariable UUID id,Authentication a){
-        return one(service.reopenAuction(id,user(a).getEmail()),a);
+    public AuctionResponse relist(@PathVariable UUID id,@RequestBody(required=false) ReopenRequest request,Authentication a){
+        int minutes=request==null||request.durationMinutes()==null?24*60:request.durationMinutes();
+        return one(service.reopenAuction(id,user(a).getEmail(),minutes),a);
     }
 
     public record OfferView(UUID id,UUID auctionId,String title,double amount,

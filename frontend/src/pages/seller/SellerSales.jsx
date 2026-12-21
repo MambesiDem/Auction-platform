@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BarcodeCamera, { cameraScanSupported } from '../../components/BarcodeCamera';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import SellerShell from '../../components/SellerShell';
 import Icon from '../../components/Icon';
@@ -39,6 +39,34 @@ const periodStart = (period) => {
     return start;
 };
 
+// Minutes since midnight of a time field ("14:30"). Empty means "not set".
+const minutesOf = (text) => {
+    if (!text) return null;
+    const [h, m] = text.split(':').map(Number);
+    return h * 60 + m;
+};
+
+// Is a moment inside the optional time-of-day window? A window like 22:00 to 02:00 runs over midnight.
+const inTimeWindow = (moment, fromText, toText) => {
+    const from = minutesOf(fromText);
+    const to = minutesOf(toText);
+    if (from === null && to === null) return true;
+    const at = moment.getHours() * 60 + moment.getMinutes();
+    if (from !== null && to !== null && from > to) return at >= from || at <= to;
+    if (from !== null && at < from) return false;
+    if (to !== null && at > to) return false;
+    return true;
+};
+
+// Is a sale inside the optional date range (inclusive) and time-of-day window?
+const matchesFilter = (moment, filter) => {
+    if (filter.fromDate && moment < new Date(`${filter.fromDate}T00:00:00`)) return false;
+    if (filter.toDate && moment > new Date(`${filter.toDate}T23:59:59.999`)) return false;
+    return inTimeWindow(moment, filter.fromTime, filter.toTime);
+};
+
+const NO_FILTER = { fromDate: '', toDate: '', fromTime: '', toTime: '' };
+
 // Online payments that count as sales: confirmed by the payment provider and not refunded.
 const COUNTED_ONLINE = ['HELD', 'RELEASE_REQUESTED', 'RELEASED'];
 
@@ -50,6 +78,8 @@ export default function SellerSales() {
     const [hasMore, setHasMore] = useState(false);
     const [loading, setLoading] = useState(true);
     const [notice, setNotice] = useState(null);
+    const [filter, setFilter] = useState(NO_FILTER);
+    const [reportTime, setReportTime] = useState({ fromTime: '', toTime: '' });
 
     // The report: online and in-person sales side by side.
     const [period, setPeriod] = useState('today');
@@ -75,8 +105,28 @@ export default function SellerSales() {
     // One code per sale attempt. A retry of the same attempt cannot record it twice.
     const requestKey = useRef(newKey());
 
+    const filtering = Object.values(filter).some(Boolean);
+
     const loadSales = useCallback(async (nextPage = 0) => {
         try {
+            if (filtering) {
+                // With a filter on, look through the sales back to the start of the date range.
+                const earliest = filter.fromDate ? new Date(`${filter.fromDate}T00:00:00`) : null;
+                let rows = [];
+                for (let next = 0; next < 25; next += 1) {
+                    const response = await axiosInstance.get('/api/in-person-sales/mine', {
+                        params: { page: next, size: 100 },
+                    });
+                    const batch = response.data.content;
+                    rows = rows.concat(batch);
+                    const oldest = batch.length ? new Date(batch[batch.length - 1].createdAt) : null;
+                    if (response.data.last || !oldest || (earliest && oldest < earliest)) break;
+                }
+                setSales(rows.filter(sale => matchesFilter(new Date(sale.createdAt), filter)));
+                setPage(0);
+                setHasMore(false);
+                return;
+            }
             const response = await axiosInstance.get('/api/in-person-sales/mine', {
                 params: { page: nextPage, size: 20 },
             });
@@ -90,7 +140,7 @@ export default function SellerSales() {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [filter, filtering]);
 
     useEffect(() => { loadSales(0); }, [loadSales]);
 
@@ -111,12 +161,14 @@ export default function SellerSales() {
                 if (response.data.last || !oldest || oldest < start) break;
             }
             inPerson = inPerson.filter(sale =>
-                sale.status === 'COMPLETED' && new Date(sale.createdAt) >= start);
+                sale.status === 'COMPLETED' && new Date(sale.createdAt) >= start
+                && inTimeWindow(new Date(sale.createdAt), reportTime.fromTime, reportTime.toTime));
 
             const paymentsRes = await axiosInstance.get('/api/payments/my-earnings');
             const online = (paymentsRes.data || []).filter(payment =>
                 COUNTED_ONLINE.includes(payment.status)
-                && payment.paidAt && new Date(payment.paidAt) >= start);
+                && payment.paidAt && new Date(payment.paidAt) >= start
+                && inTimeWindow(new Date(payment.paidAt), reportTime.fromTime, reportTime.toTime));
 
             setReport({
                 onlineCount: online.length,
@@ -128,7 +180,7 @@ export default function SellerSales() {
         } catch (err) {
             setReportError(errorText(err, 'Could not load the sales report.'));
         }
-    }, []);
+    }, [reportTime]);
 
     useEffect(() => { loadReport(period); }, [loadReport, period]);
 
@@ -529,6 +581,20 @@ export default function SellerSales() {
                                 ))}
                             </select>
                         </div>
+                        <div className={styles.timeRow}>
+                            <span className={styles.muted}>Time of day (optional)</span>
+                            <input type="time" className={styles.periodSelect} aria-label="From time"
+                                   value={reportTime.fromTime}
+                                   onChange={e => setReportTime(t => ({ ...t, fromTime: e.target.value }))} />
+                            <span className={styles.muted}>to</span>
+                            <input type="time" className={styles.periodSelect} aria-label="To time"
+                                   value={reportTime.toTime}
+                                   onChange={e => setReportTime(t => ({ ...t, toTime: e.target.value }))} />
+                            {(reportTime.fromTime || reportTime.toTime) && (
+                                <button type="button" className={styles.linkBtn}
+                                        onClick={() => setReportTime({ fromTime: '', toTime: '' })}>Clear</button>
+                            )}
+                        </div>
                         {reportError && <div className={styles.alertError} role="alert">{reportError}</div>}
                         {report ? (
                             <>
@@ -577,12 +643,43 @@ export default function SellerSales() {
                 )}
 
                 <h2 className={styles.listTitle}>Recent sales</h2>
+                <div className={styles.filterRow}>
+                    <label className={styles.filterField}>
+                        <span className={styles.muted}>From date</span>
+                        <input type="date" className={styles.periodSelect} value={filter.fromDate}
+                               onChange={e => setFilter(f => ({ ...f, fromDate: e.target.value }))} />
+                    </label>
+                    <label className={styles.filterField}>
+                        <span className={styles.muted}>To date</span>
+                        <input type="date" className={styles.periodSelect} value={filter.toDate}
+                               onChange={e => setFilter(f => ({ ...f, toDate: e.target.value }))} />
+                    </label>
+                    <label className={styles.filterField}>
+                        <span className={styles.muted}>From time (optional)</span>
+                        <input type="time" className={styles.periodSelect} value={filter.fromTime}
+                               onChange={e => setFilter(f => ({ ...f, fromTime: e.target.value }))} />
+                    </label>
+                    <label className={styles.filterField}>
+                        <span className={styles.muted}>To time (optional)</span>
+                        <input type="time" className={styles.periodSelect} value={filter.toTime}
+                               onChange={e => setFilter(f => ({ ...f, toTime: e.target.value }))} />
+                    </label>
+                    {filtering && (
+                        <button type="button" className={styles.linkBtn} onClick={() => setFilter(NO_FILTER)}>
+                            Clear filter
+                        </button>
+                    )}
+                </div>
                 {loading ? (
                     <p className={styles.muted}>Loading your sales...</p>
                 ) : sales.length === 0 ? (
                     <div className={styles.empty}>
-                        <p className={styles.emptyTitle}>No in-person sales yet</p>
-                        <p className={styles.muted}>Record your first sale with the New sale button.</p>
+                        <p className={styles.emptyTitle}>
+                            {filtering ? 'No sales match this filter' : 'No in-person sales yet'}
+                        </p>
+                        <p className={styles.muted}>
+                            {filtering ? 'Try a wider date or time range.' : 'Record your first sale with the New sale button.'}
+                        </p>
                     </div>
                 ) : (
                     <div className={styles.list}>
@@ -597,7 +694,16 @@ export default function SellerSales() {
                                         {sale.branchId && branchName(sale.branchId) ? ` · ${branchName(sale.branchId)}` : ''}
                                     </span>
                                     <span className={styles.saleItems}>
-                                        {sale.lines.map(line => `${line.quantity} × ${line.title}`).join(', ')}
+                                        {sale.lines.map((line, index) => (
+                                            <span key={`${line.productId}-${index}`}>
+                                                {index > 0 && ', '}
+                                                {line.quantity} ×{' '}
+                                                <Link className={styles.itemLink}
+                                                      to={`/seller/items?tab=buynow&item=${line.productId}&q=${encodeURIComponent(line.title)}`}>
+                                                    {line.title}
+                                                </Link>
+                                            </span>
+                                        ))}
                                     </span>
                                     {sale.status === 'VOIDED' && (
                                         <span className={styles.voidNote}>Voided: {sale.voidReason}</span>

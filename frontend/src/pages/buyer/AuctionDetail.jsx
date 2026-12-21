@@ -6,6 +6,7 @@ import BidModal from '../../components/BidModal';
 import useLoginGate from '../../utils/useLoginGate';
 import ItemShell from './ItemShell';
 import styles from './ItemPages.module.css';
+import Icon from '../../components/Icon';
 
 const TYPE_LABELS = {
     INDIVIDUAL: 'Individual seller',
@@ -43,7 +44,7 @@ function describe(auction) {
 
     if (!auction.active) return { state: 'ended', label: 'Closed' };
     if (now < start) return { state: 'upcoming', label: `Starts in ${countdown(start - now)}` };
-    if (now < end) return { state: 'live', label: `⏱ ${countdown(end - now)} left` };
+    if (now < end) return { state: 'live', label: `${countdown(end - now)} left` };
     return { state: 'ended', label: 'Ended' };
 }
 
@@ -117,7 +118,7 @@ export default function AuctionDetail() {
                     {auction.imageUrl ? (
                         <img src={auction.imageUrl} alt={auction.title} className={styles.image} />
                     ) : (
-                        <div className={styles.imagePlaceholder}>📦</div>
+                        <div className={styles.imagePlaceholder}><Icon name="package" size={56} /></div>
                     )}
                 </div>
 

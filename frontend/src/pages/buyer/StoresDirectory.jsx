@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import ItemShell from './ItemShell';
 import styles from './StoresDirectory.module.css';
+import Icon from '../../components/Icon';
 
 const PAGE_SIZE = 24;
 
@@ -83,7 +84,7 @@ export default function StoresDirectory() {
 
                 {!loading && !error && stores.length === 0 && (
                     <div className={styles.empty}>
-                        <div className={styles.emptyIcon}>🏪</div>
+                        <div className={styles.emptyIcon}><Icon name="store" size={44} /></div>
                         <h3 className={styles.emptyTitle}>No stores found</h3>
                         <p className={styles.emptySub}>
                             {q ? 'Try a different name.' : 'No stores are open yet. Check back soon.'}

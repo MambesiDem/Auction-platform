@@ -8,6 +8,7 @@ import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import BidModal from '../../components/BidModal';
 import styles from './BuyerWatchlist.module.css';
+import Icon from '../../components/Icon';
 
 export default function BuyerWatchlist() {
     const { user } = useAuth();
@@ -110,7 +111,7 @@ export default function BuyerWatchlist() {
 
                     {items.length === 0 ? (
                         <div className={styles.emptyState}>
-                            <div className={styles.emptyIcon}>❤️</div>
+                            <div className={styles.emptyIcon}><Icon name="heart" size={44} /></div>
                             <h3 className={styles.emptyTitle}>Your watchlist is empty</h3>
                             <p className={styles.emptySub}>
                                 Save auctions you're interested in and track them here.
@@ -119,7 +120,7 @@ export default function BuyerWatchlist() {
                                 className={styles.browseBtn}
                                 onClick={() => navigate('/')}
                             >
-                                Browse auctions
+                                Start browsing
                             </button>
                         </div>
                     ) : (
@@ -142,7 +143,7 @@ export default function BuyerWatchlist() {
                                                     className={styles.cardImage}
                                                 />
                                             ) : (
-                                                <div className={styles.cardImagePlaceholder}>📦</div>
+                                                <div className={styles.cardImagePlaceholder}><Icon name="package" size={34} /></div>
                                             )}
                                             {timer && (
                                                 <span className={`${styles.timerBadge} ${
@@ -159,7 +160,7 @@ export default function BuyerWatchlist() {
                                                 disabled={removing === auction.id}
                                                 title="Remove from watchlist"
                                             >
-                                                {removing === auction.id ? '...' : '❤️'}
+                                                {removing === auction.id ? '...' : <Icon name="heart" size={18} fill />}
                                             </button>
                                         </div>
 

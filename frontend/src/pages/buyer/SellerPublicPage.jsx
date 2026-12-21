@@ -9,6 +9,7 @@ import SellerActions from './SellerActions';
 import styles from './ItemPages.module.css';
 import previewStyles from './SellerPreview.module.css';
 import browse from './BuyerBrowse.module.css';
+import Icon from '../../components/Icon';
 
 const TYPE_LABELS = {
     INDIVIDUAL: 'Individual seller',
@@ -215,7 +216,7 @@ export default function SellerPublicPage({ preview = false }) {
                                 {auction.imageUrl ? (
                                     <img src={auction.imageUrl} alt={auction.title} className={browse.cardImage} />
                                 ) : (
-                                    <div className={browse.cardImagePlaceholder}><span>📦</span></div>
+                                    <div className={browse.cardImagePlaceholder}><span><Icon name="package" size={34} /></span></div>
                                 )}
                             </div>
                             <div className={browse.cardBody}>
@@ -253,7 +254,7 @@ export default function SellerPublicPage({ preview = false }) {
                                 {item.imageUrl ? (
                                     <img src={item.imageUrl} alt={item.title} className={browse.cardImage} />
                                 ) : (
-                                    <div className={browse.cardImagePlaceholder}><span>📦</span></div>
+                                    <div className={browse.cardImagePlaceholder}><span><Icon name="package" size={34} /></span></div>
                                 )}
                             </div>
                             <div className={browse.cardBody}>

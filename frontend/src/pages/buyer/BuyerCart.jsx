@@ -7,6 +7,7 @@ import useLoginGate from '../../utils/useLoginGate';
 import { formatAddress } from '../../components/AddressFields';
 import ItemShell from './ItemShell';
 import styles from './BuyerCart.module.css';
+import Icon from '../../components/Icon';
 
 const rand = (value) =>
     `R${Number(value || 0).toLocaleString('en-US', {
@@ -235,7 +236,7 @@ export default function BuyerCart() {
                                 <li key={line.id} className={styles.line}>
                                     {line.view.imageUrl
                                         ? <img src={line.view.imageUrl} alt={line.view.title} className={styles.thumb} />
-                                        : <div className={styles.thumbEmpty} aria-hidden="true">📦</div>}
+                                        : <div className={styles.thumbEmpty} aria-hidden="true"><Icon name="package" size={26} /></div>}
                                     <div className={styles.lineInfo}>
                                         <Link to={`/buyer/item/${line.id}`} className={styles.lineTitle}>
                                             {line.view.title}

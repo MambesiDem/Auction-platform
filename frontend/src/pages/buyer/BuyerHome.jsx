@@ -10,6 +10,7 @@ import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import BidModal from '../../components/BidModal';
 import styles from './BuyerHome.module.css';
+import Icon from '../../components/Icon';
 
 export default function BuyerHome() {
     const { user } = useAuth();
@@ -52,8 +53,8 @@ export default function BuyerHome() {
             const won = winsRes.status === 'fulfilled' ? winsRes.value.data : [];
             const jobs = deliveriesRes.status === 'fulfilled' ? deliveriesRes.value.data : [];
             setRecentActivity([
-                ...won.slice(0,3).map(a => ({ id: 'win-'+a.id, icon: '🏆', text: 'You won an auction', sub: a.title, time: 'Recently' })),
-                ...jobs.slice(0,3).map(d => ({ id: 'del-'+d.id, icon: '📦', text: 'Delivery '+d.status.toLowerCase().replaceAll('_',' '), sub:d.auctionTitle, time:'Recently' }))
+                ...won.slice(0,3).map(a => ({ id: 'win-'+a.id, icon: 'trophy', text: 'You won an auction', sub: a.title, time: 'Recently' })),
+                ...jobs.slice(0,3).map(d => ({ id: 'del-'+d.id, icon: 'package', text: 'Delivery '+d.status.toLowerCase().replaceAll('_',' '), sub:d.auctionTitle, time:'Recently' }))
             ].slice(0,6));
 
         } catch (err) {
@@ -150,7 +151,7 @@ export default function BuyerHome() {
                         <div className={styles.hero}>
                             <div className={styles.heroText}>
                                 <p className={styles.heroGreeting}>
-                                    Good {getTimeOfDay()}, {user?.fullName?.split(' ')[0]} 👋
+                                    Good {getTimeOfDay()}, {user?.fullName?.split(' ')[0]}
                                 </p>
                                 <h1 className={styles.heroTitle}>
                                     Great finds are<br/>closer than you think.
@@ -174,13 +175,13 @@ export default function BuyerHome() {
                         {/* Stats */}
                         <div className={styles.stats}>
                             {[
-                                { icon: '⚡', value: myActiveBids.filter(a => auctionState(a, clock) !== 'Closed').length, label: 'Active Bids', link: '/buyer/bids' },
-                                { icon: '🏆', value: myWins.length, label: 'Won Auctions', link: '/buyer/orders' },
-                                { icon: '📦', value: pendingDeliveries, label: 'Orders', link: '/buyer/orders' },
-                                { icon: '❤️', value: watchlistCount, label: 'Watchlist', link: '/buyer/watchlist' },
+                                { icon: 'gavel', value: myActiveBids.filter(a => auctionState(a, clock) !== 'Closed').length, label: 'Active Bids', link: '/buyer/bids' },
+                                { icon: 'trophy', value: myWins.length, label: 'Won Auctions', link: '/buyer/orders' },
+                                { icon: 'package', value: pendingDeliveries, label: 'Orders', link: '/buyer/orders' },
+                                { icon: 'heart', value: watchlistCount, label: 'Watchlist', link: '/buyer/watchlist' },
                             ].map(stat => (
                                 <div key={stat.label} className={styles.statCard} onClick={() => navigate(stat.link)}>
-                                    <span className={styles.statIcon}>{stat.icon}</span>
+                                    <span className={styles.statIcon}><Icon name={stat.icon} size={22} /></span>
                                     <div>
                                         <p className={styles.statValue}>{stat.value}</p>
                                         <p className={styles.statLabel}>{stat.label}</p>
@@ -210,7 +211,7 @@ export default function BuyerHome() {
                                                     {auction.imageUrl ? (
                                                         <img src={auction.imageUrl} alt={auction.title} className={styles.auctionImg} />
                                                     ) : (
-                                                        <div className={styles.auctionImgPlaceholder}>📦</div>
+                                                        <div className={styles.auctionImgPlaceholder}><Icon name="package" size={30} /></div>
                                                     )}
                                                     <div className={styles.auctionInfo}>
                                                         <p className={styles.auctionTitle}>
@@ -270,7 +271,7 @@ export default function BuyerHome() {
                                                     {auction.imageUrl ? (
                                                         <img src={auction.imageUrl} alt={auction.title} className={styles.auctionImg} />
                                                     ) : (
-                                                        <div className={styles.auctionImgPlaceholder}>🏆</div>
+                                                        <div className={styles.auctionImgPlaceholder}><Icon name="trophy" size={30} /></div>
                                                     )}
                                                     <div className={styles.auctionInfo}>
                                                         <p className={styles.auctionTitle}>{auction.title}</p>
@@ -279,7 +280,7 @@ export default function BuyerHome() {
                                                         </p>
                                                         {canPay && (
                                                             <p className={styles.urgentText}>
-                                                                ⏱ Pay within {paymentTimer || 'the payment deadline'}
+                                                                <Icon name="clock" size={14} /> Pay within {paymentTimer || 'the payment deadline'}
                                                             </p>
                                                         )}
                                                     </div>
@@ -336,7 +337,7 @@ export default function BuyerHome() {
                                                         {auction.imageUrl ? (
                                                             <img src={auction.imageUrl} alt={auction.title} className={styles.cardImg} />
                                                         ) : (
-                                                            <div className={styles.cardImgPlaceholder}>📦</div>
+                                                            <div className={styles.cardImgPlaceholder}><Icon name="package" size={30} /></div>
                                                         )}
                                                         <div className={styles.cardBody}>
                                                             <p className={styles.cardTitle}>
@@ -353,7 +354,7 @@ export default function BuyerHome() {
                                                             )}
                                                             <p className={styles.cardPrice}>R{auction.currentPrice?.toLocaleString()}</p>
                                                             <p className={styles.cardMeta}>
-                                                                {timer?.state === 'live' && `⏱ ${timer.label}`}
+                                                                {timer?.state === 'live' && <><Icon name="clock" size={12} /> {timer.label}</>}
                                                                 {timer?.state === 'upcoming' && 'Upcoming'}
                                                             </p>
                                                         </div>
@@ -386,7 +387,7 @@ export default function BuyerHome() {
                                     ) : (
                                         recentActivity.map(item => (
                                             <div key={item.id} className={styles.activityRow}>
-                                                <span className={styles.activityIcon}>{item.icon}</span>
+                                                <span className={styles.activityIcon}><Icon name={item.icon} size={18} /></span>
                                                 <div className={styles.activityInfo}>
                                                     <p className={styles.activityText}>{item.text}</p>
                                                     <p className={styles.activitySub}>{item.sub}</p>

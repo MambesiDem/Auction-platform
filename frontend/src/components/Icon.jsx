@@ -27,12 +27,15 @@ const PATHS = {
     'user-plus': <><circle cx="10" cy="8" r="4" /><path d="M2 21a8 8 0 0 1 16 0" /><path d="M19 8v6M16 11h6" /></>,
     gavel: <><path d="M13.5 3.5l5 5-3.2 3.2-5-5z" /><path d="M8.5 8.5l5 5" /><path d="M11.5 11.5L4 19" /><path d="M13 21h8" /></>,
     logout: <><path d="M9 21H5V3h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></>,
+    filter: <><path d="M4 6h16" /><path d="M7 12h10" /><path d="M10 18h4" /></>,
+    edit: <><path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" /></>,
+    trophy: <><path d="M8 4h8v5a4 4 0 0 1-8 0V4z" /><path d="M8 6H4v2a3 3 0 0 0 4 2.8" /><path d="M16 6h4v2a3 3 0 0 1-4 2.8" /><path d="M12 13v4" /><path d="M8 20h8" /><path d="M10 17h4" /></>,
     eye: <><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
 };
 
 export const isIconName = (name) => typeof name === 'string' && Object.prototype.hasOwnProperty.call(PATHS, name);
 
-export default function Icon({ name, size = 18, strokeWidth = 1.8, className }) {
+export default function Icon({ name, size = 18, strokeWidth = 1.8, className, fill = false }) {
     if (!isIconName(name)) return null;
 
     return (
@@ -41,7 +44,7 @@ export default function Icon({ name, size = 18, strokeWidth = 1.8, className }) 
             width={size}
             height={size}
             viewBox="0 0 24 24"
-            fill="none"
+            fill={fill ? 'currentColor' : 'none'}
             stroke="currentColor"
             strokeWidth={strokeWidth}
             strokeLinecap="round"

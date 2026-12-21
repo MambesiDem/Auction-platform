@@ -410,3 +410,5 @@
         grid-template-columns: 1fr;
     }
 }
+.wishlistBtn { color: var(--red); }
+.emptyIcon { color: var(--text-muted); }

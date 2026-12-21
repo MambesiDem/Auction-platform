@@ -116,6 +116,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,
                                 "/api/product-listings/*/buy").hasAuthority("BUYER")
 
+                        // The cart: anyone can look up what is in theirs; buying needs a shopper account.
+                        .requestMatchers(HttpMethod.POST, "/api/cart/lookup").permitAll()
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/cart/delivery-estimate",
+                                "/api/cart/checkout").hasAnyAuthority("BUYER", "SELLER")
+
                         .requestMatchers(HttpMethod.GET,
                                 "/api/seller-profiles/mine").hasAuthority("SELLER")
 

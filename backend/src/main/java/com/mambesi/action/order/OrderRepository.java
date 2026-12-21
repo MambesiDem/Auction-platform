@@ -93,4 +93,12 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
             @Param("status") OrderStatus status,
             @Param("now") LocalDateTime now
     );
+
+    /** True when the buyer already has an order in this status that holds the listing on a line. */
+    @org.springframework.data.jpa.repository.Query("select count(l) > 0 from OrderLine l "
+            + "where l.order.buyer.id = :buyerId and l.productListing.id = :listingId "
+            + "and l.order.status = :status")
+    boolean existsLineForBuyer(@org.springframework.data.repository.query.Param("buyerId") UUID buyerId,
+                               @org.springframework.data.repository.query.Param("listingId") UUID listingId,
+                               @org.springframework.data.repository.query.Param("status") OrderStatus status);
 }

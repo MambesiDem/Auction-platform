@@ -30,6 +30,8 @@ public interface ProductListingRepository
     @Query("select p from ProductListing p where p.id = :id")
     Optional<ProductListing> findByIdForUpdate(@Param("id") UUID id);
 
+    Optional<ProductListing> findFirstBySellerProfileId(UUID sellerProfileId);
+
     Page<ProductListing> findBySellerProfileIdInAndStatus(
             Collection<UUID> profileIds, ProductListing.Status status, Pageable pageable);
 

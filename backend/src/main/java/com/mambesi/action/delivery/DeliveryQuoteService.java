@@ -118,6 +118,19 @@ public class DeliveryQuoteService {
         return priceFor(distance.km(), distance.source());
     }
 
+    /**
+     * What delivery from one store to one of the buyer's saved addresses would cost. Used in the cart,
+     * before any order exists. Nothing is saved. It is the same price the order will be quoted.
+     */
+    @Transactional(readOnly = true)
+    public Quote estimate(com.mambesi.action.location.UserAddress to,
+                          com.mambesi.action.seller.SellerProfile store) {
+        Order draft = new Order();
+        draft.setSellerProfile(store);
+        draft.setDropoffAddress(to.getAddress());
+        return quote(draft);
+    }
+
     /** Fixes the price on the order. Called when a payment attempt starts. */
     public Quote lock(Order order) {
         Quote quote = quote(order);

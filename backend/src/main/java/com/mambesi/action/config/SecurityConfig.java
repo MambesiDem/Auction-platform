@@ -111,7 +111,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/public/sellers",
                                 "/api/public/sellers/*",
-                                "/api/public/sellers/*/reviews").permitAll()
+                                "/api/public/sellers/*/reviews",
+                                "/api/public/store-map").permitAll()
 
                         .requestMatchers(HttpMethod.POST,
                                 "/api/product-listings/*/buy").hasAuthority("BUYER")

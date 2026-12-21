@@ -10,6 +10,7 @@ import styles from './ItemPages.module.css';
 import previewStyles from './SellerPreview.module.css';
 import browse from './BuyerBrowse.module.css';
 import Icon from '../../components/Icon';
+import MapView from '../../components/MapView';
 
 const TYPE_LABELS = {
     INDIVIDUAL: 'Individual seller',
@@ -65,6 +66,7 @@ export default function SellerPublicPage({ preview = false }) {
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [notFound, setNotFound] = useState(false);
+    const [pins, setPins] = useState([]);
 
     useEffect(() => {
         let cancelled = false;
@@ -106,6 +108,14 @@ export default function SellerPublicPage({ preview = false }) {
 
         load();
         return () => { cancelled = true; };
+    }, [slug]);
+
+    useEffect(() => {
+        let alive = true;
+        axiosInstance.get('/api/public/store-map', { params: { slug } })
+            .then(res => { if (alive) setPins(res.data || []); })
+            .catch(() => { if (alive) setPins([]); });
+        return () => { alive = false; };
     }, [slug]);
 
     const Shell = preview ? PreviewShell : ItemShell;
@@ -235,6 +245,13 @@ export default function SellerPublicPage({ preview = false }) {
                         </div>
                     ))}
                 </div>
+            )}
+
+            {pins.length > 0 && (
+                <>
+                    <h2 className={styles.sectionTitle} style={{ marginTop: '28px' }}>Where to find us</h2>
+                    <MapView pins={pins} height={300} />
+                </>
             )}
 
             <h2 className={styles.sectionTitle} style={{ marginTop: '28px' }}>Buy Now items</h2>

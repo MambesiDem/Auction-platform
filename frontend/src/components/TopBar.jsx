@@ -14,6 +14,7 @@ const BROWSE = '/';
 // The few places a shopper goes every day. Everything else lives in the account menu.
 const SHOP_LINKS = [
     { to: '/buyer/stores', icon: 'store', label: 'Stores' },
+    { to: '/buyer/map', icon: 'pin', label: 'Map' },
     { to: '/buyer/bids', icon: 'gavel', label: 'My Bids' },
     { to: '/buyer/watchlist', icon: 'heart', label: 'Watchlist' },
     { to: '/buyer/orders', icon: 'package', label: 'Orders' },
@@ -37,7 +38,7 @@ export default function TopBar() {
     // A seller in business mode keeps the sidebar. A buyer, or a seller who is shopping, gets the top navigation.
     const shopping = !user || role === 'BUYER' || (role === 'SELLER' && isShopPath(pathname));
     // Visitors only see the places that need no account.
-    const links = user ? SHOP_LINKS : SHOP_LINKS.filter(l => l.to === '/buyer/stores');
+    const links = user ? SHOP_LINKS : SHOP_LINKS.filter(l => l.to === '/buyer/stores' || l.to === '/buyer/map');
 
     const onBrowse = pathname === BROWSE;
     const urlQuery = params.get('q') || '';

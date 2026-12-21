@@ -9,6 +9,7 @@ import logo from '../assets/connsb-logo.png';
 export const buyerLinks = [
     { to: '/', icon: 'search', label: 'Browse' },
     { to: '/buyer/dashboard', icon: 'chart', label: 'My activity' },
+    { to: '/buyer/map', icon: 'pin', label: 'Store map' },
     { to: '/buyer/bids', icon: 'gavel', label: 'My Bids' },
     { to: '/buyer/watchlist', icon: 'heart', label: 'Watchlist' },
     { to: '/buyer/orders', icon: 'package', label: 'Orders' },

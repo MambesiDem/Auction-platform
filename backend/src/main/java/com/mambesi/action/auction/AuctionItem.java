@@ -28,6 +28,9 @@ public class AuctionItem {
     public void setStockBranchId(java.util.UUID v){stockBranchId=v;}
     public boolean isStockCommitted(){return Boolean.TRUE.equals(stockCommitted);}
     public void setStockCommitted(boolean b){stockCommitted=b;}
+    @Column private Boolean archived = false;
+    public boolean isArchived(){return Boolean.TRUE.equals(archived);}
+    public void setArchived(boolean v){archived=v;}
     @Column private Boolean offerWorkflowFinished = false;
     public boolean isOfferWorkflowFinished(){return Boolean.TRUE.equals(offerWorkflowFinished);}
     public void setOfferWorkflowFinished(boolean b){offerWorkflowFinished=b;}

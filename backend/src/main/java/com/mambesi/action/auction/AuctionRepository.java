@@ -36,4 +36,7 @@ public interface AuctionRepository extends JpaRepository<AuctionItem,UUID> {
     java.math.BigDecimal findHighestBidByUserAndAuction(@Param("auctionId")UUID auctionId,@Param("userId")UUID userId);
     @EntityGraph(attributePaths={"owner","winner"})
     List<AuctionItem> findBySellerProfileIdInOrderByStartTimeDesc(Collection<UUID> ids,Pageable page);
+    @EntityGraph(attributePaths={"owner","winner"})
+    @Query("select a from AuctionItem a where a.sellerProfile.id in :ids and (a.archived is null or a.archived=false) order by a.startTime desc")
+    List<AuctionItem> findVisibleBySellerProfileIds(@Param("ids")Collection<UUID> ids,Pageable page);
 }

@@ -54,6 +54,11 @@ public class AuctionResponse {
     public void setPaymentDeadline(LocalDateTime v){paymentDeadline=v;}
 
     // Public seller facts. Never the seller's email.
+    private boolean canRelist;
+    private boolean noBuyer;
+    public boolean isCanRelist(){return canRelist;} public void setCanRelist(boolean v){canRelist=v;}
+    public boolean isNoBuyer(){return noBuyer;} public void setNoBuyer(boolean v){noBuyer=v;}
+
     private UUID sellerProfileId;
     private String sellerSlug;
     private String sellerName;

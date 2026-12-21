@@ -41,6 +41,7 @@ const driverItems = [
 const visitorItems = [
     { to: '/', icon: 'search', label: 'Browse' },
     { to: '/buyer/stores', icon: 'store', label: 'Stores' },
+    { to: '/buyer/map', icon: 'pin', label: 'Map' },
     { to: '/login', icon: 'key', label: 'Sign in' },
     { to: '/register', icon: 'user-plus', label: 'Sign up' },
 ];

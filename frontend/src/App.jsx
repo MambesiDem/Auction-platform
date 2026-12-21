@@ -44,6 +44,7 @@ import StoresDirectory from './pages/buyer/StoresDirectory';
 // Buyers and sellers can both use the shop.
 const SHOPPERS = ['BUYER', 'SELLER'];
 
+const StoreMap = lazy(() => import('./pages/buyer/StoreMap'));
 // const BuyerDashboard = lazy(() => import('./pages/buyer/BuyerDashboard'));
 //const SellerDashboard = lazy(() => import('./pages/seller/SellerDashboard'));
 //const DriverDashboard = lazy(() => import('./pages/driver/DriverDashboard'));
@@ -112,6 +113,12 @@ export default function App() {
                         <Route path="/buyer/cart" element={
                             <ShopRoute>
                                 <BuyerCart />
+                            </ShopRoute>
+                        } />
+
+                        <Route path="/buyer/map" element={
+                            <ShopRoute>
+                                <StoreMap />
                             </ShopRoute>
                         } />
 

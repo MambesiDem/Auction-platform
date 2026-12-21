@@ -4,18 +4,18 @@ import styles from './BottomNav.module.css';
 
 import Icon from './Icon';
 const buyerItems = [
-    { to: '/', icon: 'home', label: 'Home' },
+    { to: '/', icon: 'search', label: 'Browse' },
     { to: '/buyer/dashboard', icon: 'chart', label: 'Activity' },
-    { to: '/buyer/bids', icon: 'bolt', label: 'Bids' },
+    { to: '/buyer/bids', icon: 'gavel', label: 'Bids' },
     { to: '/buyer/orders', icon: 'package', label: 'Orders' },
     { to: '/buyer/profile', icon: 'user', label: 'Profile' },
 ];
 
 // A seller who is shopping gets a way back to the business in the last slot.
 const sellerShoppingItems = [
-    { to: '/', icon: 'home', label: 'Home' },
+    { to: '/', icon: 'search', label: 'Browse' },
     { to: '/buyer/dashboard', icon: 'chart', label: 'Activity' },
-    { to: '/buyer/bids', icon: 'bolt', label: 'Bids' },
+    { to: '/buyer/bids', icon: 'gavel', label: 'Bids' },
     { to: '/buyer/orders', icon: 'package', label: 'Orders' },
     { to: '/seller/dashboard', icon: 'store', label: 'Business' },
 ];
@@ -39,7 +39,7 @@ const driverItems = [
 ];
 
 const visitorItems = [
-    { to: '/', icon: 'search', label: 'Home' },
+    { to: '/', icon: 'search', label: 'Browse' },
     { to: '/buyer/stores', icon: 'store', label: 'Stores' },
     { to: '/login', icon: 'key', label: 'Sign in' },
     { to: '/register', icon: 'user-plus', label: 'Sign up' },

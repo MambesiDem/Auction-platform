@@ -25,6 +25,8 @@ const PATHS = {
     bookmark: <path d="M6 3h12v18l-6-4-6 4V3z" />,
     key: <><circle cx="8" cy="15" r="4" /><path d="M11 12l9-9" /><path d="M16 7l3 3" /></>,
     'user-plus': <><circle cx="10" cy="8" r="4" /><path d="M2 21a8 8 0 0 1 16 0" /><path d="M19 8v6M16 11h6" /></>,
+    gavel: <><path d="M13.5 3.5l5 5-3.2 3.2-5-5z" /><path d="M8.5 8.5l5 5" /><path d="M11.5 11.5L4 19" /><path d="M13 21h8" /></>,
+    logout: <><path d="M9 21H5V3h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></>,
     eye: <><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
 };
 

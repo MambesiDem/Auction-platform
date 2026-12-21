@@ -115,8 +115,11 @@ public class StockService {
         UUID mainId = mainBranch(profileId(listing)).map(StoreLocation::getId).orElse(null);
 
         // Where did the units come from? Orders from before branch stock have no record.
+        // A cart order has sales for several listings. Only this listing's units come back here.
         List<StockMovement> sales = movements
-                .findByOrderIdAndReason(orderId, StockMovement.Reason.ONLINE_SALE);
+                .findByOrderIdAndReason(orderId, StockMovement.Reason.ONLINE_SALE).stream()
+                .filter(m -> m.getProductListing().getId().equals(listing.getId()))
+                .toList();
 
         Map<UUID, Integer> restore = new LinkedHashMap<>();
         int toUnassigned = 0;

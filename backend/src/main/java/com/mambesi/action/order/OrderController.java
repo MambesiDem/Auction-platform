@@ -60,8 +60,13 @@ public class OrderController {
             String dropoffArea,
             com.mambesi.action.location.Addresses.View dropoffAddress,
             String dropoffRecipientName,
-            UUID pickupLocationId
+            UUID pickupLocationId,
+            List<LineView> lines
     ) {}
+
+    /** One item of an order. Older single-item orders show as one line. */
+    public record LineView(UUID productListingId, String title, BigDecimal unitPrice,
+                           int quantity, String imageUrl) {}
 
 
     // Orders this account bought. Sellers who shop see their purchases here, not their sales.
@@ -162,6 +167,20 @@ public class OrderController {
 //        );
 //    }
 
+    private List<LineView> lineViews(Order order, com.mambesi.action.listing.ProductListing product) {
+        if (!order.getLines().isEmpty()) {
+            return order.getLines().stream()
+                    .map(l -> new LineView(l.getProductListing().getId(), l.getTitle(), l.getUnitPrice(),
+                            l.getQuantity(), l.getProductListing().getImageUrl()))
+                    .toList();
+        }
+        if (product == null) {
+            return List.of();
+        }
+        return List.of(new LineView(product.getId(), order.getListingTitle(), order.getUnitPrice(),
+                order.getQuantity() == null ? 1 : order.getQuantity(), product.getImageUrl()));
+    }
+
     private View view(Order order) {
         return view(order, null);
     }
@@ -212,7 +231,8 @@ public class OrderController {
                 drop == null ? null : drop.getSuburb() + ", " + drop.getCity(),
                 isBuyer && drop != null ? com.mambesi.action.location.Addresses.view(drop) : null,
                 isBuyer ? order.getDropoffRecipientName() : null,
-                order.getPickupLocation() != null ? order.getPickupLocation().getId() : null
+                order.getPickupLocation() != null ? order.getPickupLocation().getId() : null,
+                lineViews(order, product)
         );
     }
 }

@@ -123,4 +123,41 @@ class VariantTest {
                 controller.addVariant(shirt.getId(),
                         new ProductListingController.VariantRequest("Size M", "Size S"), auth(stranger)));
     }
+
+    @Test
+    void browsingShowsOneCardPerVariantGroup() {
+        User seller = owner();
+        ProductListing shirt = product(seller);
+        shirt.setStatus(ProductListing.Status.PUBLISHED);
+        listings.save(shirt);
+        var m = controller.addVariant(shirt.getId(),
+                new ProductListingController.VariantRequest("Size M", "Size S"), auth(seller));
+        ProductListing medium = listings.findById(m.id()).orElseThrow();
+        medium.setStockQuantity(3);
+        medium.setStatus(ProductListing.Status.PUBLISHED);
+        listings.save(medium);
+
+        String slug = shirt.getSellerProfile().getSlug();
+        var page = controller.browse(0, 20, slug);
+        assertEquals(1, page.getTotalElements());
+        assertEquals(1, page.getContent().size());
+    }
+
+    @Test
+    void sellersCanSearchTheirOwnProducts() {
+        User seller = owner();
+        ProductListing shirt = product(seller);
+        User other = owner();
+        ProductListing otherShirt = product(other);
+        otherShirt.setTitle("T-shirt of someone else");
+        listings.save(otherShirt);
+
+        var byTitle = controller.mine(auth(seller), 0, 20, null, false, "t-SHIRT");
+        assertEquals(1, byTitle.getTotalElements());
+        assertEquals(shirt.getId(), byTitle.getContent().get(0).id());
+
+        assertEquals(1, controller.mine(auth(seller), 0, 20, null, false, "cotton").getTotalElements());
+        assertEquals(0, controller.mine(auth(seller), 0, 20, null, false, "nothing like this").getTotalElements());
+        assertEquals(0, controller.mine(auth(seller), 0, 20, ProductListing.Status.PUBLISHED, false, "shirt").getTotalElements());
+    }
 }

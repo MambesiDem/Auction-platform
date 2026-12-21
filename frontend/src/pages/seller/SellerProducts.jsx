@@ -814,9 +814,11 @@ function AdjustDialog({ listing, branches, onClose, onDone }) {
 
 /* ---------- Page ---------- */
 
-export default function SellerProducts({ embedded = false, createSignal = 0, initialTab = 'ALL', hideTabs = false }) {
+export default function SellerProducts({ embedded = false, createSignal = 0, initialTab = 'ALL', hideTabs = false, focusId = '', initialSearch = '' }) {
     const [tab, setTab] = useState(initialTab);
     const [page, setPage] = useState(0);
+    const [search, setSearch] = useState(initialSearch);
+    const [query, setQuery] = useState(initialSearch);
     const [listings, setListings] = useState([]);
     const [totalPages, setTotalPages] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -858,6 +860,34 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
         return () => controller.abort();
     }, [refresh]);
 
+    // The search is sent a moment after typing stops.
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setQuery(current => {
+                const next = search.trim();
+                if (next !== current) setPage(0);
+                return next;
+            });
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [search]);
+
+    // Arriving from a link to one item: show it on its own, ready to work on.
+    useEffect(() => {
+        if (focusId) {
+            setSearch(initialSearch);
+            setQuery(initialSearch.trim());
+            setTab('ALL');
+            setPage(0);
+        }
+    }, [focusId, initialSearch]);
+
+    useEffect(() => {
+        if (!focusId || loading) return;
+        const card = document.getElementById(`item-${focusId}`);
+        if (card && card.scrollIntoView) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, [focusId, loading, listings]);
+
     // Product list for the product tabs.
     useEffect(() => {
         if (tab === 'HISTORY') return undefined;
@@ -869,6 +899,7 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
                 const params = { page, size: 10 };
                 if (tab === 'DRAFT' || tab === 'PUBLISHED') params.status = tab;
                 if (tab === 'LOW') params.lowStock = true;
+                if (query) params.q = query;
 
                 const response = await axiosInstance.get('/api/product-listings/mine', {
                     params,
@@ -889,7 +920,7 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
 
         load();
         return () => controller.abort();
-    }, [tab, page, refresh]);
+    }, [tab, page, refresh, query]);
 
     // Stock history.
     useEffect(() => {
@@ -953,8 +984,9 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
 
     const handleEdit = async (payload) => {
         await axiosInstance.put(`/api/product-listings/${editing.id}`, payload);
+        const name = (payload && payload.title) || editing.title;
         setEditing(null);
-        setSuccess('Product updated. New orders use the new price.');
+        setSuccess(`"${name}" updated. New orders use the new price.`);
         reload();
     };
 
@@ -1054,6 +1086,26 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
                         </div>
                     )}
 
+                    {tab !== 'HISTORY' && (
+                        <div className={styles.searchRow}>
+                            <input
+                                type="search"
+                                className={styles.searchInput}
+                                value={search}
+                                maxLength={100}
+                                placeholder="Search your products by name, description, category or variant"
+                                aria-label="Search your products"
+                                onChange={e => setSearch(e.target.value)}
+                            />
+                            {search && (
+                                <button type="button" className={styles.linkBtn}
+                                        onClick={() => { setSearch(''); setQuery(''); setPage(0); }}>
+                                    Clear
+                                </button>
+                            )}
+                        </div>
+                    )}
+
                     {!hideTabs && (
                     <div className={styles.tabs}>
                         {TABS.map(([key, label]) => (
@@ -1149,7 +1201,8 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
                                         const busy = busyId === listing.id;
 
                                         return (
-                                            <div key={listing.id} className={styles.card}>
+                                            <div key={listing.id} id={`item-${listing.id}`}
+                                                 className={`${styles.card} ${focusId === listing.id ? styles.cardFocus : ''}`}>
                                                 <div className={styles.imageWrap}>
                                                     {listing.imageUrl ? (
                                                         <img src={listing.imageUrl} alt={listing.title}
@@ -1203,32 +1256,25 @@ export default function SellerProducts({ embedded = false, createSignal = 0, ini
                                                 </div>
 
                                                 <div className={styles.actions}>
-                                                    <button type="button" className={styles.actionBtn}
-                                                            onClick={() => setAdjusting(listing)}>
-                                                        Adjust stock
-                                                    </button>
-                                                    <button type="button" className={styles.ghostBtn}
-                                                            onClick={() => setBarcoding(listing)}>
-                                                        Barcodes
-                                                    </button>
-                                                    <button type="button" className={styles.ghostBtn}
-                                                            onClick={() => setVarianting(listing)}>
-                                                        Add variant
-                                                    </button>
-                                                    <button type="button" className={styles.ghostBtn}
-                                                            onClick={() => setEditing(listing)}>
-                                                        Edit
-                                                    </button>
-                                                    <button type="button" className={styles.ghostBtn}
-                                                            onClick={() => openHistory(listing)}>
-                                                        History
-                                                    </button>
                                                     <button type="button"
                                                             className={published ? styles.ghostBtn : styles.actionBtn}
                                                             disabled={busy}
                                                             onClick={() => changePublished(listing, !published)}>
                                                         {busy ? 'Working...' : published ? 'Unpublish' : 'Publish'}
                                                     </button>
+                                                    <button type="button" className={styles.ghostBtn}
+                                                            onClick={() => setAdjusting(listing)}>
+                                                        Adjust stock
+                                                    </button>
+                                                    <details className={styles.more}>
+                                                        <summary className={styles.moreSummary}>More</summary>
+                                                        <div className={styles.moreMenu}>
+                                                            <button type="button" onClick={() => setEditing(listing)}>Edit</button>
+                                                            <button type="button" onClick={() => setBarcoding(listing)}>Barcodes</button>
+                                                            <button type="button" onClick={() => setVarianting(listing)}>Add variant</button>
+                                                            <button type="button" onClick={() => openHistory(listing)}>Stock history</button>
+                                                        </div>
+                                                    </details>
                                                 </div>
                                             </div>
                                         );

@@ -3,6 +3,8 @@ import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-
 import { useAuth } from '../context/AuthContext';
 import axiosInstance from '../api/axiosInstance';
 import { isShopPath } from './ModeSwitch';
+import Icon from './Icon';
+import logo from '../assets/connsb-logo.png';
 import styles from './TopBar.module.css';
 import guest from './GuestBar.module.css';
 
@@ -10,11 +12,10 @@ const BROWSE = '/';
 
 // The few places a shopper goes every day. Everything else lives in the account menu.
 const SHOP_LINKS = [
-    { to: BROWSE, icon: '🏠', label: 'Home' },
-    { to: '/buyer/stores', icon: '🔍', label: 'Stores' },
-    { to: '/buyer/bids', icon: '⚡', label: 'My Bids' },
-    { to: '/buyer/watchlist', icon: '❤️', label: 'Watchlist' },
-    { to: '/buyer/orders', icon: '📦', label: 'Orders' },
+    { to: '/buyer/stores', icon: 'store', label: 'Stores' },
+    { to: '/buyer/bids', icon: 'gavel', label: 'My Bids' },
+    { to: '/buyer/watchlist', icon: 'heart', label: 'Watchlist' },
+    { to: '/buyer/orders', icon: 'package', label: 'Orders' },
 ];
 
 export default function TopBar() {
@@ -34,7 +35,7 @@ export default function TopBar() {
     // A seller in business mode keeps the sidebar. A buyer, or a seller who is shopping, gets the top navigation.
     const shopping = !user || role === 'BUYER' || (role === 'SELLER' && isShopPath(pathname));
     // Visitors only see the places that need no account.
-    const links = user ? SHOP_LINKS : SHOP_LINKS.filter(l => l.to === BROWSE || l.to === '/buyer/stores');
+    const links = user ? SHOP_LINKS : SHOP_LINKS.filter(l => l.to === '/buyer/stores');
 
     const onBrowse = pathname === BROWSE;
     const urlQuery = params.get('q') || '';
@@ -117,124 +118,134 @@ export default function TopBar() {
         navigate('/');
     };
 
-    return (
-        <header className={`${styles.topbar} ${shopping ? styles.shopbar : ''}`}>
-            {shopping && (
+    const searchForm = canShop && (
+        <form className={styles.search} onSubmit={handleSubmit} role="search">
+            <span className={styles.searchIcon}><Icon name="search" size={18} /></span>
+            <input
+                type="text"
+                aria-label="Search"
+                placeholder="Search for items, stores or categories"
+                className={styles.searchInput}
+                value={text}
+                onChange={handleChange}
+            />
+        </form>
+    );
+
+    const rightSide = (
+        <div className={styles.right}>
+            {shopping && user && (
                 <>
-                    <Link to={BROWSE} className={styles.brand} aria-label="ConnSB home">
-                        <span className={styles.brandIcon}>C</span>
-                        <span className={styles.brandText}>ConnSB</span>
+                    <Link
+                        to="/buyer/messages"
+                        className={styles.iconBtn}
+                        title="Messages"
+                        aria-label="Messages"
+                    >
+                        <Icon name="mail" size={19} />
+                        {unread > 0 && (
+                            <span className={styles.badge}>{unread > 9 ? '9+' : unread}</span>
+                        )}
                     </Link>
 
+                    {role === 'SELLER' ? (
+                        <Link to="/seller/dashboard" className={styles.sellBtn}>Business</Link>
+                    ) : (
+                        <Link to="/buyer/start-selling" className={styles.sellBtn}>Sell</Link>
+                    )}
+                </>
+            )}
+
+            {!user && (
+                <div className={guest.wrap}>
+                    <Link to="/login" className={guest.signIn}>Sign in</Link>
+                    <Link to="/register" className={guest.signUp}>Sign up</Link>
+                </div>
+            )}
+
+            {user && <div className={styles.account} ref={menuRef}>
+                <button
+                    type="button"
+                    className={styles.avatar}
+                    onClick={() => setMenuOpen(open => !open)}
+                    aria-haspopup="menu"
+                    aria-expanded={menuOpen}
+                    title="Account"
+                >
+                    {initials}
+                </button>
+
+                {menuOpen && (
+                    <div className={styles.menu} role="menu">
+                        <div className={styles.menuHead}>
+                            <div className={styles.menuName}>{user?.fullName}</div>
+                            {user?.email && <div className={styles.menuEmail}>{user.email}</div>}
+                        </div>
+                        {profilePath && (
+                            <Link role="menuitem" to={profilePath} className={styles.menuItem}>
+                                <Icon name="user" size={16} /> Profile
+                            </Link>
+                        )}
+                        {shopping && (
+                            <Link role="menuitem" to="/buyer/dashboard" className={styles.menuItem}>
+                                <Icon name="chart" size={16} /> My activity
+                            </Link>
+                        )}
+                        {shopping && (
+                            <Link role="menuitem" to="/buyer/addresses" className={styles.menuItem}>
+                                <Icon name="pin" size={16} /> Addresses
+                            </Link>
+                        )}
+                        <button
+                            type="button"
+                            role="menuitem"
+                            className={`${styles.menuItem} ${styles.menuDanger}`}
+                            onClick={signOut}
+                        >
+                            <Icon name="logout" size={16} /> Sign out
+                        </button>
+                    </div>
+                )}
+            </div>}
+        </div>
+    );
+
+    // Shoppers get two rows. A slim strip with the main pages and the account, and under it the
+    // logo and the search bar side by side, so the logo lines up with the search.
+    if (shopping) {
+        return (
+            <header className={styles.shopHeader}>
+                <div className={styles.strip}>
                     <nav className={styles.nav} aria-label="Main">
                         {links.map(link => (
                             <NavLink
                                 key={link.to}
                                 to={link.to}
-                                end={link.to === '/'}
                                 className={({ isActive }) =>
                                     `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`
                                 }
                             >
-                                <span className={styles.navIcon}>{link.icon}</span>
+                                <span className={styles.navIcon}><Icon name={link.icon} size={16} /></span>
                                 <span className={styles.navLabel}>{link.label}</span>
                             </NavLink>
                         ))}
                     </nav>
-                </>
-            )}
+                    {rightSide}
+                </div>
+                <div className={styles.brandRow}>
+                    <Link to={BROWSE} className={styles.brand} aria-label="ConnSB, back to browsing">
+                        <img src={logo} alt="ConnSB" className={styles.logoImg} />
+                    </Link>
+                    {searchForm}
+                </div>
+            </header>
+        );
+    }
 
-            {canShop ? (
-                <form className={styles.search} onSubmit={handleSubmit} role="search">
-                    <span className={styles.searchIcon}>🔍</span>
-                    <input
-                        type="text"
-                        aria-label="Search"
-                        placeholder="Search for items or categories..."
-                        className={styles.searchInput}
-                        value={text}
-                        onChange={handleChange}
-                    />
-                </form>
-            ) : (
-                <div style={{ flex: 1 }} />
-            )}
-
-            <div className={styles.right}>
-                {shopping && user && (
-                    <>
-                        <Link
-                            to="/buyer/messages"
-                            className={styles.iconBtn}
-                            title="Messages"
-                            aria-label="Messages"
-                        >
-                            ✉️
-                            {unread > 0 && (
-                                <span className={styles.badge}>{unread > 9 ? '9+' : unread}</span>
-                            )}
-                        </Link>
-
-                        {role === 'SELLER' ? (
-                            <Link to="/seller/dashboard" className={styles.sellBtn}>🏪 Business</Link>
-                        ) : (
-                            <Link to="/buyer/start-selling" className={styles.sellBtn}>Sell</Link>
-                        )}
-                    </>
-                )}
-
-                {!user && (
-                    <div className={guest.wrap}>
-                        <Link to="/login" className={guest.signIn}>Sign in</Link>
-                        <Link to="/register" className={guest.signUp}>Sign up</Link>
-                    </div>
-                )}
-
-                {user && <div className={styles.account} ref={menuRef}>
-                    <button
-                        type="button"
-                        className={styles.avatar}
-                        onClick={() => setMenuOpen(open => !open)}
-                        aria-haspopup="menu"
-                        aria-expanded={menuOpen}
-                        title="Account"
-                    >
-                        {initials}
-                    </button>
-
-                    {menuOpen && (
-                        <div className={styles.menu} role="menu">
-                            <div className={styles.menuHead}>
-                                <div className={styles.menuName}>{user?.fullName}</div>
-                                {user?.email && <div className={styles.menuEmail}>{user.email}</div>}
-                            </div>
-                            {profilePath && (
-                                <Link role="menuitem" to={profilePath} className={styles.menuItem}>
-                                    👤 Profile
-                                </Link>
-                            )}
-                            {shopping && (
-                                <Link role="menuitem" to="/buyer/dashboard" className={styles.menuItem}>
-                                    📊 My activity
-                                </Link>
-                            )}
-                            {shopping && (
-                                <Link role="menuitem" to="/buyer/addresses" className={styles.menuItem}>
-                                    📍 Addresses
-                                </Link>
-                            )}
-                            <button
-                                type="button"
-                                role="menuitem"
-                                className={`${styles.menuItem} ${styles.menuDanger}`}
-                                onClick={signOut}
-                            >
-                                ↩ Sign out
-                            </button>
-                        </div>
-                    )}
-                </div>}
-            </div>
+    return (
+        <header className={styles.topbar}>
+            {searchForm || <div style={{ flex: 1 }} />}
+            {rightSide}
         </header>
     );
 }

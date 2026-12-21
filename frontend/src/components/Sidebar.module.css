@@ -22,6 +22,13 @@
     flex-shrink: 0;
 }
 
+.logoImg {
+    display: block;
+    height: 38px;
+    width: auto;
+    max-width: 100%;
+}
+
 .logoIcon {
     width: 36px;
     height: 36px;

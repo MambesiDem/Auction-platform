@@ -5,10 +5,11 @@ import ModeSwitch, { isShopPath } from './ModeSwitch';
 import styles from './Sidebar.module.css';
 
 import Icon from './Icon';
+import logo from '../assets/connsb-logo.png';
 export const buyerLinks = [
-    { to: '/', icon: 'home', label: 'Home' },
+    { to: '/', icon: 'search', label: 'Browse' },
     { to: '/buyer/dashboard', icon: 'chart', label: 'My activity' },
-    { to: '/buyer/bids', icon: 'bolt', label: 'My Bids' },
+    { to: '/buyer/bids', icon: 'gavel', label: 'My Bids' },
     { to: '/buyer/watchlist', icon: 'heart', label: 'Watchlist' },
     { to: '/buyer/orders', icon: 'package', label: 'Orders' },
     { to: '/buyer/messages', icon: 'mail', label: 'Messages', showBadge: true },
@@ -195,11 +196,7 @@ export default function Sidebar({ role }) {
             data-shop-sidebar={shopping ? 'true' : undefined}
         >
             <div className={styles.logo}>
-                <div className={styles.logoIcon}>C</div>
-                <div>
-                    <div className={styles.logoText}>ConnSB</div>
-                    <div className={styles.logoTagline}>Buy. Bid. Sell. Deliver.</div>
-                </div>
+                <img src={logo} alt="ConnSB" className={styles.logoImg} />
             </div>
 
             {business && (

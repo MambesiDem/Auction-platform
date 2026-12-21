@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { code128Svg } from '../../components/barcode128';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import axiosInstance from '../../api/axiosInstance';
 import { uploadToCloudinary, UploadError } from '../../utils/uploadToCloudinary';
 import ImagePicker from '../../components/ImagePicker';
-import Sidebar from '../../components/Sidebar';
-import BottomNav from '../../components/BottomNav';
-import TopBar from '../../components/TopBar';
+import SellerShell from '../../components/SellerShell';
 import styles from './SellerProducts.module.css';
 
 import Icon from '../../components/Icon';
@@ -48,6 +46,8 @@ const REASON_LABELS = {
     RESERVATION_RELEASED: 'Reservation released',
     TRANSFER_IN: 'Moved in',
     TRANSFER_OUT: 'Moved out',
+    AUCTION_COMMIT: 'Set aside for an auction',
+    AUCTION_RELEASED: 'Returned from an auction',
 };
 
 const EMPTY_FORM = {
@@ -58,6 +58,8 @@ const EMPTY_FORM = {
     unitPrice: '',
     stockQuantity: '1',
 };
+
+const MAX_IMAGES = 6;
 
 const money = (value) => `R${Number(value).toFixed(2)}`;
 
@@ -72,21 +74,18 @@ const errorText = (err, fallback) => err.response?.data?.message || fallback;
 
 function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCancel }) {
     const [form, setForm] = useState(initial);
-    const [file, setFile] = useState(null);
-    const [removeImage, setRemoveImage] = useState(false);
-    const [preview, setPreview] = useState(null);
+    // Pictures in order. The first is the cover. Existing ones keep their link; new ones are uploaded on save.
+    const [images, setImages] = useState(() =>
+        (initial.imageUrls || []).map(url => ({ key: url, url })));
     const [working, setWorking] = useState(false);
     const [error, setError] = useState('');
 
-    useEffect(() => {
-        if (!file) {
-            setPreview(null);
-            return undefined;
-        }
-        const url = URL.createObjectURL(file);
-        setPreview(url);
-        return () => URL.revokeObjectURL(url);
-    }, [file]);
+    // Previews of newly picked files are released when they are removed or the form closes.
+    const imagesRef = useRef(images);
+    imagesRef.current = images;
+    useEffect(() => () => {
+        imagesRef.current.forEach(image => { if (image.preview) URL.revokeObjectURL(image.preview); });
+    }, []);
 
     const handleChange = (event) => {
         const { name, value } = event.target;
@@ -96,11 +95,23 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
     // The picker has already shrunk the picture, so large phone photos are fine.
     const handlePick = useCallback((picked) => {
         setError('');
-        setFile(picked);
-        setRemoveImage(false);
+        setImages(current => {
+            if (current.length >= MAX_IMAGES) {
+                setError(`An item can have up to ${MAX_IMAGES} pictures.`);
+                return current;
+            }
+            return [...current, { key: `f${Date.now()}${current.length}`, file: picked, preview: URL.createObjectURL(picked) }];
+        });
     }, []);
 
-    const clearFile = () => setFile(null);
+    const removeImageAt = (index) => setImages(current => {
+        const gone = current[index];
+        if (gone && gone.preview) URL.revokeObjectURL(gone.preview);
+        return current.filter((_, i) => i !== index);
+    });
+
+    const makeCover = (index) => setImages(current =>
+        [current[index], ...current.filter((_, i) => i !== index)]);
 
     const handleSubmit = async (event) => {
         event.preventDefault();
@@ -121,28 +132,28 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
             setError('Enter a positive unit price with at most two decimal places.');
             return;
         }
-        if (withStock && (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000000)) {
-            setError('Quantity must be a whole number greater than zero.');
+        if (withStock && (!Number.isInteger(quantity) || quantity < 0 || quantity > 1000000)) {
+            setError('Starting stock must be a whole number, zero or more.');
             return;
         }
 
         setWorking(true);
         try {
-            // undefined = leave the image alone, '' = remove it, text = new image.
-            let imageUrl;
-            if (file) {
+            // Upload the new pictures, keeping the order the seller chose.
+            const imageUrls = [];
+            for (const image of images) {
+                if (image.url) {
+                    imageUrls.push(image.url);
+                    continue;
+                }
                 try {
-                    imageUrl = await uploadToCloudinary(file);
+                    imageUrls.push(await uploadToCloudinary(image.file));
                 } catch (uploadErr) {
                     setError(uploadErr instanceof UploadError
                         ? uploadErr.message
-                        : 'The image could not be uploaded. Check your connection and try again.');
+                        : 'A picture could not be uploaded. Check your connection and try again.');
                     return;
                 }
-            } else if (removeImage) {
-                imageUrl = '';
-            } else if (withStock) {
-                imageUrl = null;
             }
 
             const payload = {
@@ -153,7 +164,7 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
                 unitPrice: priceText,
             };
             if (withStock) payload.stockQuantity = quantity;
-            if (imageUrl !== undefined) payload.imageUrl = imageUrl;
+            payload.imageUrls = imageUrls;
 
             await onSubmit(payload);
         } catch (err) {
@@ -162,10 +173,6 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
             setWorking(false);
         }
     };
-
-    const currentImage = !withStock && initial.imageUrl && !removeImage && !file
-        ? initial.imageUrl
-        : null;
 
     return (
         <form onSubmit={handleSubmit}>
@@ -218,39 +225,40 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
                             <label className={styles.label} htmlFor={`${idPrefix}-qty`}>Starting stock</label>
                             <input id={`${idPrefix}-qty`} className={styles.input} type="number"
                                    name="stockQuantity" value={form.stockQuantity} onChange={handleChange}
-                                   min="1" max="1000000" step="1" required />
+                                   min="0" max="1000000" step="1" required />
                             <span className={styles.hint}>
-                                Use one product for identical units. Change stock later with Adjust stock.
+                                Use one product for identical units. Enter 0 if the stock is not here yet:
+                                you can receive it into storage and put it on sale when you publish.
                             </span>
                         </div>
                     )}
 
                     <div className={`${styles.field} ${styles.full}`}>
-                        <span className={styles.label}>
-                            {withStock ? 'Item image (optional)' : 'Replace image (optional)'}
-                        </span>
+                        <span className={styles.label}>Pictures (optional, up to {MAX_IMAGES})</span>
+                        <span className={styles.hint}>The first picture is the cover buyers see in lists.</span>
 
-                        {currentImage && (
-                            <div className={styles.imageRow}>
-                                <img src={currentImage} alt="Current" className={styles.imagePreview} />
-                                <button type="button" className={styles.linkDanger}
-                                        onClick={() => setRemoveImage(true)}>
-                                    Remove current image
-                                </button>
+                        {images.length > 0 && (
+                            <div className={styles.thumbGrid}>
+                                {images.map((image, index) => (
+                                    <div key={image.key} className={styles.thumbItem}>
+                                        <img src={image.preview || image.url}
+                                             alt={`Item view ${index + 1}`} className={styles.thumbImg} />
+                                        {index === 0 && <span className={styles.coverTag}>Cover</span>}
+                                        <div className={styles.thumbActions}>
+                                            {index > 0 && (
+                                                <button type="button" className={styles.linkBtn}
+                                                        onClick={() => makeCover(index)}>Make cover</button>
+                                            )}
+                                            <button type="button" className={styles.linkDanger}
+                                                    onClick={() => removeImageAt(index)}>Remove</button>
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
                         )}
-                        {removeImage && !file && (
-                            <span className={styles.hint}>The image will be removed when you save.</span>
-                        )}
 
-                        <ImagePicker onPick={handlePick} onError={setError} disabled={working} />
-                        {preview && (
-                            <div className={styles.imageRow}>
-                                <img src={preview} alt="Selected preview" className={styles.imagePreview} />
-                                <button type="button" className={styles.linkDanger} onClick={clearFile}>
-                                    Remove
-                                </button>
-                            </div>
+                        {images.length < MAX_IMAGES && (
+                            <ImagePicker onPick={handlePick} onError={setError} disabled={working} />
                         )}
                     </div>
                 </div>
@@ -267,6 +275,341 @@ function ProductForm({ initial, withStock, submitLabel, idPrefix, onSubmit, onCa
                 </div>
             </fieldset>
         </form>
+    );
+}
+
+/* ---------- Publish dialog ---------- */
+
+// Publishing needs units on sale. They can already be on sale, or be brought out of storage now.
+function PublishDialog({ listing, onClose, onDone }) {
+    const [areas, setAreas] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [useStorage, setUseStorage] = useState(false);
+    const [areaId, setAreaId] = useState('');
+    const [quantity, setQuantity] = useState('1');
+    const [working, setWorking] = useState(false);
+    const [error, setError] = useState('');
+
+    useEffect(() => {
+        let cancelled = false;
+        axiosInstance.get('/api/storage/overview')
+            .then(res => {
+                if (cancelled) return;
+                const product = (res.data.products || []).find(item => item.id === listing.id);
+                const lines = ((product && product.areas) || []).filter(line => line.quantity > 0);
+                setAreas(lines);
+                if (lines.length > 0) {
+                    setAreaId(lines[0].areaId);
+                    setQuantity(String(lines[0].quantity));
+                    // Nothing on sale yet: the only way to publish is to use stored stock.
+                    if (listing.stockQuantity < 1) setUseStorage(true);
+                }
+            })
+            .catch(() => { /* publishing from what is on sale still works */ })
+            .finally(() => { if (!cancelled) setLoading(false); });
+        return () => { cancelled = true; };
+    }, [listing.id, listing.stockQuantity]);
+
+    const chosen = areas.find(line => line.areaId === areaId);
+    const onSale = listing.stockQuantity + (useStorage ? Number(quantity) || 0 : 0);
+    const canPublish = useStorage ? Boolean(chosen) : listing.stockQuantity > 0;
+
+    const submit = async () => {
+        if (working) return;
+        setError('');
+        const count = Number(quantity);
+        if (useStorage && (!Number.isInteger(count) || count < 1 || count > chosen.quantity)) {
+            setError(`Enter a whole number from 1 to ${chosen.quantity}.`);
+            return;
+        }
+        setWorking(true);
+        try {
+            await axiosInstance.post(
+                `/api/product-listings/${listing.id}/publish`,
+                useStorage ? { storageAreaId: areaId, quantity: count } : {});
+            onDone();
+        } catch (err) {
+            setError(errorText(err, 'Could not publish. Refresh and try again.'));
+        } finally {
+            setWorking(false);
+        }
+    };
+
+    return (
+        <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Publish product">
+            <div className={styles.dialog}>
+                <h2 className={styles.formTitle}>Publish "{listing.title}"</h2>
+                {error && <div className={styles.alertError} role="alert">{error}</div>}
+
+                {loading ? (
+                    <p className={styles.loading}>Checking your stock...</p>
+                ) : (
+                    <>
+                        <p className={styles.pageSubtitle}>
+                            {listing.stockQuantity} on sale now at {money(listing.unitPrice)} each.
+                        </p>
+
+                        {areas.length > 0 && (
+                            <>
+                                <label className={styles.label}>
+                                    <input type="checkbox" checked={useStorage}
+                                           onChange={e => setUseStorage(e.target.checked)} />
+                                    {' '}Use existing stock from storage
+                                </label>
+
+                                {useStorage && (
+                                    <div className={styles.formGrid}>
+                                        <div className={styles.field}>
+                                            <label className={styles.label} htmlFor="pub-area">Take it from</label>
+                                            <select id="pub-area" className={styles.input} value={areaId}
+                                                    onChange={e => {
+                                                        setAreaId(e.target.value);
+                                                        const line = areas.find(a => a.areaId === e.target.value);
+                                                        if (line) setQuantity(String(line.quantity));
+                                                    }}>
+                                                {areas.map(line => (
+                                                    <option key={line.areaId} value={line.areaId}>
+                                                        {line.areaName} ({line.quantity})
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div className={styles.field}>
+                                            <label className={styles.label} htmlFor="pub-qty">How many to put on sale</label>
+                                            <input id="pub-qty" className={styles.input} type="number"
+                                                   min="1" max={chosen ? chosen.quantity : 1} step="1"
+                                                   value={quantity} onChange={e => setQuantity(e.target.value)} />
+                                        </div>
+                                    </div>
+                                )}
+                            </>
+                        )}
+
+                        {!canPublish ? (
+                            <p className={styles.pageSubtitle}>
+                                This product has no stock to sell. Receive stock first, then publish.
+                            </p>
+                        ) : (
+                            <p className={styles.pageSubtitle}>
+                                Buyers will be able to buy up to {onSale}.
+                            </p>
+                        )}
+                    </>
+                )}
+
+                <div className={styles.formActions}>
+                    <button type="button" className={styles.cancelBtn} onClick={onClose} disabled={working}>
+                        Cancel
+                    </button>
+                    <button type="button" className={styles.submitBtn} onClick={submit}
+                            disabled={working || loading || !canPublish}>
+                        {working ? 'Publishing...' : 'Publish'}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+/* ---------- Variants dialog ---------- */
+
+// Another size or colour of the same product. It becomes its own listing with its own stock and barcode.
+function VariantDialog({ listing, onClose, onDone }) {
+    const [label, setLabel] = useState('');
+    const [sourceLabel, setSourceLabel] = useState('');
+    const [working, setWorking] = useState(false);
+    const [error, setError] = useState('');
+    const needsOwnLabel = !listing.variantGroupId;
+
+    const submit = async (event) => {
+        event.preventDefault();
+        if (working) return;
+        setError('');
+        setWorking(true);
+        try {
+            await axiosInstance.post(`/api/product-listings/${listing.id}/variants`, {
+                label: label.trim(),
+                sourceLabel: needsOwnLabel ? sourceLabel.trim() : undefined,
+            });
+            onDone(label.trim());
+        } catch (err) {
+            setError(errorText(err, 'Could not add the variant.'));
+        } finally {
+            setWorking(false);
+        }
+    };
+
+    return (
+        <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Add a variant">
+            <div className={styles.dialog}>
+                <h2 className={styles.formTitle}>Add a variant</h2>
+                <p className={styles.pageSubtitle}>
+                    {listing.title}. A variant is another size or colour. It is saved as a draft with the same
+                    details and no stock. You can then receive stock for it and print its own barcode.
+                </p>
+                {error && <div className={styles.alertError} role="alert">{error}</div>}
+                <form onSubmit={submit}>
+                    <div className={styles.formGrid}>
+                        {needsOwnLabel && (
+                            <div className={`${styles.field} ${styles.full}`}>
+                                <label className={styles.label} htmlFor="var-own">What is this product called as a variant?</label>
+                                <input id="var-own" className={styles.input} value={sourceLabel} maxLength={80}
+                                       placeholder="e.g. Size S" onChange={e => setSourceLabel(e.target.value)} required />
+                            </div>
+                        )}
+                        <div className={`${styles.field} ${styles.full}`}>
+                            <label className={styles.label} htmlFor="var-new">Name of the new variant</label>
+                            <input id="var-new" className={styles.input} value={label} maxLength={80}
+                                   placeholder="e.g. Size M, or Red" autoFocus
+                                   onChange={e => setLabel(e.target.value)} required />
+                        </div>
+                    </div>
+                    <div className={styles.formActions}>
+                        <button type="button" className={styles.cancelBtn} onClick={onClose} disabled={working}>Cancel</button>
+                        <button type="submit" className={styles.submitBtn} disabled={working || !label.trim()}>
+                            {working ? 'Adding...' : 'Add variant'}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    );
+}
+
+/* ---------- Barcodes dialog ---------- */
+
+function BarcodePicture({ code }) {
+    const bars = code128Svg(code);
+    if (!bars) return <span className={styles.hint}>This code cannot be drawn as a label.</span>;
+    return (
+        <svg viewBox={`0 0 ${bars.width} 60`} width="100%" height="60" preserveAspectRatio="none"
+             role="img" aria-label={`Barcode ${code}`}>
+            <rect width={bars.width} height="60" fill="#fff" />
+            <path d={bars.path} fill="#000" />
+        </svg>
+    );
+}
+
+function printLabel(listing, code) {
+    const bars = code128Svg(code);
+    if (!bars) return;
+    const esc = text => String(text).replace(/[&<>"]/g, c => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const win = window.open('', '_blank', 'width=420,height=360');
+    if (!win) return;
+    win.document.write(`<!doctype html><title>Label</title>
+<style>body{font-family:Arial,sans-serif;margin:0;padding:12px;text-align:center}
+.l{width:60mm;margin:0 auto}.t{font-size:12px;font-weight:700}.p{font-size:14px;margin:2px 0}
+.c{font-family:monospace;font-size:12px;letter-spacing:1px}@media print{@page{margin:4mm}}</style>
+<div class="l"><div class="t">${esc(listing.title)}</div>
+<div class="p">R${Number(listing.unitPrice).toFixed(2)}</div>
+<svg viewBox="0 0 ${bars.width} 60" width="100%" height="50" preserveAspectRatio="none">
+<rect width="${bars.width}" height="60" fill="#fff"/><path d="${bars.path}" fill="#000"/></svg>
+<div class="c">${esc(code)}</div></div>
+<script>window.onload=function(){window.print()}</script>`);
+    win.document.close();
+}
+
+function BarcodeDialog({ listing, onClose }) {
+    const [codes, setCodes] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [typed, setTyped] = useState('');
+    const [working, setWorking] = useState(false);
+    const [error, setError] = useState('');
+
+    useEffect(() => {
+        let cancelled = false;
+        axiosInstance.get(`/api/barcodes/product/${listing.id}`)
+            .then(res => { if (!cancelled) setCodes(res.data); })
+            .catch(err => { if (!cancelled) setError(errorText(err, 'Could not load the barcodes.')); })
+            .finally(() => { if (!cancelled) setLoading(false); });
+        return () => { cancelled = true; };
+    }, [listing.id]);
+
+    const run = async (request, after) => {
+        if (working) return;
+        setWorking(true);
+        setError('');
+        try {
+            const res = await request();
+            setCodes(res.data);
+            if (after) after();
+        } catch (err) {
+            setError(errorText(err, 'Could not save the barcode.'));
+        } finally {
+            setWorking(false);
+        }
+    };
+
+    const addTyped = (event) => {
+        event.preventDefault();
+        if (!typed.trim()) return;
+        run(() => axiosInstance.post(`/api/barcodes/product/${listing.id}`, { code: typed.trim() }),
+            () => setTyped(''));
+    };
+
+    return (
+        <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Barcodes">
+            <div className={styles.dialog}>
+                <h2 className={styles.formTitle}>Barcodes</h2>
+                <p className={styles.pageSubtitle}>
+                    {listing.title}. Scan the code on the pack, or make your own and print a label.
+                </p>
+                {error && <div className={styles.alertError} role="alert">{error}</div>}
+
+                <form onSubmit={addTyped} className={styles.formGrid}>
+                    <div className={`${styles.field} ${styles.full}`}>
+                        <label className={styles.label} htmlFor="bc-code">Scan or type a barcode</label>
+                        <input id="bc-code" className={styles.input} value={typed} autoFocus
+                               onChange={e => setTyped(e.target.value)} maxLength={48}
+                               placeholder="Point the scanner here and scan" />
+                    </div>
+                    <div className={styles.formActions}>
+                        <button type="submit" className={styles.submitBtn} disabled={working || !typed.trim()}>
+                            Add barcode
+                        </button>
+                        <button type="button" className={styles.ghostBtn} disabled={working}
+                                onClick={() => run(() => axiosInstance.post(
+                                    `/api/barcodes/product/${listing.id}/generate`))}>
+                            Make a barcode
+                        </button>
+                    </div>
+                </form>
+
+                {loading ? (
+                    <p className={styles.loading}>Loading...</p>
+                ) : codes.length === 0 ? (
+                    <p className={styles.pageSubtitle}>No barcodes yet.</p>
+                ) : (
+                    <div className={styles.list}>
+                        {codes.map(item => (
+                            <div key={item.id} style={{ borderTop: '1px solid #e5e7eb', padding: '10px 0' }}>
+                                <BarcodePicture code={item.code} />
+                                <div style={{ display: 'flex', justifyContent: 'space-between',
+                                              alignItems: 'center', gap: 8, marginTop: 4 }}>
+                                    <span>{item.code} <span className={styles.hint}>
+                                        ({item.internal ? 'made here' : 'from the pack'})</span></span>
+                                    <span>
+                                        <button type="button" className={styles.ghostBtn}
+                                                onClick={() => printLabel(listing, item.code)}>Print label</button>
+                                        <button type="button" className={styles.linkDanger} disabled={working}
+                                                onClick={() => {
+                                                    if (window.confirm(`Remove barcode ${item.code}?`)) {
+                                                        run(() => axiosInstance.delete(`/api/barcodes/${item.id}`));
+                                                    }
+                                                }}>Remove</button>
+                                    </span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+
+                <div className={styles.formActions}>
+                    <button type="button" className={styles.cancelBtn} onClick={onClose}>Close</button>
+                </div>
+            </div>
+        </div>
     );
 }
 
@@ -478,9 +821,11 @@ function AdjustDialog({ listing, branches, onClose, onDone }) {
 
 /* ---------- Page ---------- */
 
-export default function SellerProducts() {
-    const [tab, setTab] = useState('ALL');
+export default function SellerProducts({ embedded = false, createSignal = 0, initialTab = 'ALL', hideTabs = false, focusId = '', initialSearch = '' }) {
+    const [tab, setTab] = useState(initialTab);
     const [page, setPage] = useState(0);
+    const [search, setSearch] = useState(initialSearch);
+    const [query, setQuery] = useState(initialSearch);
     const [listings, setListings] = useState([]);
     const [totalPages, setTotalPages] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -492,7 +837,19 @@ export default function SellerProducts() {
 
     const [showCreate, setShowCreate] = useState(false);
     const [editing, setEditing] = useState(null);
+
+    // The page around this one asks for the new-listing form to open.
+    useEffect(() => {
+        if (createSignal > 0) {
+            setShowCreate(true);
+            setError('');
+            setSuccess('');
+        }
+    }, [createSignal]);
     const [adjusting, setAdjusting] = useState(null);
+    const [publishing, setPublishing] = useState(null);
+    const [barcoding, setBarcoding] = useState(null);
+    const [varianting, setVarianting] = useState(null);
 
     const [historyFor, setHistoryFor] = useState(null);
     const [movements, setMovements] = useState([]);
@@ -510,6 +867,34 @@ export default function SellerProducts() {
         return () => controller.abort();
     }, [refresh]);
 
+    // The search is sent a moment after typing stops.
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setQuery(current => {
+                const next = search.trim();
+                if (next !== current) setPage(0);
+                return next;
+            });
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [search]);
+
+    // Arriving from a link to one item: show it on its own, ready to work on.
+    useEffect(() => {
+        if (focusId) {
+            setSearch(initialSearch);
+            setQuery(initialSearch.trim());
+            setTab('ALL');
+            setPage(0);
+        }
+    }, [focusId, initialSearch]);
+
+    useEffect(() => {
+        if (!focusId || loading) return;
+        const card = document.getElementById(`item-${focusId}`);
+        if (card && card.scrollIntoView) card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, [focusId, loading, listings]);
+
     // Product list for the product tabs.
     useEffect(() => {
         if (tab === 'HISTORY') return undefined;
@@ -521,6 +906,7 @@ export default function SellerProducts() {
                 const params = { page, size: 10 };
                 if (tab === 'DRAFT' || tab === 'PUBLISHED') params.status = tab;
                 if (tab === 'LOW') params.lowStock = true;
+                if (query) params.q = query;
 
                 const response = await axiosInstance.get('/api/product-listings/mine', {
                     params,
@@ -541,7 +927,7 @@ export default function SellerProducts() {
 
         load();
         return () => controller.abort();
-    }, [tab, page, refresh]);
+    }, [tab, page, refresh, query]);
 
     // Stock history.
     useEffect(() => {
@@ -605,13 +991,21 @@ export default function SellerProducts() {
 
     const handleEdit = async (payload) => {
         await axiosInstance.put(`/api/product-listings/${editing.id}`, payload);
+        const name = (payload && payload.title) || editing.title;
         setEditing(null);
-        setSuccess('Product updated. New orders use the new price.');
+        setSuccess(`"${name}" updated. New orders use the new price.`);
         reload();
     };
 
     const changePublished = async (listing, publish) => {
         if (busyId) return;
+
+        if (publish) {
+            setError('');
+            setSuccess('');
+            setPublishing(listing);
+            return;
+        }
 
         const message = publish
             ? `Publish "${listing.title}"?\n\nBuyers will be able to see it and buy up to ${listing.stockQuantity} at ${money(listing.unitPrice)} each.`
@@ -645,32 +1039,29 @@ export default function SellerProducts() {
     };
 
     const emptyText = {
-        ALL: 'No products yet. Use "New product" to save your first draft.',
+        ALL: 'No Buy Now listings yet. Use "Add item" to save your first draft.',
         DRAFT: 'No drafts.',
         PUBLISHED: 'Nothing is published yet.',
         LOW: 'No products are running low.',
     }[tab];
 
     return (
-        <div className={styles.layout}>
-            <Sidebar role="SELLER" />
-
-            <div className={styles.main}>
-                <TopBar />
-
-                <div className={styles.content}>
-                    <div className={styles.pageHeader}>
-                        <div>
-                            <h1 className={styles.pageTitle}>Products</h1>
-                            <p className={styles.pageSubtitle}>
-                                Buy Now items, their prices and how many you have.
-                            </p>
+        <SellerShell embedded={embedded} layoutClass={styles.layout} mainClass={styles.main}>
+                <div className={embedded ? undefined : styles.content}>
+                    {!embedded && (
+                        <div className={styles.pageHeader}>
+                            <div>
+                                <h1 className={styles.pageTitle}>Buy Now listings</h1>
+                                <p className={styles.pageSubtitle}>
+                                    Items buyers can buy straight away, their prices and how many you have.
+                                </p>
+                            </div>
+                            <button type="button" className={styles.createBtn}
+                                    onClick={() => { setShowCreate(current => !current); setError(''); setSuccess(''); }}>
+                                {showCreate ? 'Cancel' : '+ New Buy Now listing'}
+                            </button>
                         </div>
-                        <button type="button" className={styles.createBtn}
-                                onClick={() => { setShowCreate(current => !current); setError(''); setSuccess(''); }}>
-                            {showCreate ? 'Cancel' : '+ New product'}
-                        </button>
-                    </div>
+                    )}
 
                     {error && <div className={styles.alertError} role="alert">{error}</div>}
                     {success && <div className={styles.alertSuccess} role="status">{success}</div>}
@@ -687,7 +1078,7 @@ export default function SellerProducts() {
 
                     {showCreate && (
                         <div className={styles.formCard}>
-                            <h2 className={styles.formTitle}>New product</h2>
+                            <h2 className={styles.formTitle}>New Buy Now listing</h2>
                             <p className={styles.pageSubtitle}>
                                 It is saved as a draft. Drafts are private until you publish.
                             </p>
@@ -702,6 +1093,27 @@ export default function SellerProducts() {
                         </div>
                     )}
 
+                    {tab !== 'HISTORY' && (
+                        <div className={styles.searchRow}>
+                            <input
+                                type="search"
+                                className={styles.searchInput}
+                                value={search}
+                                maxLength={100}
+                                placeholder="Search your products by name, description, category or variant"
+                                aria-label="Search your products"
+                                onChange={e => setSearch(e.target.value)}
+                            />
+                            {search && (
+                                <button type="button" className={styles.linkBtn}
+                                        onClick={() => { setSearch(''); setQuery(''); setPage(0); }}>
+                                    Clear
+                                </button>
+                            )}
+                        </div>
+                    )}
+
+                    {!hideTabs && (
                     <div className={styles.tabs}>
                         {TABS.map(([key, label]) => (
                             <button key={key} type="button"
@@ -714,6 +1126,7 @@ export default function SellerProducts() {
                             </button>
                         ))}
                     </div>
+                    )}
 
                     {tab === 'HISTORY' ? (
                         <>
@@ -795,7 +1208,8 @@ export default function SellerProducts() {
                                         const busy = busyId === listing.id;
 
                                         return (
-                                            <div key={listing.id} className={styles.card}>
+                                            <div key={listing.id} id={`item-${listing.id}`}
+                                                 className={`${styles.card} ${focusId === listing.id ? styles.cardFocus : ''}`}>
                                                 <div className={styles.imageWrap}>
                                                     {listing.imageUrl ? (
                                                         <img src={listing.imageUrl} alt={listing.title}
@@ -806,7 +1220,10 @@ export default function SellerProducts() {
                                                 </div>
 
                                                 <div className={styles.info}>
-                                                    <h3 className={styles.cardTitle}>{listing.title}</h3>
+                                                    <h3 className={styles.cardTitle}>
+                                                        {listing.title}
+                                                        {listing.variantLabel && ` · ${listing.variantLabel}`}
+                                                    </h3>
                                                     <p className={styles.cardDesc}>{listing.description}</p>
 
                                                     <div className={styles.meta}>
@@ -846,24 +1263,25 @@ export default function SellerProducts() {
                                                 </div>
 
                                                 <div className={styles.actions}>
-                                                    <button type="button" className={styles.actionBtn}
-                                                            onClick={() => setAdjusting(listing)}>
-                                                        Adjust stock
-                                                    </button>
-                                                    <button type="button" className={styles.ghostBtn}
-                                                            onClick={() => setEditing(listing)}>
-                                                        Edit
-                                                    </button>
-                                                    <button type="button" className={styles.ghostBtn}
-                                                            onClick={() => openHistory(listing)}>
-                                                        History
-                                                    </button>
                                                     <button type="button"
                                                             className={published ? styles.ghostBtn : styles.actionBtn}
                                                             disabled={busy}
                                                             onClick={() => changePublished(listing, !published)}>
                                                         {busy ? 'Working...' : published ? 'Unpublish' : 'Publish'}
                                                     </button>
+                                                    <button type="button" className={styles.ghostBtn}
+                                                            onClick={() => setAdjusting(listing)}>
+                                                        Adjust stock
+                                                    </button>
+                                                    <details className={styles.more}>
+                                                        <summary className={styles.moreSummary}>More</summary>
+                                                        <div className={styles.moreMenu}>
+                                                            <button type="button" onClick={() => setEditing(listing)}>Edit</button>
+                                                            <button type="button" onClick={() => setBarcoding(listing)}>Barcodes</button>
+                                                            <button type="button" onClick={() => setVarianting(listing)}>Add variant</button>
+                                                            <button type="button" onClick={() => openHistory(listing)}>Stock history</button>
+                                                        </div>
+                                                    </details>
                                                 </div>
                                             </div>
                                         );
@@ -885,13 +1303,8 @@ export default function SellerProducts() {
                         </>
                     )}
 
-                    <p className={styles.footerLink}>
-                        Auctions are managed on <Link to="/seller/listings">My Listings</Link>.
-                    </p>
-
-                    <div style={{ height: '72px' }} />
+                    {!embedded && <div style={{ height: '72px' }} />}
                 </div>
-            </div>
 
             {editing && (
                 <div className={styles.overlay} role="dialog" aria-modal="true" aria-label="Edit product">
@@ -909,7 +1322,7 @@ export default function SellerProducts() {
                                 category: editing.category,
                                 condition: editing.condition,
                                 unitPrice: Number(editing.unitPrice).toFixed(2),
-                                imageUrl: editing.imageUrl,
+                                imageUrls: editing.imageUrls || (editing.imageUrl ? [editing.imageUrl] : []),
                             }}
                             withStock={false}
                             idPrefix="edit"
@@ -919,6 +1332,36 @@ export default function SellerProducts() {
                         />
                     </div>
                 </div>
+            )}
+
+            {varianting && (
+                <VariantDialog
+                    listing={varianting}
+                    onClose={() => setVarianting(null)}
+                    onDone={(name) => {
+                        setVarianting(null);
+                        setSuccess(`Variant ${name} saved as a draft with no stock. Receive stock for it, then publish.`);
+                        setTab('DRAFT');
+                        setPage(0);
+                        reload();
+                    }}
+                />
+            )}
+
+            {barcoding && (
+                <BarcodeDialog listing={barcoding} onClose={() => setBarcoding(null)} />
+            )}
+
+            {publishing && (
+                <PublishDialog
+                    listing={publishing}
+                    onClose={() => setPublishing(null)}
+                    onDone={() => {
+                        setPublishing(null);
+                        setSuccess('Published. Buyers can now see this product.');
+                        reload();
+                    }}
+                />
             )}
 
             {adjusting && (
@@ -934,7 +1377,6 @@ export default function SellerProducts() {
                 />
             )}
 
-            <BottomNav role="SELLER" />
-        </div>
+        </SellerShell>
     );
 }

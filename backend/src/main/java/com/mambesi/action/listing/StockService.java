@@ -56,6 +56,8 @@ public class StockService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordInitial(ProductListing listing, String actor) {
         int quantity = listing.getStockQuantity();
+        // A product can be saved with no stock yet. A zero entry is not a movement.
+        if (quantity == 0) return;
         Optional<StoreLocation> main = mainBranch(profileId(listing));
 
         if (main.isPresent()) {
@@ -113,8 +115,11 @@ public class StockService {
         UUID mainId = mainBranch(profileId(listing)).map(StoreLocation::getId).orElse(null);
 
         // Where did the units come from? Orders from before branch stock have no record.
+        // A cart order has sales for several listings. Only this listing's units come back here.
         List<StockMovement> sales = movements
-                .findByOrderIdAndReason(orderId, StockMovement.Reason.ONLINE_SALE);
+                .findByOrderIdAndReason(orderId, StockMovement.Reason.ONLINE_SALE).stream()
+                .filter(m -> m.getProductListing().getId().equals(listing.getId()))
+                .toList();
 
         Map<UUID, Integer> restore = new LinkedHashMap<>();
         int toUnassigned = 0;
@@ -151,6 +156,113 @@ public class StockService {
                     StockMovement.Reason.RESERVATION_RELEASED,
                     "Payment window expired", "system", orderId));
         }
+    }
+
+    /**
+     * Units sold at the counter. They come out of the same stock that online buyers use.
+     * The caller already holds the listing row locked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordInPersonSale(ProductListing listing, UUID branchId, int quantity,
+                                   String actor, UUID saleId, String note) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Enter a quantity of at least one.");
+        }
+        checkBucket(listing, branchId);
+        apply(listing, branchId, -quantity, StockMovement.Reason.SOLD_IN_STORE, note, actor, saleId, null);
+    }
+
+    /**
+     * A voided sale puts its units back. If the branch has since been archived, the units
+     * go to the main branch instead. The caller already holds the listing row locked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void restoreFromVoidedSale(ProductListing listing, UUID branchId, int quantity,
+                                      String actor, UUID saleId, String note) {
+        UUID target = branchId;
+        if (target != null && !isActive(target)) {
+            target = mainBranch(profileId(listing)).map(StoreLocation::getId).orElse(null);
+        }
+        apply(listing, target, quantity, StockMovement.Reason.CORRECTION, note, actor, saleId, null);
+    }
+
+    /**
+     * Units received from a supplier or another source. They join the same stock that
+     * online buyers and counter sales use. The caller already holds the listing row locked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordReceipt(ProductListing listing, UUID branchId, int quantity,
+                              String actor, UUID receiptId, String note) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Enter a quantity of at least one.");
+        }
+        checkBucket(listing, branchId);
+        apply(listing, branchId, quantity, StockMovement.Reason.RESTOCK, note, actor, null, receiptId);
+    }
+
+    /**
+     * One unit is set aside for an auction. It leaves the stock that online and counter
+     * sales draw on. The caller already holds the listing row locked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void commitForAuction(ProductListing listing, UUID branchId, String actor,
+                                 UUID auctionId, String note) {
+        checkBucket(listing, branchId);
+        if (listing.getStockQuantity() < 1) {
+            throw new IllegalArgumentException("None of this product is available to auction.");
+        }
+        apply(listing, branchId, -1, StockMovement.Reason.AUCTION_COMMIT, note, actor,
+                null, null, auctionId);
+    }
+
+    /**
+     * The auction ended without a sale, so its unit goes back into stock. If the branch has
+     * been archived since, the unit goes to the main branch. The caller holds the row locked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void releaseFromAuction(ProductListing listing, UUID branchId, String actor,
+                                   UUID auctionId, String note) {
+        UUID target = branchId;
+        if (target != null && !isActive(target)) {
+            target = mainBranch(profileId(listing)).map(StoreLocation::getId).orElse(null);
+        }
+        apply(listing, target, 1, StockMovement.Reason.AUCTION_RELEASED, note, actor,
+                null, null, auctionId);
+    }
+
+    /**
+     * Units leave a storage area and join the sellable stock. The total does not change.
+     * The caller already holds the listing row locked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void addFromStorage(ProductListing listing, UUID branchId, int quantity,
+                               String actor, String note) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Enter a quantity of at least one.");
+        }
+        checkBucket(listing, branchId);
+        apply(listing, branchId, quantity, StockMovement.Reason.MOVED_TO_SELLABLE, note, actor, null, null);
+    }
+
+    /**
+     * Sellable units are put away into a storage area. They stop being available to buyers.
+     * The caller already holds the listing row locked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void removeToStorage(ProductListing listing, UUID branchId, int quantity,
+                                String actor, String note) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Enter a quantity of at least one.");
+        }
+        checkBucket(listing, branchId);
+        apply(listing, branchId, -quantity, StockMovement.Reason.MOVED_TO_STORAGE, note, actor, null, null);
+    }
+
+    /** A receipt was entered by mistake. Its units come back out, if they are still in stock. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void reverseReceipt(ProductListing listing, UUID branchId, int quantity,
+                               String actor, UUID receiptId, String note) {
+        apply(listing, branchId, -quantity, StockMovement.Reason.CORRECTION, note, actor, null, receiptId);
     }
 
     // ------------------------------------------------------------------
@@ -191,7 +303,7 @@ public class StockService {
         }
 
         checkBucket(listing, branchId);
-        return apply(listing, branchId, amount, reason, note, user.getEmail());
+        return apply(listing, branchId, amount, reason, note, user.getEmail(), null, null);
     }
 
     /** Set one branch's exact count after counting shelves. Managers only. */
@@ -215,7 +327,7 @@ public class StockService {
         if (delta == 0) {
             throw new IllegalArgumentException("The count matches the current stock.");
         }
-        return apply(listing, branchId, delta, StockMovement.Reason.STOCKTAKE, note, user.getEmail());
+        return apply(listing, branchId, delta, StockMovement.Reason.STOCKTAKE, note, user.getEmail(), null, null);
     }
 
     // ------------------------------------------------------------------
@@ -340,7 +452,14 @@ public class StockService {
     // ------------------------------------------------------------------
 
     private ProductListing apply(ProductListing listing, UUID branchId, int delta,
-                                 StockMovement.Reason reason, String note, String actor) {
+                                 StockMovement.Reason reason, String note, String actor,
+                                 UUID saleId, UUID receiptId) {
+        return apply(listing, branchId, delta, reason, note, actor, saleId, receiptId, null);
+    }
+
+    private ProductListing apply(ProductListing listing, UUID branchId, int delta,
+                                 StockMovement.Reason reason, String note, String actor,
+                                 UUID saleId, UUID receiptId, UUID auctionId) {
         long nextTotal = (long) listing.getStockQuantity() + delta;
         if (nextTotal < 0) {
             throw new IllegalArgumentException("Stock cannot go below zero.");
@@ -374,7 +493,7 @@ public class StockService {
         listing.setStockQuantity((int) nextTotal);
         listings.save(listing);
         movements.save(new StockMovement(listing, branchId, delta, bucketAfter,
-                reason, note, actor, null));
+                reason, note, actor, null, saleId, receiptId, auctionId));
         return listing;
     }
 

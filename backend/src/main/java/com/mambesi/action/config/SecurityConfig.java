@@ -38,6 +38,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,"/api/auctions/won/**").hasAuthority("ADMIN")
                         .requestMatchers(new RegexRequestMatcher("/api/auctions/[0-9a-fA-F-]{36}","GET")).permitAll()
                         .requestMatchers(HttpMethod.POST,"/api/auctions").hasAuthority("SELLER")
+                        .requestMatchers(HttpMethod.PUT,"/api/auctions/*").hasAuthority("SELLER")
                         .requestMatchers(HttpMethod.DELETE,"/api/auctions/*").hasAuthority("SELLER")
                         .requestMatchers(HttpMethod.PUT,"/api/auctions/*/close").hasAuthority("ADMIN")
                         .requestMatchers(HttpMethod.PUT,"/api/auctions/*/reopen").hasAuthority("SELLER")
@@ -79,6 +80,11 @@ public class SecurityConfig {
                                 "/api/sellers/*/report").authenticated()
                         .requestMatchers("/api/cases/**").authenticated()
 
+                        .requestMatchers("/api/stock-receipts",
+                                "/api/stock-receipts/**").hasAuthority("SELLER")
+                        .requestMatchers("/api/in-person-sales",
+                                "/api/in-person-sales/**").hasAuthority("SELLER")
+
                         .requestMatchers(HttpMethod.POST,
                                 "/api/product-listings").hasAuthority("SELLER")
                         .requestMatchers(HttpMethod.POST,
@@ -93,6 +99,10 @@ public class SecurityConfig {
                                 "/api/product-listings/*/stock-adjustments").hasAuthority("SELLER")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/product-listings/*/stocktake").hasAuthority("SELLER")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/product-listings/*/variants").hasAuthority("SELLER")
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/product-listings/*/variants").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/product-listings").permitAll()
                         .requestMatchers(HttpMethod.GET,
@@ -101,16 +111,41 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/public/sellers",
                                 "/api/public/sellers/*",
-                                "/api/public/sellers/*/reviews").permitAll()
+                                "/api/public/sellers/*/reviews",
+                                "/api/public/store-map").permitAll()
 
                         .requestMatchers(HttpMethod.POST,
                                 "/api/product-listings/*/buy").hasAuthority("BUYER")
+
+                        // The cart: anyone can look up what is in theirs; buying needs a shopper account.
+                        .requestMatchers(HttpMethod.POST, "/api/cart/lookup").permitAll()
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/cart/delivery-estimate",
+                                "/api/cart/checkout").hasAnyAuthority("BUYER", "SELLER")
 
                         .requestMatchers(HttpMethod.GET,
                                 "/api/seller-profiles/mine").hasAuthority("SELLER")
 
                         .requestMatchers(HttpMethod.PUT,
                                 "/api/seller-profiles/*").hasAuthority("SELLER")
+
+                        .requestMatchers("/api/seller-profiles/*/payout-details").hasAuthority("SELLER")
+
+                        .requestMatchers(HttpMethod.GET,"/api/admin/payout-details").hasAuthority("ADMIN")
+
+                        .requestMatchers("/api/seller-profiles/*/verification").hasAuthority("SELLER")
+
+                        .requestMatchers("/api/seller-profiles/*/team",
+                                "/api/seller-profiles/*/team/*").hasAuthority("SELLER")
+
+                        .requestMatchers(HttpMethod.GET,"/api/inventory/overview").hasAuthority("SELLER")
+
+                        .requestMatchers("/api/storage/**").hasAuthority("SELLER")
+
+                        .requestMatchers("/api/barcodes/**").hasAuthority("SELLER")
+
+                        .requestMatchers("/api/admin/verification-requests",
+                                "/api/admin/verification-requests/*").hasAuthority("ADMIN")
 
                         .requestMatchers("/api/seller-profiles/*/locations",
                                 "/api/seller-profiles/*/locations/**").hasAuthority("SELLER")

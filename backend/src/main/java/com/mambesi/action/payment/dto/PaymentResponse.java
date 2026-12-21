@@ -54,6 +54,7 @@ public class PaymentResponse {
     public UUID getAuctionId() { return auctionId; }
     public String getAuctionTitle() { return auctionTitle; }
     public String getBuyerEmail() { return buyerEmail; }
+    public void setBuyerEmail(String v) { this.buyerEmail = v; }
     public String getSellerEmail() { return sellerEmail; }
     public double getTotalAmount() { return totalAmount; }
     public double getCommissionAmount() { return commissionAmount; }

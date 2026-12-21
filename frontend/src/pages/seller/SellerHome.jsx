@@ -1,6 +1,6 @@
 import { getAllPages } from '../../api/transactions';
 import { useAuctionSync, auctionState, auctionLabel } from '../../utils/auctionLifecycle';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { useAuth } from '../../context/AuthContext';
@@ -18,6 +18,39 @@ export default function SellerHome() {
     const [payments, setPayments] = useState([]);
     const [productSummary, setProductSummary] = useState(null);
     const [loading, setLoading] = useState(true);
+    // Counter sales are for businesses. The menu already knows, so use that until the store loads.
+    const [business, setBusiness] = useState(() => sessionStorage.getItem('hasBranches') === 'true');
+    // Set-up facts for the first-time checklist. null = not known yet.
+    const [setup, setSetup] = useState(null);
+    const [hideChecklist, setHideChecklist] = useState(() => {
+        try { return localStorage.getItem('sellerChecklistHidden') === 'true'; } catch (e) { return false; }
+    });
+
+    useEffect(() => {
+        let stopped = false;
+        axiosInstance.get('/api/seller-profiles/mine')
+            .then(async res => {
+                const profile = res.data[0];
+                if (!profile) return;
+                if (!stopped) setBusiness(res.data.some(p => p.sellerType !== 'INDIVIDUAL'));
+                let hasPickup = false;
+                try {
+                    const places = await axiosInstance.get(`/api/seller-profiles/${profile.id}/locations`);
+                    hasPickup = Array.isArray(places.data) && places.data.length > 0;
+                } catch (e) { /* the checklist just leaves this step open */ }
+                if (!stopped) setSetup({
+                    storeDone: Boolean(profile.logoUrl || (profile.about && profile.about.trim())),
+                    hasPickup,
+                });
+            })
+            .catch(() => {});
+        return () => { stopped = true; };
+    }, []);
+
+    const dismissChecklist = () => {
+        setHideChecklist(true);
+        try { localStorage.setItem('sellerChecklistHidden', 'true'); } catch (e) { /* not saved */ }
+    };
 
     const fetchData = useCallback(async () => {
             try {
@@ -56,6 +89,34 @@ export default function SellerHome() {
         d => !['DELIVERED', 'CANCELLED'].includes(d.status)
     ).length;
     const itemsSold = payments.filter(p => p.status === 'RELEASED').length;
+
+    // First-time set-up steps. They tick themselves when the work is done.
+    const hasItems = auctions.length > 0 || (productSummary && productSummary.total > 0);
+    const steps = setup ? [
+        { text: 'Tell buyers about your store: add a logo or an About', done: setup.storeDone, to: '/seller/profile' },
+        { text: 'Add a pickup address so drivers know where to collect', done: setup.hasPickup, to: '/seller/profile' },
+        { text: 'Add your first item', done: hasItems, to: '/seller/items?new=buynow' },
+    ] : [];
+    const showChecklist = steps.length > 0 && !hideChecklist && steps.some(step => !step.done);
+
+    // Things the seller should act on now. Only real counts are listed.
+    const needsCollection = deliveries.filter(d => d.status === 'PENDING').length;
+    const endOfToday = new Date(); endOfToday.setHours(23, 59, 59, 999);
+    const endingToday = activeAuctions.filter(a => new Date(a.endTime) <= endOfToday).length;
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    const attention = [];
+    if (needsCollection > 0) attention.push({
+        text: `${plural(needsCollection, 'paid order needs', 'paid orders need')} a collection booked`,
+        to: '/seller/orders',
+    });
+    if (productSummary && productSummary.lowStock > 0) attention.push({
+        text: `${plural(productSummary.lowStock, 'product is', 'products are')} low on stock`,
+        to: '/seller/items?tab=buynow',
+    });
+    if (endingToday > 0) attention.push({
+        text: `${plural(endingToday, 'auction ends', 'auctions end')} today`,
+        to: '/seller/items?tab=auctions',
+    });
 
     // Recent orders — last 5 deliveries
     const recentOrders = deliveries.slice(0, 5);
@@ -166,44 +227,84 @@ export default function SellerHome() {
                         </div>
                     </div>
 
-                    {/* Low stock warning */}
-                    {productSummary && productSummary.lowStock > 0 && (
-                        <div className={styles.alertWarn}>
-                            {productSummary.lowStock} product{productSummary.lowStock === 1 ? ' is' : 's are'} low
-                            on stock ({productSummary.lowThreshold} or fewer).{' '}
-                            <button
-                                type="button"
-                                className={styles.linkBtn}
-                                onClick={() => navigate('/seller/products')}
-                            >
-                                Review stock
-                            </button>
+                    {/* First-time checklist */}
+                    {showChecklist && (
+                        <div className={styles.attention}>
+                            <div className={styles.checkHead}>
+                                <h2 className={styles.attentionTitle}>Get your store ready</h2>
+                                <button type="button" className={styles.checkHide} onClick={dismissChecklist}>
+                                    Hide
+                                </button>
+                            </div>
+                            <ul className={styles.attentionList}>
+                                {steps.map(step => (
+                                    <li key={step.text}>
+                                        <button type="button"
+                                                className={`${styles.checkItem} ${step.done ? styles.checkDone : ''}`}
+                                                onClick={() => navigate(step.to)}
+                                                disabled={step.done}>
+                                            <span className={styles.checkBox}>{step.done ? '✓' : ''}</span>
+                                            <span>{step.text}</span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
                         </div>
                     )}
+
+                    {/* Needs your attention */}
+                    <div className={styles.attention}>
+                        <h2 className={styles.attentionTitle}>Needs your attention</h2>
+                        {attention.length === 0 ? (
+                            <p className={styles.attentionOk}>You're all caught up.</p>
+                        ) : (
+                            <ul className={styles.attentionList}>
+                                {attention.map(item => (
+                                    <li key={item.text}>
+                                        <button type="button" className={styles.attentionItem}
+                                                onClick={() => navigate(item.to)}>
+                                            <span>{item.text}</span>
+                                            <span className={styles.attentionGo}>Open →</span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
 
                     {/* Create buttons */}
                     <div className={styles.ctaRow}>
                         <button
                             className={styles.createCta}
-                            onClick={() => navigate('/seller/products')}
+                            onClick={() => navigate('/seller/items?new=buynow')}
                         >
-                            <span>+</span> New product
+                            <span>+</span> New Buy Now listing
                         </button>
                         <button
                             className={`${styles.createCta} ${styles.createCtaSecondary}`}
-                            onClick={() => navigate('/seller/listings')}
+                            onClick={() => navigate('/seller/items?new=auction')}
                         >
                             <span>+</span> New auction
                         </button>
+                        {business && (
+                            <button
+                                className={`${styles.createCta} ${styles.createCtaSecondary}`}
+                                onClick={() => navigate('/seller/sales?new=1')}
+                            >
+                                <span>+</span> New sale
+                            </button>
+                        )}
                     </div>
 
                     {/* Quick actions */}
                     <div className={styles.quickActions}>
                         {[
-                            { icon: 'tag', label: 'Create Auction', to: '/seller/listings' },
+                            { icon: 'bag', label: 'Products & Listings', to: '/seller/items' },
                             { icon: 'package', label: 'Manage Orders', to: '/seller/orders' },
+                            ...(business ? [{ icon: 'coin', label: 'Sales', to: '/seller/sales' }] : []),
+                            { icon: 'truck', label: 'Receive stock', to: '/seller/receive-stock' },
                             { icon: 'chart', label: 'View Analytics', to: '/seller/analytics' },
-                            { icon: 'bag', label: 'Manage Products', to: '/seller/products' },
+                            { icon: 'user', label: 'Store profile', to: '/seller/profile' },
                         ].map(action => (
                             <button
                                 key={action.label}
@@ -245,9 +346,6 @@ export default function SellerHome() {
                                                     <p className={styles.orderTitle}>
                                                         {delivery.auctionTitle}
                                                     </p>
-                                                    <p className={styles.orderMeta}>
-                                                        {delivery.buyerEmail}
-                                                    </p>
                                                 </div>
                                                 <div className={styles.orderRight}>
                                                     {payment && (
@@ -271,7 +369,7 @@ export default function SellerHome() {
                                     <h2 className={styles.sectionTitle}>Active Auctions</h2>
                                     <button
                                         className={styles.viewAll}
-                                        onClick={() => navigate('/seller/listings')}
+                                        onClick={() => navigate('/seller/items?tab=auctions')}
                                     >
                                         View all →
                                     </button>

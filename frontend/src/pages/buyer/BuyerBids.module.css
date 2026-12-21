@@ -289,3 +289,4 @@
         gap: 12px;
     }
 }
+.emptyIcon { color: var(--text-muted); }

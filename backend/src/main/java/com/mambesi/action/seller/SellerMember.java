@@ -34,6 +34,9 @@ public class SellerMember {
         public boolean canManageListings() { return manageListings; }
         public boolean canFulfil() { return fulfil; }
         public boolean canEditProfile() { return editProfile; }
+
+        /** Earnings, payouts and commission. Owners and administrators only. */
+        public boolean canViewFinances() { return this == OWNER || this == ADMINISTRATOR; }
     }
 
     public enum Status { ACTIVE, REMOVED }

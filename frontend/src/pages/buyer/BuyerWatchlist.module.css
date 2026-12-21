@@ -240,3 +240,5 @@
 @media (max-width: 480px) {
     .grid { grid-template-columns: 1fr; }
 }
+.removeBtn { color: var(--red); }
+.emptyIcon { color: var(--text-muted); }

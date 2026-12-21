@@ -7,6 +7,8 @@ import StatCard from '../../components/StatCard';
 import styles from './AdminDashboard.module.css';
 
 import SellerReportsPanel from './SellerReportsPanel';
+import PayoutDetailsPanel from './PayoutDetailsPanel';
+import VerificationPanel from './VerificationPanel';
 export default function AdminDashboard() {
     const [users, setUsers] = useState([]);
     const [auctions, setAuctions] = useState([]);
@@ -472,6 +474,8 @@ export default function AdminDashboard() {
                     )}
                 </div>
                 <SellerReportsPanel />
+                <VerificationPanel />
+                <PayoutDetailsPanel />
                 <AdminOperations payments={payments} deliveries={deliveries} refresh={fetchData} />
             </div>
         </div>

@@ -29,6 +29,9 @@ public class PaymentService {
     @org.springframework.beans.factory.annotation.Autowired
     private DeliveryQuoteService quotes;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.mambesi.action.payout.PayoutGate payoutGate;
+
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;
 
@@ -603,6 +606,9 @@ public class PaymentService {
                 );
             }
 
+            // Money only goes to a verified store that has told us where to send it.
+            payoutGate.requirePayable(payment.getSellerProfile());
+
             payment.setSettlementReference(reference);
             payment.setReleasedAt(AppTime.now());
 
@@ -711,8 +717,14 @@ public class PaymentService {
     }
 
     public List<Payment> getPaymentsForSeller(String email) {
-        Set<UUID> profileIds = sellerAccess.profileIds(
-                users.findByEmail(email).orElseThrow());
+        var seller = users.findByEmail(email).orElseThrow();
+
+        // Earnings, commission and payouts are for owners and administrators only.
+        Set<UUID> profileIds = sellerAccess.profileIds(seller).stream()
+                .filter(id -> sellerAccess.membership(seller, id)
+                        .map(m -> m.getRole().canViewFinances())
+                        .orElse(false))
+                .collect(java.util.stream.Collectors.toSet());
 
         return profileIds.isEmpty()
                 ? List.of()

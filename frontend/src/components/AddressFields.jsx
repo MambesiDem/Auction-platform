@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import styles from './AddressUi.module.css';
+import MapView from './MapView';
 
 export const PROVINCES = [
     'Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal', 'Limpopo',
@@ -101,8 +103,14 @@ export default function AddressFields({
     showPin,
     instructionsLabel,
 }) {
+    const [pinOpen, setPinOpen] = useState(false);
     const set = (field) => (event) =>
         onChange({ ...values, [field]: event.target.value });
+    const lat = Number(values.latitude);
+    const lng = Number(values.longitude);
+    const pickedPos =
+        String(values.latitude).trim() !== '' && String(values.longitude).trim() !== ''
+        && Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : null;
 
     return (
         <div className={styles.fieldGrid}>
@@ -212,7 +220,7 @@ export default function AddressFields({
             </div>
 
             {showPin && (
-                <details className={styles.pinBox}>
+                <details className={styles.pinBox} onToggle={(e) => setPinOpen(e.currentTarget.open)}>
                     <summary>Map position (optional)</summary>
 
                     <div className={styles.pinGrid}>
@@ -248,9 +256,22 @@ export default function AddressFields({
                     </div>
 
                     <p className={styles.hint}>
-                        A map to pick the position will come later. For now you
-                        can paste coordinates, for example from Google Maps.
+                        Click the map to drop the pin on your exact spot, or paste
+                        coordinates above.
                     </p>
+                    {pinOpen && <MapView
+                        pickMode
+                        height={260}
+                        picked={pickedPos}
+                        onPick={(lat, lng) => {
+                            if (disabled) return;
+                            onChange?.({
+                                ...values,
+                                latitude: lat.toFixed(6),
+                                longitude: lng.toFixed(6),
+                            });
+                        }}
+                    />}
                 </details>
             )}
         </div>

@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Suspense, lazy } from 'react';
 import { AuthProvider } from './context/AuthContext';
+import { CartProvider } from './context/CartContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import GuestRoute from './components/GuestRoute';
 import ShopRoute from './components/ShopRoute';
@@ -20,8 +21,13 @@ import AuctionDetail from './pages/buyer/AuctionDetail';
 import BuyNowDetail from './pages/buyer/BuyNowDetail';
 import SellerPublicPage from './pages/buyer/SellerPublicPage';
 import SellerHome from './pages/seller/SellerHome';
-import SellerListings from './pages/seller/SellerListings';
-import SellerProducts from './pages/seller/SellerProducts';
+import SellerItems from './pages/seller/SellerItems';
+import SellerSales from './pages/seller/SellerSales';
+import SellerFinances from './pages/seller/SellerFinances';
+import SellerInventory from './pages/seller/SellerInventory';
+import SellerStorage from './pages/seller/SellerStorage';
+import SellerTeam from './pages/seller/SellerTeam';
+import SellerReceiveStock from './pages/seller/SellerReceiveStock';
 import SellerBranches from './pages/seller/SellerBranches';
 import SellerOrders from './pages/seller/SellerOrders';
 import SellerAnalytics from './pages/seller/SellerAnalytics';
@@ -38,6 +44,7 @@ import StoresDirectory from './pages/buyer/StoresDirectory';
 // Buyers and sellers can both use the shop.
 const SHOPPERS = ['BUYER', 'SELLER'];
 
+const StoreMap = lazy(() => import('./pages/buyer/StoreMap'));
 // const BuyerDashboard = lazy(() => import('./pages/buyer/BuyerDashboard'));
 //const SellerDashboard = lazy(() => import('./pages/seller/SellerDashboard'));
 //const DriverDashboard = lazy(() => import('./pages/driver/DriverDashboard'));
@@ -47,11 +54,13 @@ function BrowseToHome() {
     return <Navigate to={`/${search}`} replace />;
 }
 
+const BuyerCart = lazy(() => import('./pages/buyer/BuyerCart'));
 const AdminDashboard  = lazy(() => import('./pages/admin/AdminDashboard'));
 
 export default function App() {
     return (
         <AuthProvider>
+            <CartProvider>
             <BrowserRouter>
                 <Suspense fallback={
                     <div style={{ padding: '48px', textAlign: 'center', fontSize: '14px', color: '#6b7280' }}>
@@ -98,6 +107,18 @@ export default function App() {
                         <Route path="/buyer/seller/:slug" element={
                             <ShopRoute>
                                 <SellerPublicPage />
+                            </ShopRoute>
+                        } />
+
+                        <Route path="/buyer/cart" element={
+                            <ShopRoute>
+                                <BuyerCart />
+                            </ShopRoute>
+                        } />
+
+                        <Route path="/buyer/map" element={
+                            <ShopRoute>
+                                <StoreMap />
                             </ShopRoute>
                         } />
 
@@ -167,16 +188,44 @@ export default function App() {
                             </ProtectedRoute>
                         } />
 
-                        <Route path="/seller/listings" element={
+                        <Route path="/seller/receive-stock" element={
                             <ProtectedRoute allowedRoles={['SELLER']}>
-                                <SellerListings />
+                                <SellerReceiveStock />
                             </ProtectedRoute>
                         } />
-                        <Route path="/seller/products" element={
+                        <Route path="/seller/inventory" element={
                             <ProtectedRoute allowedRoles={['SELLER']}>
-                                <SellerProducts />
+                                <SellerInventory />
                             </ProtectedRoute>
                         } />
+                        <Route path="/seller/storage" element={
+                            <ProtectedRoute allowedRoles={['SELLER']}>
+                                <SellerStorage />
+                            </ProtectedRoute>
+                        } />
+                        <Route path="/seller/team" element={
+                            <ProtectedRoute allowedRoles={['SELLER']}>
+                                <SellerTeam />
+                            </ProtectedRoute>
+                        } />
+                        <Route path="/seller/finances" element={
+                            <ProtectedRoute allowedRoles={['SELLER']}>
+                                <SellerFinances />
+                            </ProtectedRoute>
+                        } />
+                        <Route path="/seller/sales" element={
+                            <ProtectedRoute allowedRoles={['SELLER']}>
+                                <SellerSales />
+                            </ProtectedRoute>
+                        } />
+                        <Route path="/seller/items" element={
+                            <ProtectedRoute allowedRoles={['SELLER']}>
+                                <SellerItems />
+                            </ProtectedRoute>
+                        } />
+                        {/* Old addresses keep working */}
+                        <Route path="/seller/products" element={<Navigate to="/seller/items?tab=buynow" replace />} />
+                        <Route path="/seller/listings" element={<Navigate to="/seller/items?tab=auctions" replace />} />
                         <Route path="/seller/branches" element={
                             <ProtectedRoute allowedRoles={['SELLER']}>
                                 <SellerBranches />
@@ -202,16 +251,10 @@ export default function App() {
                                 <SellerProfilePage />
                             </ProtectedRoute>
                         } />
-                        <Route path="/seller/settings" element={
-                            <ProtectedRoute allowedRoles={['SELLER']}>
-                                <SellerHome />
-                            </ProtectedRoute>
-                        } />
-                        <Route path="/seller/payments" element={
-                            <ProtectedRoute allowedRoles={['SELLER']}>
-                                <SellerHome />
-                            </ProtectedRoute>
-                        } />
+                        {/* These pages do not exist yet, so they go to the Overview */}
+                        <Route path="/seller/settings" element={<Navigate to="/seller/dashboard" replace />} />
+                        <Route path="/seller/payments" element={<Navigate to="/seller/dashboard" replace />} />
+                        <Route path="/seller/messages" element={<Navigate to="/seller/dashboard" replace />} />
 
                         {/* Driver only */}
                         <Route path="/driver/dashboard" element={
@@ -277,6 +320,7 @@ export default function App() {
                     </Routes>
                 </Suspense>
             </BrowserRouter>
+            </CartProvider>
         </AuthProvider>
     );
 }

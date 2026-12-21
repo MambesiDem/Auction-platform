@@ -11,6 +11,8 @@ import ImagePicker from '../../components/ImagePicker';
 import { uploadToCloudinary, UploadError } from '../../utils/uploadToCloudinary';
 
 import Icon from '../../components/Icon';
+import PayoutDetailsCard from '../../components/PayoutDetailsCard';
+import VerificationCard from '../../components/VerificationCard';
 const SELLER_TYPES = [
     {
         value: 'INDIVIDUAL',
@@ -28,6 +30,13 @@ const SELLER_TYPES = [
         text: 'A company or registered trader with its own trading name.',
     },
 ];
+
+// The verification level each type needs before a seller can switch to it.
+const REQUIRED_LEVEL = { INDIVIDUAL: 0, INFORMAL_BUSINESS: 1, REGISTERED_BUSINESS: 2 };
+const REQUIRED_HINT = {
+    1: 'Verify your identity to unlock this.',
+    2: 'Verify your business to unlock this.',
+};
 
 const TYPE_LABELS = Object.fromEntries(
     SELLER_TYPES.map(type => [type.value, type.title])
@@ -154,7 +163,11 @@ function ProfileCard({ profile, onSaved, onNotice }) {
                 <span className={styles.label}>How you sell</span>
 
                 <div className={styles.typeGrid} role="radiogroup" aria-label="Seller type">
-                    {SELLER_TYPES.map(option => (
+                    {SELLER_TYPES.map(option => {
+                        const needed = REQUIRED_LEVEL[option.value];
+                        const locked = option.value !== profile.sellerType
+                            && (profile.verificationLevel || 0) < needed;
+                        return (
                         <label
                             key={option.value}
                             className={`${styles.typeOption} ${
@@ -167,14 +180,18 @@ function ProfileCard({ profile, onSaved, onNotice }) {
                                 value={option.value}
                                 checked={sellerType === option.value}
                                 onChange={() => setSellerType(option.value)}
-                                disabled={!canEdit || saving}
+                                disabled={!canEdit || saving || locked}
                             />
                             <span>
                                 <span className={styles.typeTitle}>{option.title}</span>
-                                <span className={styles.typeText}>{option.text}</span>
+                                <span className={styles.typeText}>
+                                    {option.text}
+                                    {locked && ` ${REQUIRED_HINT[needed]}`}
+                                </span>
                             </span>
                         </label>
-                    ))}
+                        );
+                    })}
                 </div>
             </div>
 
@@ -379,6 +396,8 @@ export default function SellerProfilePage() {
                                     onSaved={handleSaved}
                                     onNotice={setNotice}
                                 />
+                                {profile.memberRole === 'OWNER' && <VerificationCard profile={profile} />}
+                                {profile.memberRole === 'OWNER' && <PayoutDetailsCard profile={profile} />}
                                 {profile.sellerType === 'INDIVIDUAL' ? (
                                     <SellerLocations profile={profile} />
                                 ) : (
@@ -413,7 +432,6 @@ export default function SellerProfilePage() {
                     <div className={styles.card}>
                         <h3 className={styles.soonTitle}>Coming to your profile</h3>
                         <ul className={styles.soonList}>
-                            <li>Identity and business verification, with badges buyers can see</li>
                             <li>A map to pick each location's position, so buyers and drivers can find you</li>
                             <li>Team members, so staff can manage listings and orders</li>
                         </ul>

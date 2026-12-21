@@ -4,29 +4,28 @@ import styles from './BottomNav.module.css';
 
 import Icon from './Icon';
 const buyerItems = [
-    { to: '/', icon: 'home', label: 'Home' },
+    { to: '/', icon: 'search', label: 'Browse' },
     { to: '/buyer/dashboard', icon: 'chart', label: 'Activity' },
-    { to: '/buyer/bids', icon: 'bolt', label: 'Bids' },
+    { to: '/buyer/bids', icon: 'gavel', label: 'Bids' },
     { to: '/buyer/orders', icon: 'package', label: 'Orders' },
     { to: '/buyer/profile', icon: 'user', label: 'Profile' },
 ];
 
 // A seller who is shopping gets a way back to the business in the last slot.
 const sellerShoppingItems = [
-    { to: '/', icon: 'home', label: 'Home' },
+    { to: '/', icon: 'search', label: 'Browse' },
     { to: '/buyer/dashboard', icon: 'chart', label: 'Activity' },
-    { to: '/buyer/bids', icon: 'bolt', label: 'Bids' },
+    { to: '/buyer/bids', icon: 'gavel', label: 'Bids' },
     { to: '/buyer/orders', icon: 'package', label: 'Orders' },
     { to: '/seller/dashboard', icon: 'store', label: 'Business' },
 ];
 
-// In the business menu, the Messages slot becomes the way into the shop.
+// In the business menu, the last-but-one slot is the way into the shop.
 // Branches are reached from the Profile page on a phone.
 const sellerItems = [
     { to: '/seller/dashboard', icon: 'home', label: 'Home' },
     { to: '/seller/orders', icon: 'package', label: 'Orders' },
-    { to: '/seller/products', icon: 'bag', label: 'Products' },
-    { to: '/seller/listings', icon: 'tag', label: 'Auctions' },
+    { to: '/seller/items', icon: 'bag', label: 'Items' },
     { to: '/', icon: 'cart', label: 'Shop' },
     { to: '/seller/profile', icon: 'user', label: 'Profile' },
 ];
@@ -40,8 +39,9 @@ const driverItems = [
 ];
 
 const visitorItems = [
-    { to: '/', icon: 'search', label: 'Home' },
+    { to: '/', icon: 'search', label: 'Browse' },
     { to: '/buyer/stores', icon: 'store', label: 'Stores' },
+    { to: '/buyer/map', icon: 'pin', label: 'Map' },
     { to: '/login', icon: 'key', label: 'Sign in' },
     { to: '/register', icon: 'user-plus', label: 'Sign up' },
 ];

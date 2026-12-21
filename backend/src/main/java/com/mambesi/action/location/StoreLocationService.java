@@ -4,6 +4,7 @@ import com.mambesi.action.listing.StockService;
 import com.mambesi.action.seller.SellerAccess;
 import com.mambesi.action.seller.SellerProfile;
 import com.mambesi.action.seller.SellerProfileRepository;
+import com.mambesi.action.storage.StorageService;
 import com.mambesi.action.user.User;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -42,19 +43,22 @@ public class StoreLocationService {
     private final SellerProfileRepository profiles;
     private final SellerAccess sellerAccess;
     private final StockService stock;
+    private final StorageService storage;
 
     // Active locations allowed at each verification level. Level 0 is an unverified profile.
-    @Value("${sellers.max-locations-by-level:1,3,20,100}")
+    @Value("${sellers.max-locations-by-level:3,3,20,100}")
     private int[] maxByLevel;
 
     public StoreLocationService(StoreLocationRepository locations,
                                 SellerProfileRepository profiles,
                                 SellerAccess sellerAccess,
-                                StockService stock) {
+                                StockService stock,
+                                StorageService storage) {
         this.locations = locations;
         this.profiles = profiles;
         this.sellerAccess = sellerAccess;
         this.stock = stock;
+        this.storage = storage;
     }
 
     @Transactional(readOnly = true)
@@ -144,6 +148,9 @@ public class StoreLocationService {
         if (location.getStatus() == StoreLocation.Status.ARCHIVED) {
             return;
         }
+
+        // Stock kept in this branch's storage areas must be dealt with first.
+        storage.requireNoStoredStock(id);
 
         boolean wasDefault = location.isDefaultLocation();
 

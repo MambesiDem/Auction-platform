@@ -22,6 +22,11 @@ public class AuctionResponse {
     private double startingPrice;
     private boolean reserveMet;
     private boolean hasWinner;
+    private String category;
+    private java.util.UUID productListingId; private boolean stockCommitted;
+    public java.util.UUID getProductListingId(){return productListingId;} public void setProductListingId(java.util.UUID v){productListingId=v;}
+    public boolean isStockCommitted(){return stockCommitted;} public void setStockCommitted(boolean v){stockCommitted=v;}
+    public String getCategory(){return category;} public void setCategory(String v){category=v;}
     public boolean isHasWinner(){return hasWinner;} public void setHasWinner(boolean value){hasWinner=value;}
     private boolean hasBids;
     private long bidCount;
@@ -49,6 +54,11 @@ public class AuctionResponse {
     public void setPaymentDeadline(LocalDateTime v){paymentDeadline=v;}
 
     // Public seller facts. Never the seller's email.
+    private boolean canRelist;
+    private boolean noBuyer;
+    public boolean isCanRelist(){return canRelist;} public void setCanRelist(boolean v){canRelist=v;}
+    public boolean isNoBuyer(){return noBuyer;} public void setNoBuyer(boolean v){noBuyer=v;}
+
     private UUID sellerProfileId;
     private String sellerSlug;
     private String sellerName;

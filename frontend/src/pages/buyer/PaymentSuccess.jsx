@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import Navbar from '../../components/Navbar';
+import Icon from '../../components/Icon';
 
 export default function PaymentSuccess() {
     const navigate = useNavigate();
@@ -97,7 +98,7 @@ export default function PaymentSuccess() {
                                 background: '#FAEEDA', display: 'flex',
                                 alignItems: 'center', justifyContent: 'center',
                                 margin: '0 auto 16px', fontSize: '22px'
-                            }}>⏱</div>
+                            }}><Icon name="clock" size={28} /></div>
                             <p style={{ fontSize: '20px', fontWeight: '500', marginBottom: '8px' }}>
                                 Confirmation pending
                             </p>

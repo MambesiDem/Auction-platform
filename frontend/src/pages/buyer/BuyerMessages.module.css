@@ -30,7 +30,7 @@
 .messagesLayout {
     display: grid;
     grid-template-columns: 320px 1fr;
-    height: calc(100vh - 56px);
+    height: calc(100vh - 104px);
     overflow: hidden;
 }
 
@@ -443,7 +443,7 @@
 
     .messagesLayout {
         grid-template-columns: 1fr;
-        height: calc(100vh - 116px);
+        height: calc(100vh - 154px);
     }
 
     .threadList {

@@ -9,10 +9,12 @@ import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import BidModal from '../../components/BidModal';
 import BuyNowListings from './BuyNowListings';
+import AllListings from './AllListings';
 import LocationBar from '../../components/LocationBar';
 import styles from './BuyerBrowse.module.css';
 import buyNowStyles from './BuyNowListings.module.css';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import Icon from '../../components/Icon';
 
 const SORT_OPTIONS = [
     { value: 'ending', label: 'Ending soonest' },
@@ -221,14 +223,25 @@ export default function BuyerBrowse() {
                         </button>
                     </div>
 
-                    {mode === 'buyNow' ? null : loading ? (
+                    {mode === 'buyNow' ? null : mode === 'all' ? (
+                        loading ? <div className={styles.loading}>Loading...</div> : (
+                            <AllListings
+                                auctions={auctions.filter(a => auctionState(a, clock) !== 'Closed')}
+                                timers={timers}
+                                watchlisted={watchlisted}
+                                onToggleWatch={toggleWatchlist}
+                                onBid={setSelectedAuction}
+                                search={search}
+                            />
+                        )
+                    ) : loading ? (
                         <div className={styles.loading}>Loading auctions...</div>
                     ) : (
                         <>
                             {/* Page header */}
                             <div className={styles.pageHeader}>
                                 <div>
-                                    <h1 className={styles.pageTitle}>{mode === 'all' ? 'Auctions' : 'Browse auctions'}</h1>
+                                    <h1 className={styles.pageTitle}>Browse auctions</h1>
                                     <p className={styles.pageSubtitle}>
                                         {filtered.length} auction{filtered.length !== 1 ? 's' : ''} available
                                         {search.trim() && <> for “{search.trim()}”</>}
@@ -238,7 +251,7 @@ export default function BuyerBrowse() {
                                     className={`${styles.filterToggle} ${showFilters ? styles.filterToggleActive : ''}`}
                                     onClick={() => setShowFilters(!showFilters)}
                                 >
-                                    🎛 Filters {hasFilters && <span className={styles.filterDot} />}
+                                    <Icon name="filter" size={16} /> Filters {hasFilters && <span className={styles.filterDot} />}
                                 </button>
                             </div>
 
@@ -291,7 +304,7 @@ export default function BuyerBrowse() {
                             {/* Auction grid */}
                             {filtered.length === 0 ? (
                                 <div className={styles.emptyState}>
-                                    <div className={styles.emptyIcon}>🔍</div>
+                                    <div className={styles.emptyIcon}><Icon name="search" size={44} /></div>
                                     <h3 className={styles.emptyTitle}>No auctions found</h3>
                                     <p className={styles.emptySub}>
                                         {hasFilters
@@ -326,7 +339,7 @@ export default function BuyerBrowse() {
                                                         />
                                                     ) : (
                                                         <div className={styles.cardImagePlaceholder}>
-                                                            <span>📦</span>
+                                                            <span><Icon name="package" size={34} /></span>
                                                         </div>
                                                     )}
                                                     {/* Timer badge */}
@@ -336,7 +349,7 @@ export default function BuyerBrowse() {
                                                             timer.state === 'ended'   ? styles.timerEnded :
                                                             styles.timerLive
                                                         }`}>
-                                                            {timer.state === 'live' && '⏱ '}
+                                                            {timer.state === 'live' && (<><Icon name="clock" size={12} />{' '}</>)}
                                                             {timer.state === 'upcoming' ? `Starts ${timer.label}` : timer.label}
                                                         </span>
                                                     )}
@@ -350,7 +363,7 @@ export default function BuyerBrowse() {
                                                         onClick={(e) => toggleWatchlist(e, auction.id)}
                                                         title={watchlisted[auction.id] ? 'Remove from watchlist' : 'Add to watchlist'}
                                                     >
-                                                        {watchlisted[auction.id] ? '❤️' : '♡'}
+                                                        <Icon name="heart" size={18} fill={Boolean(watchlisted[auction.id])} />
                                                     </button>
                                                 </div>
 
@@ -396,19 +409,7 @@ export default function BuyerBrowse() {
                         </>
                     )}
 
-                    {mode !== 'auctions' && (
-                        <>
-                            {mode === 'all' && (
-                                <div className={styles.pageHeader}>
-                                    <div>
-                                        <h2 className={styles.pageTitle}>Buy Now</h2>
-                                        <p className={styles.pageSubtitle}>Buy it straight away at a fixed price</p>
-                                    </div>
-                                </div>
-                            )}
-                            <BuyNowListings search={search} />
-                        </>
-                    )}
+                    {mode === 'buyNow' && <BuyNowListings search={search} />}
 
                     <div style={{ height: '72px' }} />
                 </div>

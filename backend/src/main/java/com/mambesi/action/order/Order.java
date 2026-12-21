@@ -13,6 +13,8 @@ import com.mambesi.action.location.StoreLocation;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -157,6 +159,20 @@ public class Order {
         this.deliveryDistanceKm = null;
         this.deliveryDistanceSource = null;
         this.deliveryQuotedAt = null;
+    }
+
+    // Items of a cart checkout. Empty for auction orders and for single-item Buy Now orders
+    // made before carts, which keep using the listing, quantity and price above.
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("position ASC")
+    @org.hibernate.annotations.BatchSize(size = 50)
+    private List<OrderLine> lines = new ArrayList<>();
+
+    public List<OrderLine> getLines() { return lines; }
+
+    public void addLine(OrderLine line) {
+        line.setOrder(this);
+        lines.add(line);
     }
 
     public Order() {}

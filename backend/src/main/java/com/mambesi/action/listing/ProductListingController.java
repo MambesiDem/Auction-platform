@@ -7,6 +7,7 @@ import com.mambesi.action.order.OrderService;
 import com.mambesi.action.seller.SellerAccess;
 import com.mambesi.action.seller.SellerProfile;
 import com.mambesi.action.seller.SellerProfileService;
+import com.mambesi.action.storage.StorageService;
 import com.mambesi.action.user.User;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -33,6 +34,7 @@ public class ProductListingController {
     private final OrderService orders;
     private final SellerProfileService sellerProfiles;
     private final SellerAccess sellerAccess;
+    private final StorageService storage;
 
     @Value("${stock.low-threshold:5}")
     private int lowThreshold;
@@ -43,7 +45,8 @@ public class ProductListingController {
                                     StoreLocationRepository locations,
                                     OrderService orders,
                                     SellerProfileService sellerProfiles,
-                                    SellerAccess sellerAccess) {
+                                    SellerAccess sellerAccess,
+                                    StorageService storage) {
         this.listings = listings;
         this.movements = movements;
         this.stock = stock;
@@ -51,6 +54,7 @@ public class ProductListingController {
         this.orders = orders;
         this.sellerProfiles = sellerProfiles;
         this.sellerAccess = sellerAccess;
+        this.storage = storage;
     }
 
     public record CreateRequest(
@@ -59,9 +63,13 @@ public class ProductListingController {
             @NotBlank @Size(max = 100) String category,
             @NotNull ProductListing.Condition condition,
             @NotNull @DecimalMin(value = "0.01") @Digits(integer = 17, fraction = 2) BigDecimal unitPrice,
-            @NotNull @Min(1) Integer stockQuantity,
-            @Size(max = 2000) String imageUrl
+            @NotNull @Min(0) @Max(1000000) Integer stockQuantity,
+            @Size(max = 2000) String imageUrl,
+            @Size(max = 6) List<@Size(max = 2000) String> imageUrls
     ) {}
+
+    /** Optional body of publish: bring units out of a storage area first. */
+    public record PublishRequest(UUID storageAreaId, @Min(1) @Max(1000000) Integer quantity) {}
 
     /** imageUrl: null keeps the current image, blank removes it. */
     public record EditRequest(
@@ -70,7 +78,8 @@ public class ProductListingController {
             @NotBlank @Size(max = 100) String category,
             @NotNull ProductListing.Condition condition,
             @NotNull @DecimalMin(value = "0.01") @Digits(integer = 17, fraction = 2) BigDecimal unitPrice,
-            @Size(max = 2000) String imageUrl
+            @Size(max = 2000) String imageUrl,
+            @Size(max = 6) List<@Size(max = 2000) String> imageUrls
     ) {}
 
     public record AdjustRequest(
@@ -105,8 +114,20 @@ public class ProductListingController {
             String sellerSlug,
             String sellerName,
             String sellerType,
-            boolean sellerVerified
+            boolean sellerVerified,
+            UUID variantGroupId,
+            String variantLabel,
+            List<String> imageUrls
     ) {}
+
+    public record VariantRequest(
+            @NotBlank @Size(max = 80) String label,
+            @Size(max = 80) String sourceLabel
+    ) {}
+
+    /** What a buyer picks between: the other sizes or colours of the same product. */
+    public record VariantOption(UUID id, String label, BigDecimal unitPrice, int stockQuantity,
+                                String imageUrl, boolean current) {}
 
     public record BranchOption(UUID id, String name, boolean main) {}
 
@@ -177,6 +198,7 @@ public class ProductListingController {
         listing.setUnitPrice(request.unitPrice().setScale(2, RoundingMode.UNNECESSARY));
         listing.setStockQuantity(request.stockQuantity());
         listing.setImageUrl(blankToNull(request.imageUrl()));
+        applyGallery(listing, request.imageUrls());
 
         ProductListing saved = listings.save(listing);
         stock.recordInitial(saved, seller.getEmail());
@@ -201,6 +223,7 @@ public class ProductListingController {
         if (request.imageUrl() != null) {
             listing.setImageUrl(blankToNull(request.imageUrl()));
         }
+        applyGallery(listing, request.imageUrls());
         return withBranches(listings.save(listing));
     }
 
@@ -211,7 +234,8 @@ public class ProductListingController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) ProductListing.Status status,
-            @RequestParam(defaultValue = "false") boolean lowStock
+            @RequestParam(defaultValue = "false") boolean lowStock,
+            @RequestParam(required = false) String q
     ) {
         checkPaging(page, size);
         User seller = (User) authentication.getPrincipal();
@@ -225,7 +249,17 @@ public class ProductListingController {
         }
 
         Page<ProductListing> result;
-        if (lowStock) {
+        String term = q == null ? "" : q.trim().toLowerCase().replace("%", "").replace("_", "");
+        if (!term.isEmpty()) {
+            if (term.length() > 100) {
+                throw new IllegalArgumentException("Search for 100 characters or fewer.");
+            }
+            result = listings.searchMine(profileIds,
+                    lowStock ? List.of(ProductListing.Status.PUBLISHED)
+                            : status != null ? List.of(status) : List.of(ProductListing.Status.values()),
+                    lowStock ? lowThreshold : Integer.MAX_VALUE,
+                    "%" + term + "%", pageable);
+        } else if (lowStock) {
             result = listings.findLowStock(profileIds, ProductListing.Status.PUBLISHED,
                     lowThreshold, pageable);
         } else if (status != null) {
@@ -332,11 +366,25 @@ public class ProductListingController {
 
     @PostMapping("/{id}/publish")
     @Transactional
-    public View publish(@PathVariable UUID id, Authentication authentication) {
+    public View publish(@PathVariable UUID id,
+                        @Valid @RequestBody(required = false) PublishRequest request,
+                        Authentication authentication) {
         User user = (User) authentication.getPrincipal();
         ProductListing listing = lockOwned(id, user);
         if (listing.getStatus() == ProductListing.Status.PUBLISHED) {
             return withBranches(listing);
+        }
+        // "Use existing stock": units kept in a storage area become sellable, then it goes live.
+        if (request != null && request.storageAreaId() != null) {
+            if (request.quantity() == null) {
+                throw new IllegalArgumentException("Enter how many units to put on sale.");
+            }
+            storage.moveToSellable(user, id, request.storageAreaId(), request.quantity(),
+                    "Put on sale when published");
+        }
+        if (listing.getStockQuantity() < 1) {
+            throw new IllegalArgumentException(
+                    "This product has no stock to sell yet. Receive stock first, or use stock from a storage area.");
         }
         listing.setStatus(ProductListing.Status.PUBLISHED);
         return withBranches(listings.save(listing));
@@ -367,11 +415,77 @@ public class ProductListingController {
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
 
         Page<ProductListing> result = (seller == null || seller.isBlank())
-                ? listings.findByStatus(ProductListing.Status.PUBLISHED, pageable)
-                : listings.findByStatusAndSellerProfileSlug(
+                ? listings.browse(ProductListing.Status.PUBLISHED, pageable)
+                : listings.browseSeller(
                 ProductListing.Status.PUBLISHED, seller.trim(), pageable);
 
         return result.map(l -> view(l, null));
+    }
+
+    /**
+     * Adds a variant of this product, such as another size or colour. It starts as a draft with no
+     * stock and the same details. The first time, the product being copied needs a label too.
+     */
+    @PostMapping("/{id}/variants")
+    @Transactional
+    public View addVariant(@PathVariable UUID id, @Valid @RequestBody VariantRequest request,
+                           Authentication authentication) {
+        User user = (User) authentication.getPrincipal();
+        ProductListing source = lockOwned(id, user);
+
+        String label = cleanLabel(request.label());
+        if (label == null) throw new IllegalArgumentException("Give the new variant a name, such as Size M.");
+
+        if (source.getVariantGroupId() == null) {
+            String sourceLabel = cleanLabel(request.sourceLabel());
+            if (sourceLabel == null) {
+                throw new IllegalArgumentException(
+                        "Name this product's own variant too, such as Size S, so buyers can tell them apart.");
+            }
+            source.setVariantGroupId(UUID.randomUUID());
+            source.setVariantLabel(sourceLabel);
+            listings.save(source);
+        }
+
+        UUID group = source.getVariantGroupId();
+        for (ProductListing sibling : listings.findByVariantGroupIdOrderByCreatedAtAsc(group)) {
+            if (label.equalsIgnoreCase(sibling.getVariantLabel())) {
+                throw new IllegalArgumentException("This product already has a variant called " + label + ".");
+            }
+        }
+
+        ProductListing copy = new ProductListing();
+        copy.setSeller(source.getSeller());
+        copy.setSellerProfile(source.getSellerProfile());
+        copy.setTitle(source.getTitle());
+        copy.setDescription(source.getDescription());
+        copy.setCategory(source.getCategory());
+        copy.setCondition(source.getCondition());
+        copy.setUnitPrice(source.getUnitPrice());
+        copy.setStockQuantity(0);
+        copy.setImageUrl(source.getImageUrl());
+        copy.getImageUrls().addAll(source.getImageUrls());
+        copy.setVariantGroupId(group);
+        copy.setVariantLabel(label);
+        ProductListing saved = listings.save(copy);
+        stock.recordInitial(saved, user.getEmail());
+        return withBranches(saved);
+    }
+
+    /** The published variants of a product, for the buyer's size or colour picker. */
+    @GetMapping("/{id}/variants")
+    @Transactional(readOnly = true)
+    public List<VariantOption> variants(@PathVariable UUID id) {
+        ProductListing listing = listings.findById(id)
+                .filter(l -> l.getStatus() == ProductListing.Status.PUBLISHED)
+                .orElseThrow(() -> new IllegalArgumentException("Listing not found."));
+        if (listing.getVariantGroupId() == null) return List.of();
+
+        return listings.findByVariantGroupIdOrderByCreatedAtAsc(listing.getVariantGroupId()).stream()
+                .filter(l -> l.getStatus() == ProductListing.Status.PUBLISHED)
+                .map(l -> new VariantOption(l.getId(), l.getVariantLabel(), l.getUnitPrice(),
+                        l.getStockQuantity(), l.getImageUrl(), l.getId().equals(id)))
+                .toList();
     }
 
     @GetMapping("/{id}")
@@ -401,6 +515,37 @@ public class ProductListingController {
             throw new IllegalArgumentException(
                     "Page must be zero or greater. Page size must be between 1 and 100.");
         }
+    }
+
+    /**
+     * Replaces the pictures when a list is sent (null leaves them alone). The first picture is also
+     * the cover used on cards and lists. Blank and repeated links are dropped.
+     */
+    private void applyGallery(ProductListing listing, List<String> urls) {
+        if (urls == null) return;
+        List<String> clean = new java.util.ArrayList<>();
+        for (String raw : urls) {
+            String url = blankToNull(raw);
+            if (url != null && !clean.contains(url)) clean.add(url);
+        }
+        if (clean.size() > 6) {
+            throw new IllegalArgumentException("An item can have up to 6 pictures.");
+        }
+        listing.getImageUrls().clear();
+        listing.getImageUrls().addAll(clean);
+        listing.setImageUrl(clean.isEmpty() ? null : clean.get(0));
+    }
+
+    /** Every picture, cover first. Items saved before galleries existed show their one picture. */
+    private List<String> galleryOf(ProductListing listing) {
+        if (!listing.getImageUrls().isEmpty()) return List.copyOf(listing.getImageUrls());
+        return listing.getImageUrl() == null ? List.of() : List.of(listing.getImageUrl());
+    }
+
+    private String cleanLabel(String raw) {
+        if (raw == null) return null;
+        String label = raw.trim().replaceAll("\\s+", " ");
+        return label.isEmpty() ? null : label;
     }
 
     private String blankToNull(String s) {
@@ -433,7 +578,10 @@ public class ProductListingController {
                 seller == null ? null : seller.getSlug(),
                 seller == null ? null : seller.getDisplayName(),
                 seller == null ? null : seller.getSellerType().name(),
-                seller != null && seller.getVerificationLevel() > 0
+                seller != null && seller.getVerificationLevel() > 0,
+                listing.getVariantGroupId(),
+                listing.getVariantLabel(),
+                galleryOf(listing)
         );
     }
 

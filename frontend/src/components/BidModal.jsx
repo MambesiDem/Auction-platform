@@ -74,7 +74,7 @@ export default function BidModal({ auction, onClose, onBidPlaced }) {
                     borderRadius: '8px', padding: '10px 12px', marginBottom: '16px',
                     fontSize: '11px', color: '#92400E'
                 }}>
-                    ⏱ An accepted bid placed in the last {auction.extensionThresholdMinutes || 3} minutes
+                    An accepted bid placed in the last {auction.extensionThresholdMinutes || 3} minutes
                     resets the timer to {auction.extensionDurationMinutes || 3} minutes.
                 </div>
 

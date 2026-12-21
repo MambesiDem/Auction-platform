@@ -82,6 +82,9 @@ public class AuctionResponseMapper {
                     owner||admin?a.getOwner().getEmail():null,winner,null,a.getImageUrl(),
                     a.getBidIncrement(),a.getExtensionThresholdMinutes(),a.getExtensionDurationMinutes(),reserve);
 
+            r.setCategory(a.getCategory());
+            r.setProductListingId(a.getProductListingId());
+            r.setStockCommitted(a.isStockCommitted());
             r.setHasWinner(a.getWinner()!=null);
             r.setCommissionRate(a.getCommissionRate());
             var sellerProfile=a.getSellerProfile();
@@ -93,6 +96,12 @@ public class AuctionResponseMapper {
             r.setMyHighestBid(stat==null||stat.getMyHighestBid()==null?null:stat.getMyHighestBid().doubleValue());
             r.setNextMinimumBid(has?Money.value(a.getCurrentPrice()).add(Money.value(Math.max(5,a.getBidIncrement()))).doubleValue():a.getStartingPrice());
             r.setPaymentEligibility(a.isActive()?"AWAITING_AUCTION_RESULT":"NOT_CURRENT_BUYER");Order o=latest.get(a.getId());
+
+            // Closed and nobody paid: the seller chooses to reopen or remove it.
+            boolean nobodyPaid=!a.isActive() && a.getWinner()!=null && a.isOfferWorkflowFinished()
+                    && (o==null || o.getStatus()==OrderStatus.CANCELLED) && (attempts.get(o==null?null:o.getId())==null);
+            r.setNoBuyer(owner && nobodyPaid);
+            r.setCanRelist(owner && !a.isActive() && (a.getWinner()==null || nobodyPaid));
 
             if(o!=null && viewer!=null && (owner||admin||o.getBuyer().getId().equals(userId))){
                 r.setOrderStatus(o.getStatus().name());

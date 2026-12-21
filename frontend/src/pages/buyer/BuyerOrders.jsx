@@ -13,6 +13,7 @@ import OrderDelivery from '../../components/OrderDelivery';
 import ReviewDialog from '../../components/ReviewDialog';
 import styles from './BuyerOrders.module.css';
 import extras from './BuyerOrdersExtras.module.css';
+import Icon from '../../components/Icon';
 
 const TABS = ['All', 'Under Review', 'Awaiting Payment', 'Payment Confirmed', 'In Delivery', 'Delivered', 'Cancelled'];
 
@@ -77,6 +78,9 @@ export default function BuyerOrders() {
     // Orders this buyer has already reviewed, and the order whose review dialog is open.
     const [reviewedIds, setReviewedIds] = useState([]);
     const [reviewing, setReviewing] = useState(null);
+    // Orders the buyer opened or closed by hand. Others open by default only when they need action.
+    const [openMap, setOpenMap] = useState({});
+    const [showCancelled, setShowCancelled] = useState(false);
 
     const handleQuote = useCallback((orderId, quote) => {
         setQuotes(current => ({ ...current, [orderId]: quote }));
@@ -108,6 +112,7 @@ export default function BuyerOrders() {
                     canPay: current?.canPay === true,
                     paymentEligibility: current?.paymentEligibility,
                     isBuyNow: o.saleFormat === 'BUY_NOW',
+                    lines: o.lines || [],
                     quantity: o.quantity,
                     unitPrice: o.unitPrice,
                 };
@@ -242,6 +247,11 @@ export default function BuyerOrders() {
         ? orders
         : orders.filter(o => getOrderStatus(o) === activeTab);
 
+    // On the All tab, cancelled orders sit in their own folded group so they do not fill the page.
+    const isCancelled = o => getOrderStatus(o) === 'Cancelled';
+    const activeOrders = activeTab === 'All' ? filtered.filter(o => !isCancelled(o)) : filtered;
+    const cancelledOrders = activeTab === 'All' ? filtered.filter(isCancelled) : [];
+
     const getStatusColor = (status) => {
         switch (status) {
             case 'Awaiting Payment': return styles.statusAmber;
@@ -258,101 +268,7 @@ export default function BuyerOrders() {
         return steps.indexOf(status);
     };
 
-    if (loading) return (
-        <div className={styles.layout}>
-            <Sidebar role={user?.role} />
-            <div className={styles.main}>
-                <TopBar />
-                <div className={styles.loading}>Loading your orders...</div>
-            </div>
-            <BottomNav role={user?.role} />
-        </div>
-    );
-
-    return (
-        <div className={styles.layout}>
-            <Sidebar role={user?.role} />
-
-            <div className={styles.main}>
-                <TopBar />
-
-                <div className={styles.content}>
-                    <RunnerUpOffers offers={offers} refresh={fetchData} />
-
-                    <div className={styles.pageHeader}>
-                        <div>
-                            <h1 className={styles.pageTitle}>My Orders</h1>
-                            <p className={styles.pageSubtitle}>
-                                {orders.length} order{orders.length !== 1 ? 's' : ''} total
-                            </p>
-                        </div>
-                    </div>
-
-                    {notice && (
-                        <div
-                            className={`${extras.notice} ${
-                                notice.type === 'error' ? extras.noticeError : extras.noticeSuccess
-                            }`}
-                            role="status"
-                        >
-                            <span>{notice.text}</span>
-                            <button
-                                type="button"
-                                className={extras.noticeClose}
-                                aria-label="Dismiss message"
-                                onClick={() => setNotice(null)}
-                            >
-                                ✕
-                            </button>
-                        </div>
-                    )}
-
-                    {/* Tabs */}
-                    <div className={styles.tabs}>
-                        {TABS.map(tab => (
-                            <button
-                                key={tab}
-                                className={`${styles.tab} ${activeTab === tab ? styles.tabActive : ''}`}
-                                onClick={() => setActiveTab(tab)}
-                            >
-                                {tab}
-                                <span className={styles.tabCount}>
-                                    {tab === 'All'
-                                        ? orders.length
-                                        : orders.filter(o => getOrderStatus(o) === tab).length}
-                                </span>
-                            </button>
-                        ))}
-                    </div>
-
-                    {/* Orders list */}
-                    {filtered.length === 0 ? (
-                        <div className={styles.emptyState}>
-                            <div className={styles.emptyIcon}>📦</div>
-                            <h3 className={styles.emptyTitle}>No orders here</h3>
-                            <p className={styles.emptySub}>
-                                {activeTab === 'All'
-                                    ? "You don't have any orders yet."
-                                    : `No orders with status "${activeTab}".`}
-                            </p>
-                            <div className={extras.emptyButtons}>
-                                <button
-                                    className={styles.browseBtn}
-                                    onClick={() => navigate('/')}
-                                >
-                                    Browse auctions
-                                </button>
-                                <button
-                                    className={extras.secondaryBtn}
-                                    onClick={() => navigate('/?mode=buy-now')}
-                                >
-                                    Browse Buy Now
-                                </button>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className={styles.ordersList}>
-                            {filtered.map(({ auction, payment, delivery }) => {
+    const renderOrder = ({ auction, payment, delivery }) => {
                                 const status = getOrderStatus({ auction, payment, delivery });
                                 const paymentTimer = paymentTimers[auction.orderId];
                                 const paymentPending = !payment || ['PENDING', 'FAILED'].includes(payment.status);
@@ -364,9 +280,13 @@ export default function BuyerOrders() {
                                 const canCancel = !auction.isBuyNow && payment?.status === 'HELD' && beforePickup;
                                 const buyNowCancelNote = auction.isBuyNow && payment?.status === 'HELD' && beforePickup;
                                 const quantity = auction.quantity || 1;
-                                const priceText = auction.isBuyNow && quantity > 1
-                                    ? `${quantity} × ${rand(auction.unitPrice)} = ${rand(auction.currentPrice)}`
-                                    : rand(auction.currentPrice);
+                                const manyLines = (auction.lines || []).length > 1;
+                                const priceText = manyLines
+                                    ? `${quantity} items · ${rand(auction.currentPrice)}`
+                                    : auction.isBuyNow && quantity > 1
+                                        ? `${quantity} × ${rand(auction.unitPrice)} = ${rand(auction.currentPrice)}`
+                                        : rand(auction.currentPrice);
+                                const pictureUrl = auction.imageUrl || auction.lines?.[0]?.imageUrl;
                                 const hint = buyerNextStep(delivery, payment);
                                 const paying = payingId === auction.orderId;
                                 const quoteReady = quotes[auction.orderId]?.available === true;
@@ -374,20 +294,34 @@ export default function BuyerOrders() {
                                 // Only a delivered order can be reviewed, and only once.
                                 const canReview = ['DELIVERED', 'COMPLETED'].includes(auction.orderStatus);
                                 const reviewed = reviewedIds.includes(auction.orderId);
+                                // Needs the buyer now: pay, or a delivery code to give the driver.
+                                const needsAction = canPay || Boolean(delivery?.deliveryCode);
+                                const isOpen = openMap[auction.orderId] ?? needsAction;
+                                const toggle = () => setOpenMap(current => ({ ...current, [auction.orderId]: !isOpen }));
+                                const summary = canPay
+                                    ? `Pay within ${paymentTimer || 'the deadline'}`
+                                    : (hint || (payment ? paymentLabel(payment.status) : ''));
 
                                 return (
                                     <div key={auction.orderId} className={styles.orderCard}>
                                         {/* Order header */}
-                                        <div className={styles.orderHeader}>
+                                        <div
+                                            className={`${styles.orderHeader} ${extras.rowToggle}`}
+                                            role="button"
+                                            tabIndex={0}
+                                            aria-expanded={isOpen}
+                                            onClick={toggle}
+                                            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }}
+                                        >
                                             <div className={styles.orderHeaderLeft}>
-                                                {auction.imageUrl ? (
+                                                {pictureUrl ? (
                                                     <img
-                                                        src={auction.imageUrl}
+                                                        src={pictureUrl}
                                                         alt={auction.title}
                                                         className={styles.orderImage}
                                                     />
                                                 ) : (
-                                                    <div className={extras.placeholder}>📦</div>
+                                                    <div className={extras.placeholder}><Icon name="package" size={26} /></div>
                                                 )}
                                                 <div>
                                                     <h3 className={styles.orderTitle}>
@@ -397,12 +331,34 @@ export default function BuyerOrders() {
                                                         </span>
                                                     </h3>
                                                     <p className={styles.orderPrice}>{priceText}</p>
+                                                    {!isOpen && summary && <p className={extras.summaryLine}>{summary}</p>}
                                                 </div>
                                             </div>
-                                            <span className={`${styles.statusBadge} ${getStatusColor(status)}`}>
-                                                {status}
+                                            <span className={extras.headRight}>
+                                                <span className={`${styles.statusBadge} ${getStatusColor(status)}`}>
+                                                    {status}
+                                                </span>
+                                                <span className={`${extras.chevron} ${isOpen ? extras.chevronOpen : ''}`} aria-hidden="true">▾</span>
                                             </span>
                                         </div>
+
+                                        {isOpen && (
+                                        <div className={extras.orderBody}>
+                                        {manyLines && (
+                                            <ul className={extras.lineList}>
+                                                {auction.lines.map(l => (
+                                                    <li key={l.productListingId} className={extras.lineItem}>
+                                                        {l.imageUrl
+                                                            ? <img src={l.imageUrl} alt="" className={extras.lineImg} />
+                                                            : <span className={extras.lineImg} aria-hidden="true"><Icon name="package" size={18} /></span>}
+                                                        <span className={extras.lineName}>{l.title}</span>
+                                                        <span className={extras.lineQty}>
+                                                            {l.quantity} × {rand(l.unitPrice)}
+                                                        </span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
 
                                         {/* Delivery address and price, fixed when payment starts */}
                                         {canPay && (
@@ -416,7 +372,7 @@ export default function BuyerOrders() {
                                         {/* Payment countdown */}
                                         {canPay && (
                                             <div className={styles.urgentBanner}>
-                                                <span>⏱</span>
+                                                <span><Icon name="clock" size={16} /></span>
                                                 <span>
                                                     Pay within <strong>{paymentTimer || 'the deadline'}</strong>
                                                     {auction.isBuyNow ? ' to complete your order' : ' before the deadline'}
@@ -467,7 +423,7 @@ export default function BuyerOrders() {
 
                                         {paymentPending && paymentTimer === 'EXPIRED' && (
                                             <div className={styles.expiredBanner}>
-                                                ⚠️ {auction.paymentEligibility === 'PAYMENT_PROCESSING' ? 'Payment confirmation is still pending. Do not pay again; contact support if needed.' : 'Payment window expired. Check the order status or contact support.'}
+                                                <Icon name="alert" size={15} /> {auction.paymentEligibility === 'PAYMENT_PROCESSING' ? 'Payment confirmation is still pending. Do not pay again; contact support if needed.' : 'Payment window expired. Check the order status or contact support.'}
                                             </div>
                                         )}
 
@@ -545,7 +501,7 @@ export default function BuyerOrders() {
                                                 </div>
                                                 {delivery.driverEmail && (
                                                     <p className={styles.driverInfo}>
-                                                        🚗 Driver: {delivery.driverEmail}
+                                                        <Icon name="truck" size={15} /> Driver: {delivery.driverEmail}
                                                     </p>
                                                 )}
                                             </div>
@@ -590,10 +546,123 @@ export default function BuyerOrders() {
                                                 Online cancellation is not available for Buy Now yet.
                                             </p>
                                         )}
+                                        </div>
+                                        )}
                                     </div>
                                 );
-                            })}
+    };
+
+    if (loading) return (
+        <div className={styles.layout}>
+            <Sidebar role={user?.role} />
+            <div className={styles.main}>
+                <TopBar />
+                <div className={styles.loading}>Loading your orders...</div>
+            </div>
+            <BottomNav role={user?.role} />
+        </div>
+    );
+
+    return (
+        <div className={styles.layout}>
+            <Sidebar role={user?.role} />
+
+            <div className={styles.main}>
+                <TopBar />
+
+                <div className={styles.content}>
+                    <RunnerUpOffers offers={offers} refresh={fetchData} />
+
+                    <div className={styles.pageHeader}>
+                        <div>
+                            <h1 className={styles.pageTitle}>My Orders</h1>
+                            <p className={styles.pageSubtitle}>
+                                {orders.length} order{orders.length !== 1 ? 's' : ''} total
+                            </p>
                         </div>
+                    </div>
+
+                    {notice && (
+                        <div
+                            className={`${extras.notice} ${
+                                notice.type === 'error' ? extras.noticeError : extras.noticeSuccess
+                            }`}
+                            role="status"
+                        >
+                            <span>{notice.text}</span>
+                            <button
+                                type="button"
+                                className={extras.noticeClose}
+                                aria-label="Dismiss message"
+                                onClick={() => setNotice(null)}
+                            >
+                                <Icon name="close" size={14} />
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Tabs */}
+                    <div className={styles.tabs}>
+                        {TABS.map(tab => (
+                            <button
+                                key={tab}
+                                className={`${styles.tab} ${activeTab === tab ? styles.tabActive : ''}`}
+                                onClick={() => setActiveTab(tab)}
+                            >
+                                {tab}
+                                <span className={styles.tabCount}>
+                                    {tab === 'All'
+                                        ? orders.length
+                                        : orders.filter(o => getOrderStatus(o) === tab).length}
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* Orders list */}
+                    {filtered.length === 0 ? (
+                        <div className={styles.emptyState}>
+                            <div className={styles.emptyIcon}><Icon name="package" size={44} /></div>
+                            <h3 className={styles.emptyTitle}>No orders here</h3>
+                            <p className={styles.emptySub}>
+                                {activeTab === 'All'
+                                    ? "You don't have any orders yet."
+                                    : `No orders with status "${activeTab}".`}
+                            </p>
+                            <div className={extras.emptyButtons}>
+                                <button
+                                    className={styles.browseBtn}
+                                    onClick={() => navigate('/')}
+                                >
+                                    Start browsing
+                                </button>
+                            </div>
+                        </div>
+                    ) : (
+                        <>
+                            <div className={styles.ordersList}>
+                                {activeOrders.map(renderOrder)}
+                            </div>
+
+                            {activeTab === 'All' && cancelledOrders.length > 0 && (
+                                <div className={extras.cancelledGroup}>
+                                    <button
+                                        type="button"
+                                        className={extras.cancelledToggle}
+                                        aria-expanded={showCancelled}
+                                        onClick={() => setShowCancelled(v => !v)}
+                                    >
+                                        <span>Cancelled orders ({cancelledOrders.length})</span>
+                                        <span className={`${extras.chevron} ${showCancelled ? extras.chevronOpen : ''}`}>▾</span>
+                                    </button>
+                                    {showCancelled && (
+                                        <div className={styles.ordersList}>
+                                            {cancelledOrders.map(renderOrder)}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </>
                     )}
 
                     <div style={{ height: '72px' }} />

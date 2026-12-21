@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.mambesi.action.listing.StockService;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -125,6 +127,25 @@ public class BuyNowReservationService {
      * The caller holds the order lock and cancels the order in the same transaction.
      */
     void releaseReservedStock(Order order) {
+        // A cart order puts back every line. Older single-item orders have no lines.
+        if (!order.getLines().isEmpty()) {
+            List<OrderLine> lines = new ArrayList<>(order.getLines());
+            // Lock in a fixed order so two releases never wait on each other.
+            lines.sort(Comparator.comparing(l -> l.getProductListing().getId()));
+
+            for (OrderLine line : lines) {
+                ProductListing listing = listings
+                        .findByIdForUpdate(line.getProductListing().getId())
+                        .orElseThrow(() -> new IllegalStateException(
+                                "Listing not found for an unpaid order."));
+
+                listing.setStockQuantity(listing.getStockQuantity() + line.getQuantity());
+                listings.save(listing);
+                stock.releaseReservation(listing, order.getId(), line.getQuantity());
+            }
+            return;
+        }
+
         ProductListing listing = listings
                 .findByIdForUpdate(order.getProductListing().getId())
                 .orElseThrow(() -> new IllegalStateException(

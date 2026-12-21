@@ -1,0 +1,47 @@
+.layout { display: flex; min-height: 100vh; background: var(--bg); }
+.main { flex: 1; margin-left: 220px; min-height: 100vh; display: flex; flex-direction: column; }
+.content { flex: 1; padding: 24px; max-width: 960px; width: 100%; margin: 0 auto; }
+.header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.title { font-size: 22px; font-weight: 700; color: var(--text-primary); margin: 0; }
+.subtitle { font-size: 13px; color: var(--text-secondary); margin: 4px 0 0; max-width: 560px; line-height: 1.5; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn { padding: 9px 16px; border-radius: 20px; font-size: 13px; font-weight: 600; text-decoration: none; border: 0.5px solid var(--border); background: var(--white); color: var(--navy); }
+.btn:hover { border-color: var(--navy); }
+.btnPrimary { background: var(--green); color: white; border-color: var(--green); }
+.muted { font-size: 12px; color: var(--text-secondary); margin: 0; line-height: 1.5; }
+.error { background: var(--red-light); color: var(--red); border-radius: 10px; padding: 12px 14px; font-size: 13px; margin-bottom: 16px; }
+.success { background: #E8F6EE; color: #1B6B3A; border-radius: 10px; padding: 12px 14px; font-size: 13px; margin-bottom: 16px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--white); border: 0.5px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.kpiLabel { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.kpiValue { font-size: 24px; font-weight: 700; color: var(--text-primary); }
+.kpiNote { display: block; font-size: 11px; color: var(--text-secondary); margin-top: 4px; }
+.panel { background: var(--white); border: 0.5px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.panelTitle { font-size: 15px; font-weight: 700; color: var(--text-primary); margin: 0 0 10px; }
+.areas { display: flex; flex-direction: column; margin-bottom: 4px; }
+.area { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 0.5px solid var(--border); }
+.area:first-child { border-top: none; padding-top: 0; }
+.areaMain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--text-primary); }
+.linkBtn { background: none; border: none; color: var(--navy); font-size: 12px; font-weight: 600; cursor: pointer; padding: 0; }
+.linkBtn:hover { text-decoration: underline; }
+.linkBtn:disabled { opacity: 0.5; cursor: default; }
+.form { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.input { flex: 1; min-width: 200px; padding: 9px 12px; border-radius: 8px; border: 0.5px solid var(--border); background: var(--white); font-size: 14px; color: var(--text-primary); }
+.select { padding: 9px 10px; border-radius: 8px; border: 0.5px solid var(--border); background: var(--white); font-size: 13px; color: var(--text-primary); max-width: 100%; }
+.qtyInput { width: 76px; padding: 8px 10px; border-radius: 8px; border: 0.5px solid var(--border); background: var(--white); font-size: 13px; color: var(--text-primary); }
+.primary { padding: 9px 20px; border-radius: 20px; border: 0.5px solid var(--green); background: var(--green); color: white; font-size: 13px; font-weight: 600; cursor: pointer; }
+.primary:disabled { opacity: 0.5; cursor: default; }
+.product { padding: 12px 0; border-top: 0.5px solid var(--border); }
+.product:first-of-type { border-top: none; padding-top: 0; }
+.productHead { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.productTitle { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.areaLine { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0 6px 12px; border-left: 2px solid var(--border); margin-bottom: 4px; }
+.areaLineName { font-size: 13px; color: var(--text-primary); min-width: 110px; }
+.areaLineQty { font-size: 13px; min-width: 28px; }
+.smallBtn { padding: 6px 12px; border-radius: 16px; border: 0.5px solid var(--border); background: var(--white); color: var(--navy); font-size: 12px; font-weight: 600; cursor: pointer; }
+.smallBtn:hover:not(:disabled) { border-color: var(--navy); }
+.smallBtn:disabled { opacity: 0.45; cursor: default; }
+@media (max-width: 768px) {
+  .main { margin-left: 0; }
+  .content { padding: 16px; }
+}

@@ -23,7 +23,8 @@ public class AuctionController {
         a.setStartTime(r.getStartTime());
         a.setEndTime(r.getEndTime());
         a.setImageUrl(r.getImageUrl());
-        return one(service.createAuction(a,user(auth).getEmail()),auth);
+        a.setCategory(r.getCategory());
+        return one(service.createAuction(a,user(auth).getEmail(),r.getProductId(),r.getBranchId()),auth);
     }
 
     @Transactional(readOnly=true)
@@ -81,6 +82,11 @@ public class AuctionController {
     public Double bid(@PathVariable UUID id,Authentication a){
         Double v=service.getMyHighestBid(id,user(a).getEmail());return v==null?0:v;
     }
+    /** A seller changes an auction. Only allowed until the first bid. */
+    @PutMapping("/{id}")
+    public AuctionResponse update(@PathVariable UUID id,@Valid @RequestBody AuctionRequest r,Authentication auth){
+        return one(service.updateAuction(id,r,user(auth).getEmail()),auth);
+    }
     @DeleteMapping("/{id}")
     public void delete(@PathVariable UUID id,Authentication a){
         service.deleteAuction(id,user(a).getEmail());
@@ -89,9 +95,13 @@ public class AuctionController {
     public AuctionResponse close(@PathVariable UUID id,Authentication a){
         return one(service.closeAuction(id),a);
     }
+    public record ReopenRequest(Integer durationMinutes){}
+
+    /** Reopens a closed auction that has no buyer. The seller chooses how long it runs. */
     @PutMapping("/{id}/reopen")
-    public AuctionResponse relist(@PathVariable UUID id,Authentication a){
-        return one(service.reopenAuction(id,user(a).getEmail()),a);
+    public AuctionResponse relist(@PathVariable UUID id,@RequestBody(required=false) ReopenRequest request,Authentication a){
+        int minutes=request==null||request.durationMinutes()==null?24*60:request.durationMinutes();
+        return one(service.reopenAuction(id,user(a).getEmail(),minutes),a);
     }
 
     public record OfferView(UUID id,UUID auctionId,String title,double amount,

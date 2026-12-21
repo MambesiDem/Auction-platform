@@ -23,6 +23,10 @@ public class AuctionRequest {
     private LocalDateTime endTime;
 
     @Size(max=2000) private String imageUrl;
+    @Size(max=100, message="Category must be at most 100 characters") private String category;
+    // Take the unit from one of the seller's products. Leave out for a one-off item.
+    private java.util.UUID productId;
+    private java.util.UUID branchId;
     private int extensionThresholdMinutes = 3;
     private int extensionDurationMinutes = 3;
     private double bidIncrement = 5.0;
@@ -42,4 +46,7 @@ public class AuctionRequest {
     public LocalDateTime getStartTime() { return startTime; }
     public LocalDateTime getEndTime() { return endTime; }
     public String getImageUrl() { return imageUrl; }
+    public String getCategory() { return category; }
+    public java.util.UUID getProductId() { return productId; }
+    public java.util.UUID getBranchId() { return branchId; }
 }

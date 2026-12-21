@@ -141,6 +141,7 @@ public class SellerProfileService {
         SellerProfile.Type type = parseType(sellerType);
 
         SellerProfile profile = member.getSellerProfile();
+        requireVerificationForType(profile, type);
         profile.setDisplayName(name);
         profile.setSellerType(type);
         profile.setTagline(clean(tagline, 120, "The tagline"));
@@ -151,6 +152,27 @@ public class SellerProfileService {
         profiles.save(profile);
 
         return view(profile, member);
+    }
+
+    /** The verification level a seller type needs. A seller can always stay as they are or step down. */
+    public static int requiredLevel(SellerProfile.Type type) {
+        return switch (type) {
+            case INDIVIDUAL -> 0;
+            case INFORMAL_BUSINESS -> 1;
+            case REGISTERED_BUSINESS -> 2;
+        };
+    }
+
+    private void requireVerificationForType(SellerProfile profile, SellerProfile.Type wanted) {
+        if (wanted == profile.getSellerType()) return;
+        int needed = requiredLevel(wanted);
+        if (profile.getVerificationLevel() >= needed) return;
+
+        throw new IllegalArgumentException(needed == 1
+                ? "To become a small or informal business, verify your identity first. "
+                    + "Open Verification on this page and send a request."
+                : "To become a registered business, verify your business first. "
+                    + "Open Verification on this page and send a business request.");
     }
 
     /** A logo must be an https link. Blank means "no logo". */

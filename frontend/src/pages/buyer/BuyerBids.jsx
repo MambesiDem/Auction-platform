@@ -10,6 +10,7 @@ import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import BidModal from '../../components/BidModal';
 import styles from './BuyerBids.module.css';
+import Icon from '../../components/Icon';
 
 export default function BuyerBids() {
     const { user } = useAuth();
@@ -125,7 +126,7 @@ export default function BuyerBids() {
                     </div>
                     {visibleBids.length === 0 ? (
                         <div className={styles.emptyState}>
-                            <div className={styles.emptyIcon}>⚡</div>
+                            <div className={styles.emptyIcon}><Icon name="gavel" size={44} /></div>
                             <h3 className={styles.emptyTitle}>No {activeTab.toLowerCase()} auctions</h3>
                             <p className={styles.emptySub}>
                                 No auctions to display in this section.
@@ -134,7 +135,7 @@ export default function BuyerBids() {
                                 className={styles.browseBtn}
                                 onClick={() => navigate('/')}
                             >
-                                Browse auctions
+                                Start browsing
                             </button>
                         </div>
                     ) : (
@@ -146,7 +147,7 @@ export default function BuyerBids() {
                                 const closed = state === 'Closed';
                                 const won = closed && !auction.active && auction.winnerEmail === user?.email;
                                 const winning = !closed && isWinning(auction);
-                                const resultLabel = won ? '🏆 Won' : closed
+                                const resultLabel = won ? 'Won' : closed
                                     ? auction.active ? 'Finalising result' : auction.hasWinner ? 'Lost' : 'No sale'
                                     : winning ? 'Leading' : 'Outbid';
                                 const payment = latestPayment(payments, auction);
@@ -161,7 +162,7 @@ export default function BuyerBids() {
                                                 className={styles.bidImage}
                                             />
                                         ) : (
-                                            <div className={styles.bidImagePlaceholder}>📦</div>
+                                            <div className={styles.bidImagePlaceholder}><Icon name="package" size={34} /></div>
                                         )}
 
                                         {/* Info */}
@@ -200,7 +201,7 @@ export default function BuyerBids() {
                                                 <span className={`${styles.timerBadge} ${
                                                     timer.state === 'ended' ? styles.timerEnded : styles.timerLive
                                                 }`}>
-                                                    ⏱ {timer.label}
+                                                    <Icon name="clock" size={13} /> {timer.label}
                                                 </span>
                                             )}
 

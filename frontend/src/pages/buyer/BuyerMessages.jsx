@@ -5,6 +5,7 @@ import Sidebar from '../../components/Sidebar';
 import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
 import styles from './BuyerMessages.module.css';
+import Icon from '../../components/Icon';
 
 export default function BuyerMessages() {
     const { user } = useAuth();
@@ -147,13 +148,13 @@ export default function BuyerMessages() {
                                     className={styles.composeBtn}
                                     onClick={() => setShowCompose(true)}
                                 >
-                                    ✏️ New
+                                    <Icon name="edit" size={15} /> New
                                 </button>
                             </div>
 
                             {threads.length === 0 ? (
                                 <div className={styles.emptyThreads}>
-                                    <p>✉️</p>
+                                    <p><Icon name="mail" size={36} /></p>
                                     <p>No messages yet</p>
                                 </div>
                             ) : (
@@ -193,7 +194,7 @@ export default function BuyerMessages() {
                         <div className={styles.chatView}>
                             {!activeThread ? (
                                 <div className={styles.noChatSelected}>
-                                    <div className={styles.noChatIcon}>✉️</div>
+                                    <div className={styles.noChatIcon}><Icon name="mail" size={48} /></div>
                                     <h3 className={styles.noChatTitle}>Select a conversation</h3>
                                     <p className={styles.noChatSub}>
                                         Choose a conversation from the left or start a new one.
@@ -202,7 +203,7 @@ export default function BuyerMessages() {
                                         className={styles.composeBtn}
                                         onClick={() => setShowCompose(true)}
                                     >
-                                        ✏️ New message
+                                        <Icon name="edit" size={15} /> New message
                                     </button>
                                 </div>
                             ) : (
@@ -285,7 +286,7 @@ export default function BuyerMessages() {
                                 className={styles.modalClose}
                                 onClick={() => setShowCompose(false)}
                             >
-                                ✕
+                                <Icon name="close" size={14} />
                             </button>
                         </div>
                         <form onSubmit={handleCompose}>

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import useLoginGate from '../../utils/useLoginGate';
 import { auctionDate } from '../../utils/auctionLifecycle';
-import { BuyDialog } from './BuyNowListings';
+import AddToCartButton from '../../components/AddToCartButton';
 import browse from './BuyerBrowse.module.css';
 import styles from './BuyNowListings.module.css';
 
@@ -44,7 +44,6 @@ export default function AllListings({
     const [error, setError] = useState('');
     const [reloadKey, setReloadKey] = useState(0);
     const loadedOnce = useRef(false);
-    const [selected, setSelected] = useState(null);
 
     const [sort, setSort] = useState('newest');
     const [minPrice, setMinPrice] = useState('');
@@ -160,8 +159,6 @@ export default function AllListings({
         setMinPrice(''); setMaxPrice(''); setSort('newest'); setCategory('All');
     };
 
-    const dialogListing = selected ? buyNow.find(i => i.id === selected.id) || selected : null;
-
     if (loading) return <div className={browse.loading}>Loading...</div>;
 
     return (
@@ -250,8 +247,7 @@ export default function AllListings({
                         ? <AuctionCard key={e.key} auction={e.item} timer={timers[e.item.id]}
                                        saved={watchlisted[e.item.id]} onToggleWatch={onToggleWatch}
                                        onBid={() => requireLogin() && onBid(e.item)} navigate={navigate} />
-                        : <BuyNowCard key={e.key} item={e.item} navigate={navigate}
-                                      onBuy={() => requireLogin() && setSelected(e.item)} />
+                        : <BuyNowCard key={e.key} item={e.item} navigate={navigate} />
                     )}
                 </div>
             )}
@@ -262,15 +258,6 @@ export default function AllListings({
                         {loadingMore ? 'Loading...' : 'Load more'}
                     </button>
                 </div>
-            )}
-
-            {dialogListing && (
-                <BuyDialog
-                    key={dialogListing.id}
-                    listing={dialogListing}
-                    onClose={() => setSelected(null)}
-                    onChanged={() => setReloadKey(k => k + 1)}
-                />
             )}
         </>
     );
@@ -327,7 +314,7 @@ function AuctionCard({ auction, timer, saved, onToggleWatch, onBid, navigate }) 
     );
 }
 
-function BuyNowCard({ item, navigate, onBuy }) {
+function BuyNowCard({ item, navigate }) {
     const soldOut = item.stockQuantity < 1;
     const low = !soldOut && item.stockQuantity <= LOW_STOCK;
     return (
@@ -359,10 +346,8 @@ function BuyNowCard({ item, navigate, onBuy }) {
                         <p className={browse.cardPriceLabel}>Price</p>
                         <p className={browse.cardPrice}>{rand(item.unitPrice)}</p>
                     </div>
-                    <button type="button" className={`${browse.bidBtn} ${soldOut ? browse.bidBtnDisabled : ''}`}
-                            disabled={soldOut} onClick={onBuy}>
-                        {soldOut ? 'Sold out' : 'Buy now'}
-                    </button>
+                    <AddToCartButton listingId={item.id} stock={item.stockQuantity}
+                                     className={browse.bidBtn} disabledClassName={browse.bidBtnDisabled} />
                 </div>
             </div>
         </div>

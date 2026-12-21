@@ -70,6 +70,14 @@ public class ProductListing {
     private LocalDateTime createdAt;
 
     /** Variants of one product (sizes, colours) share a group. Each variant is its own listing. */
+    @ElementCollection
+    @CollectionTable(name = "product_listing_images",
+            joinColumns = @JoinColumn(name = "product_listing_id"))
+    @OrderColumn(name = "position")
+    @Column(name = "url", nullable = false, length = 2000)
+    @org.hibernate.annotations.BatchSize(size = 50)
+    private java.util.List<String> imageUrls = new java.util.ArrayList<>();
+
     @Column(name = "variant_group_id")
     private UUID variantGroupId;
 
@@ -86,6 +94,8 @@ public class ProductListing {
     public UUID getId() {
         return id;
     }
+
+    public java.util.List<String> getImageUrls() { return imageUrls; }
 
     public UUID getVariantGroupId() { return variantGroupId; }
     public void setVariantGroupId(UUID variantGroupId) { this.variantGroupId = variantGroupId; }

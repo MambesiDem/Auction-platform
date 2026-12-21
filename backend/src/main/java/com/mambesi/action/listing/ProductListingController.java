@@ -64,7 +64,8 @@ public class ProductListingController {
             @NotNull ProductListing.Condition condition,
             @NotNull @DecimalMin(value = "0.01") @Digits(integer = 17, fraction = 2) BigDecimal unitPrice,
             @NotNull @Min(0) @Max(1000000) Integer stockQuantity,
-            @Size(max = 2000) String imageUrl
+            @Size(max = 2000) String imageUrl,
+            @Size(max = 6) List<@Size(max = 2000) String> imageUrls
     ) {}
 
     /** Optional body of publish: bring units out of a storage area first. */
@@ -77,7 +78,8 @@ public class ProductListingController {
             @NotBlank @Size(max = 100) String category,
             @NotNull ProductListing.Condition condition,
             @NotNull @DecimalMin(value = "0.01") @Digits(integer = 17, fraction = 2) BigDecimal unitPrice,
-            @Size(max = 2000) String imageUrl
+            @Size(max = 2000) String imageUrl,
+            @Size(max = 6) List<@Size(max = 2000) String> imageUrls
     ) {}
 
     public record AdjustRequest(
@@ -114,7 +116,8 @@ public class ProductListingController {
             String sellerType,
             boolean sellerVerified,
             UUID variantGroupId,
-            String variantLabel
+            String variantLabel,
+            List<String> imageUrls
     ) {}
 
     public record VariantRequest(
@@ -195,6 +198,7 @@ public class ProductListingController {
         listing.setUnitPrice(request.unitPrice().setScale(2, RoundingMode.UNNECESSARY));
         listing.setStockQuantity(request.stockQuantity());
         listing.setImageUrl(blankToNull(request.imageUrl()));
+        applyGallery(listing, request.imageUrls());
 
         ProductListing saved = listings.save(listing);
         stock.recordInitial(saved, seller.getEmail());
@@ -219,6 +223,7 @@ public class ProductListingController {
         if (request.imageUrl() != null) {
             listing.setImageUrl(blankToNull(request.imageUrl()));
         }
+        applyGallery(listing, request.imageUrls());
         return withBranches(listings.save(listing));
     }
 
@@ -459,6 +464,7 @@ public class ProductListingController {
         copy.setUnitPrice(source.getUnitPrice());
         copy.setStockQuantity(0);
         copy.setImageUrl(source.getImageUrl());
+        copy.getImageUrls().addAll(source.getImageUrls());
         copy.setVariantGroupId(group);
         copy.setVariantLabel(label);
         ProductListing saved = listings.save(copy);
@@ -511,6 +517,31 @@ public class ProductListingController {
         }
     }
 
+    /**
+     * Replaces the pictures when a list is sent (null leaves them alone). The first picture is also
+     * the cover used on cards and lists. Blank and repeated links are dropped.
+     */
+    private void applyGallery(ProductListing listing, List<String> urls) {
+        if (urls == null) return;
+        List<String> clean = new java.util.ArrayList<>();
+        for (String raw : urls) {
+            String url = blankToNull(raw);
+            if (url != null && !clean.contains(url)) clean.add(url);
+        }
+        if (clean.size() > 6) {
+            throw new IllegalArgumentException("An item can have up to 6 pictures.");
+        }
+        listing.getImageUrls().clear();
+        listing.getImageUrls().addAll(clean);
+        listing.setImageUrl(clean.isEmpty() ? null : clean.get(0));
+    }
+
+    /** Every picture, cover first. Items saved before galleries existed show their one picture. */
+    private List<String> galleryOf(ProductListing listing) {
+        if (!listing.getImageUrls().isEmpty()) return List.copyOf(listing.getImageUrls());
+        return listing.getImageUrl() == null ? List.of() : List.of(listing.getImageUrl());
+    }
+
     private String cleanLabel(String raw) {
         if (raw == null) return null;
         String label = raw.trim().replaceAll("\\s+", " ");
@@ -549,7 +580,8 @@ public class ProductListingController {
                 seller == null ? null : seller.getSellerType().name(),
                 seller != null && seller.getVerificationLevel() > 0,
                 listing.getVariantGroupId(),
-                listing.getVariantLabel()
+                listing.getVariantLabel(),
+                galleryOf(listing)
         );
     }
 

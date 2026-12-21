@@ -200,3 +200,9 @@
     .actions { flex-direction: row; flex-wrap: wrap; min-width: 0; width: 100%; border-left: none; border-top: 0.5px solid var(--border-light); }
     .actions > button, .more { flex: 1; width: auto; }
 }
+
+.thumbGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 8px 0; }
+.thumbItem { position: relative; display: flex; flex-direction: column; gap: 4px; }
+.thumbImg { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; border: 0.5px solid var(--border); }
+.coverTag { position: absolute; top: 6px; left: 6px; background: var(--navy); color: white; font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
+.thumbActions { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; }

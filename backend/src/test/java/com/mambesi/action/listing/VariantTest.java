@@ -160,4 +160,28 @@ class VariantTest {
         assertEquals(0, controller.mine(auth(seller), 0, 20, null, false, "nothing like this").getTotalElements());
         assertEquals(0, controller.mine(auth(seller), 0, 20, ProductListing.Status.PUBLISHED, false, "shirt").getTotalElements());
     }
+
+    @Test
+    void anItemCanHaveSeveralPicturesAndTheFirstIsTheCover() {
+        User seller = owner();
+        ProductListing shirt = product(seller);
+        var edit = new ProductListingController.EditRequest("T-shirt", "Cotton", "Clothing",
+                ProductListing.Condition.NEW, new BigDecimal("120.00"), null,
+                List.of("https://img.test/a.jpg", " ", "https://img.test/b.jpg", "https://img.test/a.jpg"));
+        var saved = controller.edit(shirt.getId(), edit, auth(seller));
+
+        assertEquals(List.of("https://img.test/a.jpg", "https://img.test/b.jpg"), saved.imageUrls());
+        assertEquals("https://img.test/a.jpg", saved.imageUrl());
+
+        // Leaving the list out keeps the pictures.
+        var same = controller.edit(shirt.getId(), new ProductListingController.EditRequest("T-shirt", "Cotton",
+                "Clothing", ProductListing.Condition.NEW, new BigDecimal("120.00"), null, null), auth(seller));
+        assertEquals(2, same.imageUrls().size());
+
+        // An empty list removes them all.
+        var none = controller.edit(shirt.getId(), new ProductListingController.EditRequest("T-shirt", "Cotton",
+                "Clothing", ProductListing.Condition.NEW, new BigDecimal("120.00"), null, List.of()), auth(seller));
+        assertTrue(none.imageUrls().isEmpty());
+        assertNull(none.imageUrl());
+    }
 }

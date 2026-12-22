@@ -44,6 +44,18 @@ public class DeliveryResponse {
     public BigDecimal getDistanceKm() { return distanceKm; }
     public void setDistanceKm(BigDecimal v) { this.distanceKm = v; }
 
+    // Rounded to about 1 km, so a driver can sort and map jobs before accepting without learning the exact address.
+    private BigDecimal pickupApproxLat, pickupApproxLng, dropoffApproxLat, dropoffApproxLng;
+
+    public BigDecimal getPickupApproxLat() { return pickupApproxLat; }
+    public void setPickupApproxLat(BigDecimal v) { this.pickupApproxLat = v; }
+    public BigDecimal getPickupApproxLng() { return pickupApproxLng; }
+    public void setPickupApproxLng(BigDecimal v) { this.pickupApproxLng = v; }
+    public BigDecimal getDropoffApproxLat() { return dropoffApproxLat; }
+    public void setDropoffApproxLat(BigDecimal v) { this.dropoffApproxLat = v; }
+    public BigDecimal getDropoffApproxLng() { return dropoffApproxLng; }
+    public void setDropoffApproxLng(BigDecimal v) { this.dropoffApproxLng = v; }
+
     public String getPickupArea() { return pickupArea; }
     public void setPickupArea(String v) { this.pickupArea = v; }
     public String getDropoffArea() { return dropoffArea; }

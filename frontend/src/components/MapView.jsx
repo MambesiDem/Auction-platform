@@ -11,10 +11,10 @@ const esc = (value) =>
         { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
     ));
 
-const pinIcon = (active) => L.divIcon({
+const pinIcon = (active, color) => L.divIcon({
     className: '',
     html: `<span style="display:block;width:22px;height:22px;border-radius:50% 50% 50% 0;
-        transform:rotate(-45deg);background:${active ? '#00C853' : '#1A2B4A'};
+        transform:rotate(-45deg);background:${color || (active ? '#00C853' : '#1A2B4A')};
         border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4)"></span>`,
     iconSize: [22, 22],
     iconAnchor: [11, 22],
@@ -40,7 +40,8 @@ const popupHtml = (pin) => {
 /**
  * A map built on Leaflet and OpenStreetMap (no account or key needed).
  *
- * pins        store pins to show: { locationId, slug, storeName, locationName, latitude, longitude, ... }
+ * pins        pins to show: { locationId, latitude, longitude, ... }. Store pins also carry slug, storeName, locationName.
+ *              A pin may carry `html` (already escaped) to replace the store popup, and `color` for the marker.
  * selectedId  the pin to highlight and fly to
  * onSelect    called with a pin when its marker is clicked
  * userPos     [lat, lng] of the person, shown as a blue dot
@@ -91,8 +92,8 @@ export default function MapView({
             }
         } else {
             pins.forEach((pin) => {
-                const m = L.marker([pin.latitude, pin.longitude], { icon: pinIcon(false) })
-                    .bindPopup(popupHtml(pin))
+                const m = L.marker([pin.latitude, pin.longitude], { icon: pinIcon(false, pin.color) })
+                    .bindPopup(pin.html || popupHtml(pin))
                     .addTo(layer);
                 m.on('click', () => onSelectRef.current && onSelectRef.current(pin));
                 markersRef.current[pin.locationId] = m;
@@ -130,7 +131,7 @@ export default function MapView({
         <div
             ref={elRef}
             role="application"
-            aria-label={pickMode ? 'Map: click to place the pin' : 'Map of stores'}
+            aria-label={pickMode ? 'Map: click to place the pin' : 'Map'}
             style={{ height, width: '100%', borderRadius: 12, overflow: 'hidden', zIndex: 0 }}
         />
     );

@@ -12,7 +12,7 @@ export const isActive = (delivery) => ACTIVE_STATUSES.includes(delivery.status);
 export const jobTitle = (delivery) => delivery.listingTitle || delivery.auctionTitle || 'Parcel';
 export const isBuyNow = (delivery) => !delivery.auctionId && Boolean(delivery.orderId);
 
-const STATUS_LABELS = {
+export const STATUS_LABELS = {
     PENDING: 'Open',
     ACCEPTED: 'Accepted',
     PICKED_UP: 'Picked up',
@@ -21,7 +21,7 @@ const STATUS_LABELS = {
     CANCELLED: 'Cancelled',
 };
 
-const statusClass = (status) => ({
+export const statusClass = (status) => ({
     PENDING: styles.statusPending,
     ACCEPTED: styles.statusAccepted,
     PICKED_UP: styles.statusPickedUp,
@@ -30,7 +30,7 @@ const statusClass = (status) => ({
     CANCELLED: styles.statusCancelled,
 }[status] || styles.statusPending);
 
-const TRACK = [
+export const TRACK = [
     { key: 'ACCEPTED', label: 'Accepted' },
     { key: 'PICKED_UP', label: 'Picked up' },
     { key: 'IN_TRANSIT', label: 'In transit' },
@@ -75,7 +75,7 @@ export const STEPS = {
     },
 };
 
-const rand = (value) =>
+export const rand = (value) =>
     `R${Number(value).toLocaleString('en-US', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
@@ -184,12 +184,13 @@ export function Notice({ notice, onClose }) {
     );
 }
 
-export function JobCard({ job, onAccept, accepting }) {
+export function JobCard({ job, onAccept, accepting, fromMe, highlight }) {
     const posted = timeAgo(job.createdAt);
     const facts = jobFacts(job);
+    if (fromMe) facts.unshift(`${fromMe} to pickup`);
 
     return (
-        <div className={styles.card}>
+        <div className={styles.card} style={highlight ? { borderColor: 'var(--green)' } : undefined}>
             <div className={styles.cardTop}>
                 <div className={styles.cardIcon} aria-hidden="true">📦</div>
 
@@ -226,94 +227,6 @@ export function JobCard({ job, onAccept, accepting }) {
                     </button>
                 </div>
             </div>
-        </div>
-    );
-}
-
-export function DeliveryCard({ delivery, onStep }) {
-    const step = STEPS[delivery.status];
-    const stepIndex = TRACK.findIndex(item => item.key === delivery.status);
-    const facts = jobFacts(delivery);
-
-    return (
-        <div className={styles.card}>
-            <div className={styles.cardTop}>
-                <div className={styles.cardIcon} aria-hidden="true">📦</div>
-
-                <div className={styles.cardInfo}>
-                    <h3 className={styles.cardTitle}>
-                        {jobTitle(delivery)}
-                        {isBuyNow(delivery) && <span className={styles.chip}>Buy Now</span>}
-                    </h3>
-
-                    <p className={styles.cardMeta}>
-                        {delivery.sellerEmail && <>Seller: {delivery.sellerEmail}</>}
-                        {delivery.sellerEmail && delivery.buyerEmail && ' · '}
-                        {delivery.buyerEmail && <>Buyer: {delivery.buyerEmail}</>}
-                    </p>
-
-                    <DeliveryMoney job={delivery} />
-
-                    {facts.length > 0 && (
-                        <div className={styles.cardFacts}>
-                            {facts.map(fact => (
-                                <span key={fact} className={styles.fact}>{fact}</span>
-                            ))}
-                        </div>
-                    )}
-                </div>
-
-                <div className={styles.cardRight}>
-                    <span className={`${styles.statusBadge} ${statusClass(delivery.status)}`}>
-                        {STATUS_LABELS[delivery.status] || delivery.status}
-                    </span>
-                </div>
-            </div>
-
-            {delivery.status !== 'CANCELLED' && (
-                <div className={styles.tracker}>
-                    {TRACK.map((item, index) => (
-                        <div key={item.key} className={styles.trackerStep}>
-                            <div className={`${styles.trackerDot} ${index <= stepIndex ? styles.trackerDotDone : ''}`}>
-                                {index <= stepIndex ? '✓' : index + 1}
-                            </div>
-
-                            <p className={`${styles.trackerLabel} ${index <= stepIndex ? styles.trackerLabelDone : ''}`}>
-                                {item.label}
-                            </p>
-
-                            {index < TRACK.length - 1 && (
-                                <div className={`${styles.trackerLine} ${index < stepIndex ? styles.trackerLineDone : ''}`} />
-                            )}
-                        </div>
-                    ))}
-                </div>
-            )}
-
-            {step && (
-                <div className={styles.stepBox}>
-                    <div className={styles.stepText}>
-                        <p className={styles.stepTitle}>{step.title}</p>
-                        <p className={styles.stepBody}>{step.text}</p>
-                    </div>
-
-                    <button
-                        type="button"
-                        className={styles.acceptBtn}
-                        onClick={() => onStep(delivery)}
-                    >
-                        {step.action}
-                    </button>
-                </div>
-            )}
-
-            {delivery.status === 'DELIVERED' && (
-                <p className={styles.doneNote}>Delivery confirmed. Thank you.</p>
-            )}
-
-            {delivery.status === 'CANCELLED' && (
-                <p className={styles.doneNote}>This delivery was cancelled.</p>
-            )}
         </div>
     );
 }

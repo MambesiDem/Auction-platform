@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import useDriverData from './useDriverData';
+import DeliveryCard from './DeliveryCard';
+import NextStops from './NextStops';
 import {
     DriverLayout,
     Notice,
-    DeliveryCard,
     StepDialog,
     STEPS,
     isActive,
@@ -63,6 +64,8 @@ export default function DriverDeliveries() {
                 </div>
             )}
 
+            {tab === 'Active' && <NextStops deliveries={mine.filter(isActive)} />}
+
             <div className={styles.tabs}>
                 {TABS.map(name => (
                     <button
@@ -91,10 +94,11 @@ export default function DriverDeliveries() {
                 </div>
             ) : (
                 <div className={styles.list}>
-                    {visible.map(delivery => (
+                    {visible.map((delivery, index) => (
                         <DeliveryCard
                             key={delivery.id}
                             delivery={delivery}
+                            defaultOpen={tab === 'Active' && index === 0}
                             onStep={item => { setNotice(null); setTargetId(item.id); }}
                         />
                     ))}

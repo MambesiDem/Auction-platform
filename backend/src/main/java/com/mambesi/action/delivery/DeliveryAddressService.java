@@ -137,6 +137,15 @@ public class DeliveryAddressService {
         r.setPickupArea(area(d.getPickupAddress()));
         r.setDropoffArea(area(d.getDropoffAddress()));
 
+        if (d.getPickupAddress() != null) {
+            r.setPickupApproxLat(approx(d.getPickupAddress().getLatitude()));
+            r.setPickupApproxLng(approx(d.getPickupAddress().getLongitude()));
+        }
+        if (d.getDropoffAddress() != null) {
+            r.setDropoffApproxLat(approx(d.getDropoffAddress().getLatitude()));
+            r.setDropoffApproxLng(approx(d.getDropoffAddress().getLongitude()));
+        }
+
         if (fullPickup && d.getPickupAddress() != null) {
             r.setPickupAddress(Addresses.view(d.getPickupAddress()));
             r.setPickupLocationName(d.getPickupLocationName());
@@ -147,6 +156,11 @@ public class DeliveryAddressService {
             r.setDropoffRecipientName(d.getDropoffRecipientName());
             r.setDropoffPhone(d.getDropoffPhone());
         }
+    }
+
+    /** Two decimal places is roughly one kilometre. */
+    private static java.math.BigDecimal approx(java.math.BigDecimal value) {
+        return value == null ? null : value.setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
     private static String area(Address a) {

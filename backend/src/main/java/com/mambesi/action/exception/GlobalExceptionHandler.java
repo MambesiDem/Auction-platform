@@ -20,6 +20,22 @@ public class GlobalExceptionHandler {
     private static final Logger log =
             LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    // The person's password is right but their email is not confirmed yet.
+    @ExceptionHandler(com.mambesi.action.user.EmailNotVerifiedException.class)
+    public ResponseEntity<Map<String, Object>> handleEmailNotVerified(
+            com.mambesi.action.user.EmailNotVerifiedException ex,
+            HttpServletRequest request) {
+        Map<String, Object> error = new HashMap<>();
+        error.put("timestamp", LocalDateTime.now().toString());
+        error.put("status", HttpStatus.FORBIDDEN.value());
+        error.put("error", "Forbidden");
+        error.put("code", "EMAIL_NOT_VERIFIED");
+        error.put("message", "Please confirm your email address to continue.");
+        error.put("email", ex.getEmail());
+        error.put("path", request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
+    }
+
     // Handles all general RuntimeExceptions (auction not found, invalid bid, etc.)
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<Map<String, Object>> handleRuntimeException(

@@ -28,7 +28,7 @@ public class SecurityConfig {
                 .exceptionHandling(e->e.authenticationEntryPoint((r,s,x)->s.sendError(401,"Please sign in.")))
                 .authorizeHttpRequests(a->a
                         .requestMatchers(HttpMethod.OPTIONS,"/**").permitAll()
-                        .requestMatchers(HttpMethod.POST,"/api/users/register","/api/users/login","/api/payments/notify").permitAll()
+                        .requestMatchers(HttpMethod.POST,"/api/users/register","/api/users/login","/api/users/google","/api/users/verify-email","/api/users/resend-code","/api/users/forgot-password","/api/users/reset-password","/api/payments/notify").permitAll()
                         .requestMatchers("/ws-auction/**").permitAll()
 
                         .requestMatchers(HttpMethod.GET,"/api/payments/health","/api/auctions").permitAll()

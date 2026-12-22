@@ -46,6 +46,31 @@ public class EmailService {
         }
     }
 
+    /**
+     * Sends right now and says whether it worked. Used for sign-in codes, where the person is
+     * waiting and must be told if the email could not be sent.
+     */
+    public boolean sendNow(String to, String subject, String body) {
+        if (mailSender == null) {
+            System.out.println("Mail not configured — could not send to: " + to);
+            return false;
+        }
+        try {
+            String recipient = (testEmailOverride != null && !testEmailOverride.isEmpty())
+                    ? testEmailOverride : to;
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom(fromEmail);
+            message.setTo(recipient);
+            message.setSubject("[" + appName + "] " + subject);
+            message.setText(body);
+            mailSender.send(message);
+            return true;
+        } catch (Exception e) {
+            System.out.println("Email failed to: " + to + " — " + e.getMessage());
+            return false;
+        }
+    }
+
     public void sendAuctionWonEmail(String buyerEmail, String itemTitle,
                                     double amount, int minutesToPay) {
         String subject = "You won: " + itemTitle;

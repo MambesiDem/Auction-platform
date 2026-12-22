@@ -141,3 +141,34 @@
 .linkRow a:hover {
     text-decoration: underline;
 }
+/* ConnSB logo on the sign-in pages */
+.logoLink { display: inline-block; margin-bottom: 20px; }
+.logo { display: block; width: 180px; max-width: 70%; height: auto; }
+.cardWide { max-width: 460px; }
+
+/* Brand colours: navy buttons, green focus */
+.btnPrimary { background-color: #1A2B4A; }
+.btnPrimary:hover { background-color: #243660; }
+.btnPrimary:disabled { background-color: #94a3b8; }
+.input:focus, .select:focus { border-color: #00C853; box-shadow: 0 0 0 3px rgba(0, 200, 83, 0.15); }
+.linkRow a { color: #1A2B4A; text-decoration: underline; }
+
+/* Google button and the "or" line under it */
+.googleBlock { margin-bottom: 4px; }
+.googleHolder { min-height: 44px; display: flex; justify-content: center; }
+.orRow { display: flex; align-items: center; gap: 10px; margin: 16px 0 6px; color: #9ca3af; font-size: 12px; }
+.orRow::before, .orRow::after { content: ''; flex: 1; border-top: 0.5px solid #e5e7eb; }
+
+/* Password field with a show/hide button, strength hint, notices, code box */
+.passwordWrap { position: relative; }
+.passwordWrap .input { padding-right: 64px; }
+.showBtn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: none; background: none; color: #1A2B4A; font-size: 12px; font-weight: 600; cursor: pointer; padding: 6px 8px; }
+.strength { font-size: 12px; margin: 6px 0 0; color: #6b7280; }
+.strengthWeak { color: #b91c1c; }
+.strengthOk { color: #b45309; }
+.strengthGood { color: #00A846; }
+.notice { background: #ecfdf5; border: 0.5px solid #6ee7b7; border-radius: 8px; padding: 10px 14px; font-size: 13px; color: #065f46; margin-bottom: 16px; }
+.codeInput { text-align: center; letter-spacing: 8px; font-size: 22px; height: 48px; }
+.textBtn { background: none; border: none; color: #1A2B4A; text-decoration: underline; font-size: 13px; cursor: pointer; padding: 4px; }
+.textBtn:disabled { color: #9ca3af; text-decoration: none; cursor: default; }
+.rowBetween { display: flex; justify-content: space-between; align-items: center; margin: -6px 0 10px; }

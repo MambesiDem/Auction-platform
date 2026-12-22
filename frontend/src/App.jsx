@@ -6,6 +6,8 @@ import ProtectedRoute from './components/ProtectedRoute';
 import GuestRoute from './components/GuestRoute';
 import ShopRoute from './components/ShopRoute';
 import Register from './pages/Register';
+import VerifyEmail from './pages/VerifyEmail';
+import ForgotPassword from './pages/ForgotPassword';
 import Login from './pages/Login';
 import PaymentPage    from './pages/buyer/PaymentPage';
 import PaymentSuccess from './pages/buyer/PaymentSuccess';
@@ -82,6 +84,12 @@ export default function App() {
                         } />
                         <Route path="/login" element={
                             <GuestRoute><Login /></GuestRoute>
+                        } />
+                        <Route path="/verify-email" element={
+                            <GuestRoute><VerifyEmail /></GuestRoute>
+                        } />
+                        <Route path="/forgot-password" element={
+                            <GuestRoute><ForgotPassword /></GuestRoute>
                         } />
 
                         {/* Buyer only */}

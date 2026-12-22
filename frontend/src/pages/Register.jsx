@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import axiosInstance from '../api/axiosInstance';
+import { useAuth } from '../context/AuthContext';
+import AuthShell from '../components/AuthShell';
+import GoogleButton from '../components/GoogleButton';
+import PasswordField from '../components/PasswordField';
+import { goAfterSignIn } from '../utils/afterSignIn';
 import { SELLER_TYPES } from '../constants/sellerTypes';
 import styles from './Auth.module.css';
 import extras from './RegisterExtras.module.css';
@@ -25,6 +30,7 @@ const ROLE_CHOICES = [
 
 export default function Register() {
     const navigate = useNavigate();
+    const { login } = useAuth();
     const [form, setForm] = useState({
         fullName: '',
         email: '',
@@ -42,6 +48,42 @@ export default function Register() {
 
     const isSeller = form.role === 'SELLER';
     const isBusiness = isSeller && form.sellerType !== 'INDIVIDUAL';
+
+    const sellerFields = () => {
+        if (!isSeller) return {};
+        return {
+            sellerType: form.sellerType,
+            ...(isBusiness ? { businessName: form.businessName.trim() } : {}),
+        };
+    };
+
+    // "Sign up with Google": the same choices as the form, but Google confirms the email.
+    const handleGoogle = async (credential) => {
+        setError('');
+        if (!form.role) {
+            setError('Choose how you will use ConnSB above, then use Google again.');
+            return;
+        }
+        if (isBusiness && form.businessName.trim().length < 2) {
+            setError('Enter your business or trading name, then use Google again.');
+            return;
+        }
+        try {
+            setLoading(true);
+            const response = await axiosInstance.post('/api/users/google', {
+                credential,
+                role: form.role,
+                ...sellerFields(),
+            });
+            const { token, ...userData } = response.data;
+            login(userData, token);
+            goAfterSignIn(navigate, userData);
+        } catch (err) {
+            setError(err.response?.data?.message || 'Google sign-up failed. Please try again.');
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -67,19 +109,18 @@ export default function Register() {
             email: form.email,
             password: form.password,
             role: form.role,
+            ...sellerFields(),
         };
-
-        if (isSeller) {
-            payload.sellerType = form.sellerType;
-            if (isBusiness) {
-                payload.businessName = form.businessName.trim();
-            }
-        }
 
         try {
             setLoading(true);
-            await axiosInstance.post('/api/users/register', payload);
-            navigate('/login');
+            const response = await axiosInstance.post('/api/users/register', payload);
+            if (response.data?.verificationRequired) {
+                // A code was emailed. The account works once it is entered.
+                navigate('/verify-email', { state: { email: form.email, fresh: true } });
+            } else {
+                navigate('/login');
+            }
         } catch (err) {
             setError(err.response?.data?.message || 'Registration failed. Please try again.');
         } finally {
@@ -88,16 +129,16 @@ export default function Register() {
     };
 
     return (
-        <div className={styles.page}>
-            <div className={styles.card}>
-                <div className={styles.brand}>
-                    <div className={styles.brandDot} />
-                    <span className={styles.brandName}>ConnSB</span>
-                </div>
-
-                <h1 className={styles.title}>Create an account</h1>
-                <p className={styles.subtitle}>Choose how you will use ConnSB.</p>
-
+        <AuthShell
+            title="Create an account"
+            subtitle="Choose how you will use ConnSB."
+            wide
+            footer={(
+                <p className={styles.linkRow}>
+                    Already have an account? <Link to="/login">Sign in</Link>
+                </p>
+            )}
+        >
                 {error && <div className={styles.error}>{error}</div>}
 
                 <form onSubmit={handleSubmit} noValidate>
@@ -178,6 +219,8 @@ export default function Register() {
                         </div>
                     )}
 
+                    <GoogleButton onCredential={handleGoogle} text="signup_with" />
+
                     <div className={styles.field}>
                         <label className={styles.label}>Full name</label>
                         <input
@@ -202,18 +245,13 @@ export default function Register() {
                         />
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.label}>Password</label>
-                        <input
-                            className={styles.input}
-                            type="password"
-                            name="password"
-                            placeholder="Min. 8 characters"
-                            autoComplete="new-password"
-                            value={form.password}
-                            onChange={handleChange}
-                        />
-                    </div>
+                    <PasswordField
+                        value={form.password}
+                        onChange={handleChange}
+                        placeholder="Min. 8 characters"
+                        autoComplete="new-password"
+                        showStrength
+                    />
 
                     <button
                         className={styles.btnPrimary}
@@ -223,12 +261,6 @@ export default function Register() {
                         {loading ? 'Creating account...' : 'Create account'}
                     </button>
                 </form>
-
-                <hr className={styles.divider} />
-                <p className={styles.linkRow}>
-                    Already have an account? <Link to="/login">Sign in</Link>
-                </p>
-            </div>
-        </div>
+        </AuthShell>
     );
 }

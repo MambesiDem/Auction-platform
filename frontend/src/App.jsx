@@ -47,6 +47,9 @@ import StoresDirectory from './pages/buyer/StoresDirectory';
 const SHOPPERS = ['BUYER', 'SELLER'];
 
 const StoreMap = lazy(() => import('./pages/buyer/StoreMap'));
+const PrivacyPolicy = lazy(() => import('./pages/legal/PrivacyPolicy'));
+const Terms = lazy(() => import('./pages/legal/Terms'));
+const CookiePolicy = lazy(() => import('./pages/legal/CookiePolicy'));
 // const BuyerDashboard = lazy(() => import('./pages/buyer/BuyerDashboard'));
 //const SellerDashboard = lazy(() => import('./pages/seller/SellerDashboard'));
 //const DriverDashboard = lazy(() => import('./pages/driver/DriverDashboard'));
@@ -82,6 +85,11 @@ export default function App() {
                         <Route path="/register" element={
                             <GuestRoute><Register /></GuestRoute>
                         } />
+                        {/* Legal pages: open to everyone, signed in or not */}
+                        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+                        <Route path="/terms" element={<Terms />} />
+                        <Route path="/cookies" element={<CookiePolicy />} />
+
                         <Route path="/login" element={
                             <GuestRoute><Login /></GuestRoute>
                         } />

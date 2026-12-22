@@ -7,6 +7,7 @@ import useLoginGate from '../../utils/useLoginGate';
 import Sidebar from '../../components/Sidebar';
 import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
+import Footer from '../../components/Footer';
 import BidModal from '../../components/BidModal';
 import BuyNowListings from './BuyNowListings';
 import AllListings from './AllListings';
@@ -411,6 +412,7 @@ export default function BuyerBrowse() {
 
                     {mode === 'buyNow' && <BuyNowListings search={search} />}
 
+                    <Footer />
                     <div style={{ height: '72px' }} />
                 </div>
             </div>

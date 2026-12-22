@@ -2,6 +2,7 @@ import { useAuth } from '../../context/AuthContext';
 import Sidebar from '../../components/Sidebar';
 import BottomNav from '../../components/BottomNav';
 import TopBar from '../../components/TopBar';
+import Footer from '../../components/Footer';
 import styles from './ItemPages.module.css';
 
 // The page frame shared by the item page and the seller page.
@@ -15,6 +16,7 @@ export default function ItemShell({ children }) {
                 <TopBar />
                 <div className={styles.content}>
                     {children}
+                    <Footer />
                     <div style={{ height: '72px' }} />
                 </div>
             </div>

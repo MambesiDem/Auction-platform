@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import logo from '../assets/connsb-logo.png';
 import styles from '../pages/Auth.module.css';
+import { LEGAL_LINKS } from './legalLinks';
 
 // The page around every sign-in screen: the ConnSB logo, a card, and a link back to browsing.
 export default function AuthShell({ title, subtitle, children, footer, wide }) {
@@ -22,6 +23,15 @@ export default function AuthShell({ title, subtitle, children, footer, wide }) {
                         {footer}
                     </>
                 )}
+
+                <p style={{ margin: '14px 0 0', fontSize: '12px', textAlign: 'center', color: '#6b7280' }}>
+                    {LEGAL_LINKS.map((l, i) => (
+                        <span key={l.to}>
+                            {i > 0 && ' · '}
+                            <Link to={l.to} style={{ color: 'inherit' }}>{l.label}</Link>
+                        </span>
+                    ))}
+                </p>
             </div>
         </div>
     );

@@ -27,6 +27,11 @@ public class User {
     @Column(nullable = false)
     private boolean isBanned = false;
 
+    // True for every account that existed before email verification, and for accounts the
+    // mailbox of which has been confirmed with a code or a verified Google sign-in.
+    @Column(nullable = false)
+    private boolean emailVerified = true;
+
     @Column(nullable = false, unique = true)
     private String email;
 
@@ -103,6 +108,9 @@ public class User {
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
+
+    public boolean isEmailVerified() { return emailVerified; }
+    public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
 
     public boolean isBanned() { return isBanned; }
     public void setBanned(boolean banned) { isBanned = banned; }

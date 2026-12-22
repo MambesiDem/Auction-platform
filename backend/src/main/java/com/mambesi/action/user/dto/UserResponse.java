@@ -10,6 +10,8 @@ public class UserResponse {
     private String email;
     private Role role;
     private boolean banned;
+    // Set on a new sign-up when the person must confirm their email before signing in.
+    private boolean verificationRequired;
     // constructor
     public UserResponse(UUID id, String fullName, String email, Role role, boolean banned) {
         this.id = id;
@@ -35,4 +37,6 @@ public class UserResponse {
         return role;
     }
     public boolean isBanned() { return banned; }
+    public boolean isVerificationRequired() { return verificationRequired; }
+    public UserResponse withVerificationRequired(boolean value) { this.verificationRequired = value; return this; }
 }

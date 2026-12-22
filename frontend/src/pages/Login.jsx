@@ -2,6 +2,10 @@ import { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import axiosInstance from '../api/axiosInstance';
 import { useAuth } from '../context/AuthContext';
+import AuthShell from '../components/AuthShell';
+import GoogleButton from '../components/GoogleButton';
+import PasswordField from '../components/PasswordField';
+import { goAfterSignIn } from '../utils/afterSignIn';
 import styles from './Auth.module.css';
 
 export default function Login() {
@@ -14,9 +18,16 @@ export default function Login() {
 
     const params = new URLSearchParams(window.location.search);
     const sessionExpired = params.get('expired');
+    const notice = location.state?.notice;
 
     const handleChange = (e) => {
         setForm({ ...form, [e.target.name]: e.target.value });
+    };
+
+    const finish = (data) => {
+        const { token, ...userData } = data;
+        login(userData, token);
+        goAfterSignIn(navigate, userData, location.state?.from);
     };
 
     const handleSubmit = async (e) => {
@@ -31,93 +42,96 @@ export default function Login() {
         try {
             setLoading(true);
             const response = await axiosInstance.post('/api/users/login', form);
-            const { token, ...userData } = response.data;
-
-            login(userData, token);
-
-            // Back to the page they were on, if they came from the storefront.
-            const from = location.state?.from;
-            if (from && (userData.role === 'BUYER' || userData.role === 'SELLER')) {
-                navigate(from, { replace: true });
+            finish(response.data);
+        } catch (err) {
+            // Right password, but the email was never confirmed: go and enter the code.
+            if (err.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
+                navigate('/verify-email', {
+                    state: { email: err.response.data.email || form.email, from: location.state?.from },
+                });
                 return;
             }
-
-            switch (userData.role) {
-                case 'SELLER': navigate('/seller/dashboard'); break;
-                case 'BUYER':  navigate('/');  break;
-                case 'DRIVER': navigate('/driver/dashboard'); break;
-                case 'ADMIN':  navigate('/admin/dashboard');  break;
-                default:       navigate('/');
-            }
-        } catch (err) {
             setError(err.response?.data?.message || 'Invalid email or password.');
         } finally {
             setLoading(false);
         }
     };
 
+    const handleGoogle = async (credential) => {
+        setError('');
+        try {
+            setLoading(true);
+            const response = await axiosInstance.post('/api/users/google', { credential });
+            finish(response.data);
+        } catch (err) {
+            setError(err.response?.data?.message || 'Google sign-in failed. Please try again.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
     return (
-        <div className={styles.page}>
-            <div className={styles.card}>
-                <div className={styles.brand}>
-                    <div className={styles.brandDot} />
-                    <span className={styles.brandName}>ConnSB</span>
+        <AuthShell
+            title="Welcome back"
+            subtitle="Sign in to your account to continue."
+            footer={(
+                <>
+                    <p className={styles.linkRow}>
+                        Don't have an account? <Link to="/register">Register</Link>
+                    </p>
+                    <p className={styles.linkRow} style={{ marginTop: 8 }}>
+                        <Link to="/">Continue browsing as a visitor</Link>
+                    </p>
+                </>
+            )}
+        >
+            {notice && <div className={styles.notice}>{notice}</div>}
+
+            {sessionExpired && !error && (
+                <div className={styles.error}>
+                    Your session has expired. Please sign in again.
+                </div>
+            )}
+
+            {error && <div className={styles.error}>{error}</div>}
+
+            <GoogleButton onCredential={handleGoogle} text="signin_with" />
+
+            <form onSubmit={handleSubmit} noValidate>
+                <div className={styles.field}>
+                    <label className={styles.label} htmlFor="login-email">Email address</label>
+                    <input
+                        id="login-email"
+                        className={styles.input}
+                        type="email"
+                        name="email"
+                        placeholder="jane@example.com"
+                        autoComplete="email"
+                        value={form.email}
+                        onChange={handleChange}
+                    />
                 </div>
 
-                <h1 className={styles.title}>Welcome back</h1>
-                <p className={styles.subtitle}>Sign in to your account to continue.</p>
+                <PasswordField
+                    value={form.password}
+                    onChange={handleChange}
+                    placeholder="Your password"
+                    autoComplete="current-password"
+                />
 
-                {sessionExpired && !error && (
-                    <div className={styles.error}>
-                        Your session has expired. Please sign in again.
-                    </div>
-                )}
+                <div className={styles.rowBetween}>
+                    <span />
+                    <Link to="/forgot-password" className={styles.textBtn}>Forgot password?</Link>
+                </div>
 
-                {error && <div className={styles.error}>{error}</div>}
-
-                <form onSubmit={handleSubmit} noValidate>
-                    <div className={styles.field}>
-                        <label className={styles.label}>Email address</label>
-                        <input
-                            className={styles.input}
-                            type="email"
-                            name="email"
-                            placeholder="jane@example.com"
-                            value={form.email}
-                            onChange={handleChange}
-                        />
-                    </div>
-
-                    <div className={styles.field}>
-                        <label className={styles.label}>Password</label>
-                        <input
-                            className={styles.input}
-                            type="password"
-                            name="password"
-                            placeholder="Your password"
-                            autoComplete="current-password"
-                            value={form.password}
-                            onChange={handleChange}
-                        />
-                    </div>
-
-                    <button
-                        className={styles.btnPrimary}
-                        type="submit"
-                        disabled={loading}
-                    >
-                        {loading ? 'Signing in...' : 'Sign in'}
-                    </button>
-                </form>
-
-                <hr className={styles.divider} />
-                <p className={styles.linkRow}>
-                    Don't have an account? <Link to="/register">Register</Link>
-                </p>
-                <p className={styles.linkRow}>
-                    <Link to="/">Continue browsing as a visitor</Link>
-                </p>
-            </div>
-        </div>
+                <button
+                    className={styles.btnPrimary}
+                    type="submit"
+                    disabled={loading}
+                >
+                    {loading ? 'Signing in...' : 'Sign in'}
+                </button>
+            </form>
+        </AuthShell>
     );
 }

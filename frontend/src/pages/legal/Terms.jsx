@@ -23,7 +23,7 @@ export default function Terms() {
             <p>
                 {LEGAL.brand} is an online marketplace in South Africa. Sellers list items for auction or for Buy Now.
                 Buyers bid or buy. Drivers registered on the platform can deliver orders. Our details: {LEGAL.operator},
-                {' '}{LEGAL.operatorStatus}; registration number: {LEGAL.registrationNumber}; address: {LEGAL.address};
+                {' '}{LEGAL.operatorStatus}; registration number: {LEGAL.registrationNumber}; based in Cape Town, South Africa;
                 email: <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>.
             </p>
             <p>
@@ -174,7 +174,7 @@ export default function Terms() {
 
             <h2>17. Contact</h2>
             <p>
-                {LEGAL.operator}, {LEGAL.address}. Email: <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>.
+                {LEGAL.operator}. Email: <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>.
             </p>
         </LegalLayout>
     );

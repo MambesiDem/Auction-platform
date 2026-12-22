@@ -22,7 +22,7 @@ export default function PrivacyPolicy() {
             <h2>1. Who is responsible for your information</h2>
             <p>
                 The responsible party (the “we”, “us” in this policy) is {LEGAL.operator}, {LEGAL.operatorStatus}.
-                Address: {LEGAL.address}. Email: <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>.
+                Based in Cape Town, South Africa. Email: <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>.
                 Information Officer: {LEGAL.informationOfficer}.
             </p>
             <p>
@@ -215,7 +215,7 @@ export default function PrivacyPolicy() {
             <h2>11. Contact and complaints</h2>
             <p>
                 Privacy questions and requests: {LEGAL.informationOfficer}, Information Officer, at
-                {' '}<a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>, or by post to {LEGAL.address}.
+                {' '}<a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>.
             </p>
             <p>
                 If we do not resolve your concern you may complain to the {LEGAL.regulatorName}:{' '}

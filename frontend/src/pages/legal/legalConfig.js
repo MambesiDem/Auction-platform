@@ -5,7 +5,6 @@ export const LEGAL = {
     operator: 'Mambesi Dem, owner and operator of the ConnSB platform',
     operatorStatus: 'an individual (ConnSB is not yet a registered company)',
     registrationNumber: 'Not applicable (not yet registered)',
-    address: '30 Essex Street, Woodstock, Cape Town, 7925, South Africa',
     email: 'demmambesi@gmail.com',
     informationOfficer: 'Mambesi Dem',
     lastUpdated: '22 December 2026',

@@ -7,7 +7,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.beans.factory.annotation.Value;
+
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -16,21 +20,172 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final OtpService otpService;
+
+    // On in production: a new account must confirm its email before it can sign in.
+    @Value("${auth.email-verification.required:false}")
+    private boolean verificationRequired;
+
+    // Throwaway-mailbox providers. Refused only when verification is required.
+    private static final Set<String> DISPOSABLE_DOMAINS = Set.of(
+            "mailinator.com", "guerrillamail.com", "guerrillamail.net", "10minutemail.com",
+            "10minutemail.net", "tempmail.com", "temp-mail.org", "throwawaymail.com",
+            "yopmail.com", "trashmail.com", "sharklasers.com", "getnada.com", "maildrop.cc",
+            "dispostable.com", "fakeinbox.com", "mintemail.com", "mailnesia.com", "tempail.com",
+            "emailondeck.com", "mohmal.com", "burnermail.io", "spamgourmet.com");
 
     public UserService(UserRepository userRepository,
                        PasswordEncoder passwordEncoder,
-                       JwtService jwtService) {
+                       JwtService jwtService,
+                       OtpService otpService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.otpService = otpService;
+    }
+
+    public boolean isVerificationRequired() {
+        return verificationRequired;
+    }
+
+    // A random password nobody knows (36 characters: BCrypt accepts at most 72 bytes).
+    private static String unusablePassword() {
+        return UUID.randomUUID().toString();
+    }
+
+    // BCrypt cannot hash more than 72 bytes, so refuse longer passwords with a clear message.
+    private static void checkPasswordLength(String password) {
+        if (password != null
+                && password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException("Password is too long. Use at most 72 characters.");
+        }
+    }
+
+    private static String normalize(String email) {
+        return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
 
     public User registerUser(User user) {
         if (user.getRole() == null || user.getRole() == Role.ADMIN) throw new IllegalArgumentException("Choose buyer, seller or driver. Admin accounts cannot be registered publicly.");
-        user.setEmail(user.getEmail().trim().toLowerCase(java.util.Locale.ROOT));
-        if (userRepository.existsByEmail(user.getEmail())) throw new IllegalArgumentException("Email already in use.");
+        user.setEmail(normalize(user.getEmail()));
+        checkPasswordLength(user.getPassword());
+
+        if (verificationRequired) {
+            String domain = user.getEmail().substring(user.getEmail().indexOf('@') + 1);
+            if (DISPOSABLE_DOMAINS.contains(domain)) {
+                throw new IllegalArgumentException("Please use a real email address. Temporary mailboxes are not accepted.");
+            }
+        }
+
+        User existing = userRepository.findByEmail(user.getEmail()).orElse(null);
+        if (existing != null) {
+            // Someone who never confirmed this address may start again, so a stranger cannot
+            // block an address by signing up with it first.
+            if (verificationRequired && !existing.isEmailVerified() && !existing.isBanned()) {
+                existing.setFullName(user.getFullName());
+                existing.setPassword(passwordEncoder.encode(user.getPassword()));
+                existing.setRole(user.getRole());
+                return userRepository.save(existing);
+            }
+            throw new IllegalArgumentException("Email already in use.");
+        }
+
         user.setPassword(passwordEncoder.encode(user.getPassword()));
+        user.setEmailVerified(!verificationRequired);
         return userRepository.save(user);
+    }
+
+    /** True when this new account must confirm its email before signing in. */
+    public boolean needsVerification(User user) {
+        return verificationRequired && !user.isEmailVerified();
+    }
+
+    /** Emails a confirmation code to a new account. */
+    public void sendVerificationCode(User user) {
+        otpService.issue(user.getEmail(), EmailOtp.Purpose.VERIFY_EMAIL);
+    }
+
+    /** Creates an account for a person whose email Google has already confirmed. */
+    public User registerGoogleUser(User user) {
+        if (user.getRole() == null || user.getRole() == Role.ADMIN) throw new IllegalArgumentException("Choose buyer, seller or driver. Admin accounts cannot be registered publicly.");
+        user.setEmail(normalize(user.getEmail()));
+        if (userRepository.existsByEmail(user.getEmail())) throw new IllegalArgumentException("Email already in use.");
+        // Nobody knows this password; the person signs in with Google, or resets it by email.
+        user.setPassword(passwordEncoder.encode(unusablePassword()));
+        user.setEmailVerified(true);
+        return userRepository.save(user);
+    }
+
+    /** Signs a person in whose identity is already proven (Google, or a confirmed code). */
+    public LoginResponse startSession(User user) {
+        if (user.isBanned()) {
+            throw new RuntimeException("Your account has been suspended.");
+        }
+        return new LoginResponse(
+                jwtService.generateToken(user.getEmail()),
+                user.getId(),
+                user.getFullName(),
+                user.getEmail(),
+                user.getRole()
+        );
+    }
+
+    /**
+     * Google confirmed this mailbox, so an existing unconfirmed account becomes confirmed.
+     * Its password is replaced, because whoever set it never proved they own the address
+     * (it may have been a stranger signing up with someone else's email).
+     */
+    public LoginResponse signInWithGoogle(User user) {
+        if (!user.isEmailVerified()) {
+            user.setPassword(passwordEncoder.encode(unusablePassword()));
+            user.setEmailVerified(true);
+            user = userRepository.save(user);
+        }
+        return startSession(user);
+    }
+
+    /** Confirms the email with the emailed code and signs the person in. */
+    public LoginResponse verifyEmail(String email, String code) {
+        String address = normalize(email);
+        User user = userRepository.findByEmail(address)
+                .orElseThrow(() -> new IllegalArgumentException(OtpService.INVALID));
+        otpService.verify(address, EmailOtp.Purpose.VERIFY_EMAIL, code);
+        user.setEmailVerified(true);
+        user = userRepository.save(user);
+        return startSession(user);
+    }
+
+    /** Sends a new confirmation code. Says nothing about whether the address has an account. */
+    public void resendVerificationCode(String email) {
+        String address = normalize(email);
+        User user = userRepository.findByEmail(address).orElse(null);
+        if (user != null && !user.isEmailVerified() && !user.isBanned()) {
+            otpService.issue(address, EmailOtp.Purpose.VERIFY_EMAIL);
+        }
+    }
+
+    /** Sends a password-reset code. Says nothing about whether the address has an account. */
+    public void sendPasswordResetCode(String email) {
+        String address = normalize(email);
+        User user = userRepository.findByEmail(address).orElse(null);
+        if (user != null && !user.isBanned()) {
+            otpService.issue(address, EmailOtp.Purpose.RESET_PASSWORD);
+        }
+    }
+
+    public void resetPassword(String email, String code, String newPassword) {
+        String address = normalize(email);
+        if (newPassword == null || newPassword.length() < 8) {
+            throw new IllegalArgumentException("New password must be at least 8 characters.");
+        }
+        checkPasswordLength(newPassword);
+        User user = userRepository.findByEmail(address)
+                .orElseThrow(() -> new IllegalArgumentException(OtpService.INVALID));
+        otpService.verify(address, EmailOtp.Purpose.RESET_PASSWORD, code);
+        user.setPassword(passwordEncoder.encode(newPassword));
+        // Receiving the code proves they own the mailbox.
+        user.setEmailVerified(true);
+        userRepository.save(user);
     }
 
     @Transactional
@@ -55,20 +210,16 @@ public class UserService {
     }
 
     public LoginResponse login(String email, String rawPassword) {
-        User existingUser = findByEmail(email.trim().toLowerCase(java.util.Locale.ROOT));
+        User existingUser = findByEmail(normalize(email));
 
         if (existingUser != null && passwordEncoder.matches(rawPassword, existingUser.getPassword())) {
-            String token = jwtService.generateToken(existingUser.getEmail());
             if (existingUser.isBanned()) {
                 throw new RuntimeException("Your account has been suspended.");
             }
-            return new LoginResponse(
-                    token,
-                    existingUser.getId(),
-                    existingUser.getFullName(),
-                    existingUser.getEmail(),
-                    existingUser.getRole()
-            );
+            if (verificationRequired && !existingUser.isEmailVerified()) {
+                throw new EmailNotVerifiedException(existingUser.getEmail());
+            }
+            return startSession(existingUser);
         }
         throw new RuntimeException("Invalid email or password");
     }

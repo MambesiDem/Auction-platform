@@ -133,6 +133,11 @@ public class SecurityConfig {
 
                         .requestMatchers(HttpMethod.GET,"/api/admin/payout-details").hasAuthority("ADMIN")
 
+                        .requestMatchers("/api/driver/profile", "/api/driver/payout-details").hasAuthority("DRIVER")
+
+                        .requestMatchers(HttpMethod.GET,"/api/admin/drivers").hasAuthority("ADMIN")
+                        .requestMatchers(HttpMethod.PUT,"/api/admin/drivers/*/decision").hasAuthority("ADMIN")
+
                         .requestMatchers("/api/seller-profiles/*/verification").hasAuthority("SELLER")
 
                         .requestMatchers("/api/seller-profiles/*/team",

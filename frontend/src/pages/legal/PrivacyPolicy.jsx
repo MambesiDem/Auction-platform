@@ -56,6 +56,14 @@ export default function PrivacyPolicy() {
                 an ID number.
             </p>
 
+            <h3>Driver information</h3>
+            <p>
+                Drivers send us their vehicle type and description, an optional number plate, the area where they deliver and a
+                phone number. An administrator reviews these before the driver can take jobs, and we keep the decision, the
+                reviewer’s note and the date. Drivers may also save bank details to be paid (see below). We do not currently
+                collect a driver’s licence, ID document or criminal-record check.
+            </p>
+
             <h3>Financial information</h3>
             <ul>
                 <li>
@@ -65,9 +73,9 @@ export default function PrivacyPolicy() {
                     status, timestamps, PayFast’s reference and a log of payment events).
                 </li>
                 <li>
-                    <strong>Payouts to sellers.</strong> To pay a seller we store the bank name, account holder, account
-                    type, account number and branch code the seller enters. These are held in our database and are shown
-                    only to the account owner and to administrators who process payouts. We do not currently apply extra
+                    <strong>Payouts to sellers and drivers.</strong> To pay a seller or driver we store the bank name, account holder, account
+                    type, account number and branch code they enter. These are held in our database and are shown
+                    only to the account owner (with the account number mostly hidden) and to administrators who process payouts. We do not currently apply extra
                     field-level encryption beyond what our database provider applies.
                 </li>
                 <li>
@@ -127,7 +135,7 @@ export default function PrivacyPolicy() {
             <ul>
                 <li>Sellers see the buyer’s name, delivery address and contact number for orders they must fulfil.</li>
                 <li>Buyers see the seller’s store name, branch location, and reviews. Store locations appear on the public store map.</li>
-                <li>Drivers assigned to a job see the pickup and drop-off addresses, contact numbers and the job details.</li>
+                <li>Drivers assigned to a job see the pickup and drop-off addresses, contact numbers and the job details. Drivers who are not approved see no jobs.</li>
                 <li>Your name and reviews may be shown next to what you post.</li>
             </ul>
 
@@ -174,6 +182,7 @@ export default function PrivacyPolicy() {
                 <li>Signed-in requests use signed tokens, and each part of the API checks your role. Unlisted endpoints are blocked.</li>
                 <li>Payments are verified with PayFast before an order is marked paid. Card details never reach us.</li>
                 <li>Money-changing actions use database locking so two people cannot take the same item.</li>
+                <li>Only drivers approved by an administrator can see delivery jobs and addresses.</li>
                 <li>Real-email checks and email verification are required on the live site.</li>
             </ul>
             <p>

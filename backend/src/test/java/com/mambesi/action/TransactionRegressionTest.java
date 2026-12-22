@@ -71,6 +71,7 @@ class TransactionRegressionTest {
  @Autowired AuctionResponseMapper mapper;
  @Autowired WebApplicationContext web;
  @Autowired com.mambesi.action.security.JwtService tokens;
+ @Autowired com.mambesi.action.driver.DriverProfileRepository driverProfiles;
  @MockitoBean PayfastClient provider;
  User seller,a,b,c,driver,driver2,admin; MockMvc mvc;
  @BeforeEach void setup(){
@@ -87,7 +88,9 @@ class TransactionRegressionTest {
   u.setEmail(UUID.randomUUID()+"@example.test");
   u.setPassword("test-hash");
   u.setRole(role);
-  return users.save(u);}
+  u=users.save(u);
+  if(role==Role.DRIVER)driverProfiles.save(com.mambesi.action.driver.DriverProfile.approved(u));
+  return u;}
  AuctionItem auction(Double reserve){AuctionItem x=new AuctionItem();
   x.setOwner(seller);x.setTitle("Test item");
   x.setDescription("Used item; intact screen, charger included");

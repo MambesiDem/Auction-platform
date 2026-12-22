@@ -31,6 +31,8 @@ public class DeliveryService {
 
     @Autowired private DriverEarningService driverEarnings;
 
+    @Autowired private com.mambesi.action.driver.DriverProfileRepository driverProfiles;
+
     private final DeliveryRepository deliveries;
     private final AuctionRepository auctions;
     private final UserRepository users;
@@ -217,6 +219,14 @@ public class DeliveryService {
         if (user.getRole() != Role.DRIVER || user.isBanned()) {
             throw new SecurityException(
                     "An active driver account is required."
+            );
+        }
+
+        // Only drivers an administrator has approved may take a job.
+        if (!driverProfiles.existsByUserEmailAndStatus(
+                user.getEmail(), com.mambesi.action.driver.DriverProfile.Status.APPROVED)) {
+            throw new SecurityException(
+                    "Your driver account has not been approved yet."
             );
         }
 
@@ -469,6 +479,15 @@ public class DeliveryService {
                     "This delivery is paused or cancelled. Contact support."
             );
         }
+    }
+
+    /** The job board for one driver: nothing until the driver is approved, so addresses stay private. */
+    public List<Delivery> getPendingDeliveriesFor(String driverEmail) {
+        if (!driverProfiles.existsByUserEmailAndStatus(
+                driverEmail, com.mambesi.action.driver.DriverProfile.Status.APPROVED)) {
+            return List.of();
+        }
+        return getPendingDeliveries();
     }
 
     public List<Delivery> getPendingDeliveries() {

@@ -61,7 +61,7 @@ public class DeliveryController {
     @org.springframework.transaction.annotation.Transactional(readOnly=true)
     @GetMapping("/pending")
     public List<DeliveryResponse> getPendingDeliveries() {
-        return deliveryService.getPendingDeliveries()
+        return deliveryService.getPendingDeliveriesFor(getAuthenticatedEmail())
                 .stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());

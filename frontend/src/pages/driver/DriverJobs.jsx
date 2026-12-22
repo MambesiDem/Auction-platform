@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useDriverData from './useDriverData';
 import { DriverLayout, Notice, JobCard, jobTitle } from './driverParts';
+import ApprovalBanner from './ApprovalBanner';
 import styles from './DriverUi.module.css';
 
 export default function DriverJobs() {
@@ -39,6 +40,8 @@ export default function DriverJobs() {
                     Refresh
                 </button>
             </div>
+
+            <ApprovalBanner />
 
             <Notice notice={notice} onClose={() => setNotice(null)} />
 

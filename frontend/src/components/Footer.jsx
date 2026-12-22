@@ -36,7 +36,7 @@ export default function Footer() {
                 </nav>
             </div>
             <div className={styles.copy}>
-                © {new Date().getFullYear()} {LEGAL.brand}. {LEGAL.address}
+                © {new Date().getFullYear()} {LEGAL.brand}. Cape Town, South Africa.
             </div>
         </footer>
     );

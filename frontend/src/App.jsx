@@ -38,6 +38,7 @@ import DriverJobs from './pages/driver/DriverJobs';
 import DriverDeliveries from './pages/driver/DriverDeliveries';
 import DriverSoon from './pages/driver/DriverSoon';
 import DriverEarnings from './pages/driver/DriverEarnings';
+import DriverProfile from './pages/driver/DriverProfile';
 import SellerProfilePage from './pages/seller/SellerProfilePage';
 import BuyerAddresses from './pages/buyer/BuyerAddresses';
 import StartSelling from './pages/buyer/StartSelling';
@@ -294,6 +295,11 @@ export default function App() {
                             </ProtectedRoute>
                         } />
                         <Route path="/driver/profile" element={
+                            <ProtectedRoute allowedRoles={['DRIVER']}>
+                                <DriverProfile />
+                            </ProtectedRoute>
+                        } />
+                        <Route path="/driver/account" element={
                             <ProtectedRoute allowedRoles={['DRIVER']}>
                                 <BuyerProfile />
                             </ProtectedRoute>

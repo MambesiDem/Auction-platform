@@ -10,6 +10,7 @@ import {
     isActive,
     jobTitle,
 } from './driverParts';
+import ApprovalBanner from './ApprovalBanner';
 import styles from './DriverUi.module.css';
 
 function timeOfDay() {
@@ -56,6 +57,8 @@ export default function DriverHome() {
                     finish with the buyer’s code.
                 </p>
             </div>
+
+            <ApprovalBanner />
 
             <Notice notice={notice} onClose={() => setNotice(null)} />
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import useDriverData from './useDriverData';
 import DeliveryCard from './DeliveryCard';
 import NextStops from './NextStops';
+import ShareLocationBar from './ShareLocationBar';
 import {
     DriverLayout,
     Notice,
@@ -63,6 +64,8 @@ export default function DriverDeliveries() {
                     </button>
                 </div>
             )}
+
+            <ShareLocationBar deliveryIds={mine.filter(isActive).map(delivery => delivery.id)} />
 
             {tab === 'Active' && <NextStops deliveries={mine.filter(isActive)} />}
 

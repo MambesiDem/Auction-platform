@@ -44,18 +44,20 @@ const popupHtml = (pin) => {
  *              A pin may carry `html` (already escaped) to replace the store popup, and `color` for the marker.
  * selectedId  the pin to highlight and fly to
  * onSelect    called with a pin when its marker is clicked
- * userPos     [lat, lng] of the person, shown as a blue dot
+ * userPos     [lat, lng] shown as a blue dot (labelled with userLabel; fitUser keeps it in view)
  * pickMode    when true a click on the map calls onPick(lat, lng) and shows a single marker at `picked`
  */
 export default function MapView({
     pins = [], selectedId = null, onSelect, userPos = null,
     pickMode = false, picked = null, onPick, height = 420,
+    userLabel = 'You are here', fitUser = false,
 }) {
     const elRef = useRef(null);
     const mapRef = useRef(null);
     const layerRef = useRef(null);
     const markersRef = useRef({});
     const fittedRef = useRef(false);
+    const fittedUserRef = useRef(false);
     const onPickRef = useRef(onPick);
     const onSelectRef = useRef(onSelect);
     onPickRef.current = onPick;
@@ -103,15 +105,18 @@ export default function MapView({
         if (userPos) {
             L.circleMarker(userPos, {
                 radius: 8, color: '#fff', weight: 3, fillColor: '#2563EB', fillOpacity: 1,
-            }).bindTooltip('You are here').addTo(layer);
+            }).bindTooltip(userLabel).addTo(layer);
+            if (fitUser) points.push(userPos);
         }
 
-        if (!fittedRef.current && points.length > 0) {
+        const needsFit = !fittedRef.current || (fitUser && userPos && !fittedUserRef.current);
+        if (needsFit && points.length > 0) {
             fittedRef.current = true;
+            if (userPos) fittedUserRef.current = true;
             if (points.length === 1) map.setView(points[0], 15);
             else map.fitBounds(points, { padding: [40, 40], maxZoom: 14 });
         }
-    }, [pins, picked, pickMode, userPos]);
+    }, [pins, picked, pickMode, userPos, userLabel, fitUser]);
 
     useEffect(() => {
         const map = mapRef.current;

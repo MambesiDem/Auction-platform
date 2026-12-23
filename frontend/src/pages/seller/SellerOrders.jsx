@@ -10,6 +10,7 @@ import styles from './SellerOrders.module.css';
 import extras from './SellerOrdersExtras.module.css';
 
 import Icon from '../../components/Icon';
+import LiveTrack from '../../components/LiveTrack';
 const TABS = [
     'All',
     'Awaiting Delivery',
@@ -651,6 +652,17 @@ export default function SellerOrders() {
                                                 </div>
                                             ))}
                                         </div>
+
+                                        <LiveTrack
+                                            deliveryId={delivery.id}
+                                            status={delivery.status}
+                                            target={delivery.pickupAddress?.latitude != null ? {
+                                                kind: 'pickup',
+                                                lat: delivery.pickupAddress.latitude,
+                                                lng: delivery.pickupAddress.longitude,
+                                                label: 'Collection point',
+                                            } : null}
+                                        />
 
                                         {/* Collection code, shown while a driver is assigned */}
                                         {delivery.pickupCode && (

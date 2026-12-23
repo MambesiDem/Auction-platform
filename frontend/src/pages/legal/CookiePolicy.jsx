@@ -29,6 +29,7 @@ export default function CookiePolicy() {
                     ['Sign-in token and basic profile (name, role)', 'Keeps you signed in and shows the right menus', 'Until you sign out'],
                     ['Cart', 'Remembers the items in your cart on this device', 'Until you empty it or clear your browser'],
                     ['Saved location', 'Remembers the area or “near me” location you chose, to sort nearby stores', 'Until you change or remove it'],
+                    ['Your position, if you allow it', 'Kept in memory only while a page is open, never in storage: used to sort jobs and show distances', 'Until you leave the page'],
                     ['Small display choices (for example hiding the seller checklist, last mode)', 'Remembers how you like the app', 'Until you clear your browser, or the tab closes for session items'],
                 ]}
             />

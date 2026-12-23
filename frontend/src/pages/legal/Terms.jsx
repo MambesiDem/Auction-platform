@@ -101,6 +101,7 @@ export default function Terms() {
                     eligible for payout.
                 </li>
                 <li>Delivery times shown are estimates, not guarantees.</li>
+                <li>Once a driver accepts, they may choose to share their live location with the buyer and seller until the delivery is confirmed. Drivers should keep it on, but it depends on their device and signal, so it may not always be available.</li>
             </ul>
 
             <h2>8. Problems, returns and refunds</h2>

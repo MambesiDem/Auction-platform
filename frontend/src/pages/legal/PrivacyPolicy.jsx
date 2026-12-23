@@ -99,6 +99,16 @@ export default function PrivacyPolicy() {
                 <a href="/cookies"> Cookie Policy</a>).
             </p>
 
+            <h3>Live driver location</h3>
+            <p>
+                A driver may choose to share their live position while they have an active delivery. We keep only the
+                latest position for each delivery (no trail or history). The buyer and the seller of that delivery, the
+                driver and ConnSB administrators can see it on a map. It is deleted when the delivery is confirmed, and
+                any position not updated for 30 minutes is deleted automatically. Sharing stops when the driver turns it
+                off or leaves the page. A driver’s position is also used in their own browser to show distances to jobs;
+                that use is not sent to us.
+            </p>
+
             <h3>Technical information</h3>
             <p>
                 Like any website, our servers and hosts receive your IP address, browser and device type and the pages
@@ -135,6 +145,7 @@ export default function PrivacyPolicy() {
             <ul>
                 <li>Sellers see the buyer’s name, delivery address and contact number for orders they must fulfil.</li>
                 <li>Buyers see the seller’s store name, branch location, and reviews. Store locations appear on the public store map.</li>
+                <li>Buyers and sellers see an assigned driver’s live position, only while that delivery is active and only if the driver chose to share it.</li>
                 <li>Drivers assigned to a job see the pickup and drop-off addresses, contact numbers and the job details. Drivers who are not approved see no jobs.</li>
                 <li>Your name and reviews may be shown next to what you post.</li>
             </ul>

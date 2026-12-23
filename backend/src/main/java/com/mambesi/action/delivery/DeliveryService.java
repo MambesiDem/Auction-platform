@@ -33,6 +33,8 @@ public class DeliveryService {
 
     @Autowired private com.mambesi.action.driver.DriverProfileRepository driverProfiles;
 
+    @Autowired private DriverLocationRepository driverLocations;
+
     private final DeliveryRepository deliveries;
     private final AuctionRepository auctions;
     private final UserRepository users;
@@ -304,6 +306,11 @@ public class DeliveryService {
 
         delivery.setStatus(next);
         deliveries.save(delivery);
+
+        // The driver's position is not kept once the parcel is handed over.
+        if (next == DeliveryStatus.DELIVERED && driverLocations.existsById(delivery.getId())) {
+            driverLocations.deleteById(delivery.getId());
+        }
 
         // Update the exact order linked when this delivery was created.
         Order order = requireDeliveryOrder(delivery);

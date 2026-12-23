@@ -14,6 +14,7 @@ import ReviewDialog from '../../components/ReviewDialog';
 import styles from './BuyerOrders.module.css';
 import extras from './BuyerOrdersExtras.module.css';
 import Icon from '../../components/Icon';
+import LiveTrack from '../../components/LiveTrack';
 
 const TABS = ['All', 'Under Review', 'Awaiting Payment', 'Payment Confirmed', 'In Delivery', 'Delivered', 'Cancelled'];
 
@@ -505,6 +506,19 @@ export default function BuyerOrders() {
                                                     </p>
                                                 )}
                                             </div>
+                                        )}
+
+                                        {delivery && (
+                                            <LiveTrack
+                                                deliveryId={delivery.id}
+                                                status={delivery.status}
+                                                target={delivery.dropoffAddress?.latitude != null ? {
+                                                    kind: 'dropoff',
+                                                    lat: delivery.dropoffAddress.latitude,
+                                                    lng: delivery.dropoffAddress.longitude,
+                                                    label: 'Your delivery address',
+                                                } : null}
+                                            />
                                         )}
 
                                         {hint && <p className={extras.nextStep}>{hint}</p>}
